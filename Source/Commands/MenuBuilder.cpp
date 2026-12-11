@@ -269,7 +269,7 @@ juce::PopupMenu MenuBuilder::getMenuForIndex(int menuIndex,
 
         // --- Processing ---
         menu.addSectionHeader("Processing");
-        menu.addCommandItem(context.commandManager, CommandIDs::toolsHeadTail);
+        menu.addCommandItem(context.commandManager, CommandIDs::toolsTrimSilence);
         menu.addCommandItem(context.commandManager, CommandIDs::toolsLoopingTools);
 
         // --- Batch Processing ---

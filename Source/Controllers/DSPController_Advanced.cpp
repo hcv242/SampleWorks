@@ -12,7 +12,7 @@
 
     Split out from DSPController.cpp under CLAUDE.md §7.5 (file size cap).
     Hosts the heavier "advanced" DSP operations: EQ dialogs, channel
-    converter / extractor, head & tail processing, looping tools,
+    converter / extractor, trim silence, loop editor,
     resample, and time-stretch / pitch-shift (plugin chain and offline
     plugin application live in DSPController_Plugins.cpp). Simple level operations (gain, normalize, fade,
     DC offset, silence/reverse/invert/trim) stay in DSPController.cpp.
@@ -49,7 +49,7 @@
 #include "../UI/ChannelExtractorDialog.h"
 #include "../UI/ErrorDialog.h"
 #include "../DSP/HeadTailEngine.h"
-#include "../UI/HeadTailDialog.h"
+#include "../UI/TrimSilenceDialog.h"
 #include "../UI/TimePitchDialog.h"
 #include "../UI/LoopEditorDialog.h"
 #include "../DSP/LoopEditModel.h"
@@ -724,7 +724,7 @@ namespace
     }
 
     // Construct + launch the shared TimePitchDialog for either mode. Mirrors
-    // DSPController::showHeadTailDialog: passes the AudioEngine plus the
+    // DSPController::showTrimSilenceDialog: passes the AudioEngine plus the
     // document's WaveformDisplay as a SafePointer lifeline for the async dialog.
     void showTimePitchDialog(Document* doc, TimePitchDialog::Mode mode)
     {
@@ -793,15 +793,15 @@ void DSPController::showRepitchDialog(Document* doc, juce::Component* /*parent*/
 }
 
 //==============================================================================
-// Head & Tail Processing
+// Trim Silence
 //==============================================================================
 
-void DSPController::applyHeadTail(Document* doc, const HeadTailRecipe& recipe)
+void DSPController::applyTrimSilence(Document* doc, const HeadTailRecipe& recipe)
 {
     if (!doc || !doc->getAudioEngine().isFileLoaded())
         return;
 
-    if (ChannelFocus::refuseIfPartial(*doc, "Head & Tail Processing"))
+    if (ChannelFocus::refuseIfPartial(*doc, "Trim Silence"))
         return;
 
     try
@@ -815,11 +815,11 @@ void DSPController::applyHeadTail(Document* doc, const HeadTailRecipe& recipe)
 
         if (!report.success)
         {
-            ErrorDialog::show("Head & Tail", report.errorMessage);
+            ErrorDialog::show("Trim Silence", report.errorMessage);
             return;
         }
 
-        doc->getUndoManager().beginNewTransaction("Head & Tail Processing");
+        doc->getUndoManager().beginNewTransaction("Trim Silence");
         doc->getUndoManager().perform(
             new HeadTailUndoAction(
                 doc->getBufferManager(),
@@ -828,25 +828,25 @@ void DSPController::applyHeadTail(Document* doc, const HeadTailRecipe& recipe)
                 inputBuffer, outputBuffer, sampleRate));
         doc->setModified(true);
 
-        DBG("Head & Tail: " + juce::String(report.originalDurationMs, 1) + "ms -> "
+        DBG("Trim Silence: " + juce::String(report.originalDurationMs, 1) + "ms -> "
             + juce::String(report.finalDurationMs, 1) + "ms");
     }
     catch (const std::exception& e)
     {
-        juce::Logger::writeToLog("DSPController::applyHeadTail - "
+        juce::Logger::writeToLog("DSPController::applyTrimSilence - "
                                  + juce::String(e.what()));
-        ErrorDialog::show("Error", "Head & Tail processing failed: "
+        ErrorDialog::show("Error", "Trim Silence failed: "
                           + juce::String(e.what()));
     }
 }
 
-void DSPController::showHeadTailDialog(Document* doc, juce::Component* /*parent*/)
+void DSPController::showTrimSilenceDialog(Document* doc, juce::Component* /*parent*/)
 {
     if (!doc || !doc->getAudioEngine().isFileLoaded())
         return;
 
     // Trims/pads change the length: not on some channels only.
-    if (ChannelFocus::refuseIfPartial(*doc, "Head & Tail Processing"))
+    if (ChannelFocus::refuseIfPartial(*doc, "Trim Silence"))
         return;
 
     const auto& buffer  = doc->getBufferManager().getBuffer();
@@ -855,7 +855,7 @@ void DSPController::showHeadTailDialog(Document* doc, juce::Component* /*parent*
     // Pass the document's WaveformDisplay as a SafePointer lifeline: the dialog
     // is launched async, so if the document (and its AudioEngine) is closed
     // while the dialog is open, the dialog stops touching the dangling engine.
-    auto* dialog = new HeadTailDialog(buffer, sr, &doc->getAudioEngine(),
+    auto* dialog = new TrimSilenceDialog(buffer, sr, &doc->getAudioEngine(),
                                       &doc->getWaveformDisplay());
 
     // C6: same guard as showTimePitchDialog -- the dialog is async, so if the
@@ -866,13 +866,13 @@ void DSPController::showHeadTailDialog(Document* doc, juce::Component* /*parent*
     {
         if (lifeline.getComponent() == nullptr)
             return;
-        applyHeadTail(doc, recipe);
+        applyTrimSilence(doc, recipe);
     };
 
     dialog->onCancel = []() {};
 
     juce::DialogWindow::LaunchOptions options;
-    options.dialogTitle               = "Head & Tail Processing";
+    options.dialogTitle               = "Trim Silence";
     options.dialogBackgroundColour    = sampleworks::ThemeManager::getInstance().getCurrent().panel;
     options.content.setOwned(dialog);
     options.escapeKeyTriggersCloseButton = true;

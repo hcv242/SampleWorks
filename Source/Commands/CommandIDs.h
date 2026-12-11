@@ -205,7 +205,7 @@ namespace CommandIDs
         // Tools Operations (0xF100 - 0xF1FF)
         toolsChannelConverter = 0xF100,  // Cmd+Shift+U - Channel Converter dialog (moved from Process menu)
         toolsChannelExtractor = 0xF101,  // Cmd+Shift+X - Channel Extractor dialog (export channels to files)
-        toolsHeadTail         = 0xF102,  // Head & Tail processing (trim, pad, fade)
+        toolsTrimSilence         = 0xF102,  // Trim Silence (trim, pad, fade)
         toolsLoopingTools     = 0xF103,  // Cmd+L - Loop Editor (ID and keymap name kept for saved keymaps)
 
         // Generate Operations (0xF200 - 0xF2FF)

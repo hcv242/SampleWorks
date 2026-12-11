@@ -243,7 +243,7 @@ Linux, read `Cmd` as `Ctrl`. Inside the app, `Cmd+/` opens the shortcut referenc
 | Action | Shortcut |
 |--------|----------|
 | Channel Extractor | `Cmd+Shift+X` |
-| Head & Tail Editor | `Ctrl+H` |
+| Trim Silence | `Ctrl+H` |
 | Loop Editor | `Cmd+L` |
 
 ### Generate

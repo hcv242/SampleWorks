@@ -490,7 +490,7 @@ public:
     void startSelectionPreview(int64_t selectionStart, int64_t selectionEnd, bool loop);
 
     /** Start an offline-buffer preview of a pre-rendered buffer (for length-
-        changing effects such as Head & Tail). Sets OFFLINE_BUFFER mode, loads the
+        changing effects such as Trim Silence). Sets OFFLINE_BUFFER mode, loads the
         buffer, configures looping, and starts playback. Returns false if the
         buffer is empty. Message thread only. */
     /** @param fileOffsetSeconds  File-time position the excerpt starts at, so

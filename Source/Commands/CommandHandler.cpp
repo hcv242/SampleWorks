@@ -138,7 +138,7 @@ void CommandHandler::getAllCommands(juce::Array<juce::CommandID>& commands)
         // Tools commands
         CommandIDs::toolsChannelConverter,
         CommandIDs::toolsChannelExtractor,
-        CommandIDs::toolsHeadTail,
+        CommandIDs::toolsTrimSilence,
         CommandIDs::toolsLoopingTools,
         // Generate commands
         CommandIDs::generateInsertSilence,
@@ -756,9 +756,9 @@ bool CommandHandler::performCommand(MainComponent& mc,
             mc.m_dspController.showChannelExtractorDialog(doc, &mc);
             return true;
 
-        case CommandIDs::toolsHeadTail:
+        case CommandIDs::toolsTrimSilence:
             if (!doc) return false;
-            mc.m_dspController.showHeadTailDialog(doc, &mc);
+            mc.m_dspController.showTrimSilenceDialog(doc, &mc);
             return true;
 
         case CommandIDs::toolsLoopingTools:

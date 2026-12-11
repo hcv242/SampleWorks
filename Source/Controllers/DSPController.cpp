@@ -20,7 +20,7 @@
 
     Hosts the simple level-style DSP operations: gain, normalize, fade
     in/out, DC offset, silence/reverse/invert, trim. Heavier dialogs
-    (EQ, channel converter, plugin chain, head & tail, looping tools,
+    (EQ, channel converter, plugin chain, trim silence, loop editor,
     resample, time-stretch, pitch-shift) live in
     DSPController_Advanced.cpp — split out under CLAUDE.md §7.5.
 

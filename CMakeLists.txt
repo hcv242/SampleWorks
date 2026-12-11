@@ -213,8 +213,8 @@ target_sources(SampleWorks
         Source/UI/EditRegionBoundariesDialog.h
         Source/UI/StripSilenceDialog.cpp
         Source/UI/StripSilenceDialog.h
-        Source/UI/HeadTailDialog.cpp
-        Source/UI/HeadTailDialog.h
+        Source/UI/TrimSilenceDialog.cpp
+        Source/UI/TrimSilenceDialog.h
         Source/UI/TimePitchDialog.cpp
         Source/UI/TimePitchDialog.h
         Source/UI/LoopEditorDialog.cpp
@@ -898,8 +898,8 @@ if(SAMPLEWORKS_BUILD_TESTS)
         Source/UI/EditRegionBoundariesDialog.h
         Source/UI/StripSilenceDialog.cpp
         Source/UI/StripSilenceDialog.h
-        Source/UI/HeadTailDialog.cpp
-        Source/UI/HeadTailDialog.h
+        Source/UI/TrimSilenceDialog.cpp
+        Source/UI/TrimSilenceDialog.h
         Source/UI/TimePitchDialog.cpp
         Source/UI/TimePitchDialog.h
         Source/Utils/Document.cpp
@@ -1192,7 +1192,7 @@ if(SAMPLEWORKS_BUILD_TESTS)
             Tests/Unit/AutomationApplyGuardTests.cpp            # H23 apply-guard
             Tests/Unit/AutomationLanesPanelRowIndexTests.cpp    # M16 row index
             Tests/Unit/RecordingEngineTests.cpp                 # M17/M18 recording
-            Tests/Unit/HeadTailPreviewTests.cpp                 # HeadTail preview guard
+            Tests/Unit/TrimSilenceDialogTests.cpp               # Trim Silence settings + preview guard
             Tests/Unit/TimePitchDialogTests.cpp                 # TimePitch preview excerpt range
             Tests/Unit/PreviewSystemTests.cpp                   # shared preview helpers (region + fade gain)
             Tests/Unit/PluginChainPersistenceTests.cpp          # Plugin chain state persistence (XML/JSON + named presets)

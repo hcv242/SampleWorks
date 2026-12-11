@@ -633,8 +633,8 @@ void CommandHandler::getCommandInfo(juce::CommandID commandID,
                 result.setActive(doc && doc->getAudioEngine().isFileLoaded());
                 break;
 
-            case CommandIDs::toolsHeadTail:
-                result.setInfo("Head & Tail...", "Trim heads/tails, add silence, apply fades", "Tools", 0);
+            case CommandIDs::toolsTrimSilence:
+                result.setInfo("Trim Silence...", "Cut the silence before and after the sound", "Tools", 0);
                 if (keyPress.isValid())
                     result.addDefaultKeypress(keyPress.getKeyCode(), keyPress.getModifiers());
                 result.setActive(doc && doc->getAudioEngine().isFileLoaded());
@@ -1144,7 +1144,7 @@ bool CommandHandler::isEditingCommand(juce::CommandID commandID)
         CommandIDs::pluginApplyChain,
         CommandIDs::pluginOffline,
         CommandIDs::toolsChannelConverter,
-        CommandIDs::toolsHeadTail,
+        CommandIDs::toolsTrimSilence,
         CommandIDs::generateInsertSilence,
         CommandIDs::generateTone,
         CommandIDs::generateNoise,

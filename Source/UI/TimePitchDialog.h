@@ -26,7 +26,7 @@ class AudioEngine; // full include in the .cpp (preview playback)
  * A single dialog class serves the Time Stretch, Pitch Shift and Repitch
  * commands via the Mode enum. Repitch (varispeed) changes pitch and length
  * together and is rendered by RepitchEngine rather than SoundTouch. It follows the CLAUDE.md Sec 6.8 processing-dialog footer
- * (Preview / Bypass / Loop | Cancel / Apply) and mirrors HeadTailDialog's
+ * (Preview / Bypass / Loop | Cancel / Apply) and mirrors the other preview dialogs'
  * offline-render preview architecture.
  *
  * The dialog is pure UI: it renders a short SoundTouch preview of an excerpt of

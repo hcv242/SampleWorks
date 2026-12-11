@@ -84,7 +84,7 @@ constexpr juce::uint32 kButtonPreviewActive = 0xffcc0000;
  *  bypass buttons must read sampleworks::ThemeManager::getInstance().getCurrent()
  *  .warning at click-time instead (see PluginChainPanel.cpp
  *  updateBypassButtonAppearance(), GainDialog.cpp onBypassClicked()). Left in
- *  place only because TimePitchDialog.cpp and HeadTailDialog.cpp still use it;
+ *  place only because TimePitchDialog.cpp still uses it;
  *  do not add new call sites. */
 constexpr juce::uint32 kButtonBypassActive  = 0xffff8c00;
 

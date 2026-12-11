@@ -316,67 +316,55 @@ std::pair<int64_t, int64_t> HeadTailEngine::findSilenceBoundaries(
     if (mode == HeadTailRecipe::DetectionMode::Peak)
     {
         //----------------------------------------------------------------------
-        // Peak mode: check absolute sample values
+        // Peak mode. Audio is a wave: it passes through zero every half
+        // cycle, so "holdTime of samples all above the threshold" (what this
+        // used to require) almost never happens and real sounds went
+        // undetected. Instead the sound starts at the first sample above the
+        // threshold that is followed, within holdTime, by a real amount of
+        // audio above it (at least 1/20 of the window, and 3 samples): a
+        // lone click is still ignored. The end is found the same way from
+        // the back.
         //----------------------------------------------------------------------
+        const auto above = [&](int64_t s)
+        {
+            for (int ch = 0; ch < numChannels; ++ch)
+                if (std::abs(buffer.getSample(ch, static_cast<int>(s))) >= threshold)
+                    return true;
+            return false;
+        };
+        const int64_t window = std::min(holdSamples, totalSamples);
+        const int64_t needed = std::min(window, std::max<int64_t>(3, window / 20));
 
-        // Scan forward for first sustained non-silent region
-        int64_t consecutiveAbove = 0;
+        // Forward: count of samples above in [s, s + window).
+        int64_t count = 0;
+        for (int64_t s = 0; s < window; ++s)
+            count += above(s) ? 1 : 0;
         for (int64_t s = 0; s < totalSamples; ++s)
         {
-            bool aboveThreshold = false;
-            for (int ch = 0; ch < numChannels; ++ch)
+            if (count >= needed && above(s))
             {
-                if (std::abs(buffer.getSample(ch, static_cast<int>(s))) >= threshold)
-                {
-                    aboveThreshold = true;
-                    break;
-                }
+                firstNonSilent = s;
+                break;
             }
-
-            if (aboveThreshold)
-            {
-                consecutiveAbove++;
-                if (consecutiveAbove >= holdSamples)
-                {
-                    // First non-silent sample is where the sustained run started
-                    firstNonSilent = s - holdSamples + 1;
-                    break;
-                }
-            }
-            else
-            {
-                consecutiveAbove = 0;
-            }
+            count -= above(s) ? 1 : 0;
+            if (s + window < totalSamples)
+                count += above(s + window) ? 1 : 0;
         }
 
-        // Scan backward for last sustained non-silent region
-        consecutiveAbove = 0;
+        // Backward: count of samples above in (s - window, s].
+        count = 0;
+        for (int64_t s = totalSamples - 1; s >= totalSamples - window; --s)
+            count += above(s) ? 1 : 0;
         for (int64_t s = totalSamples - 1; s >= 0; --s)
         {
-            bool aboveThreshold = false;
-            for (int ch = 0; ch < numChannels; ++ch)
+            if (count >= needed && above(s))
             {
-                if (std::abs(buffer.getSample(ch, static_cast<int>(s))) >= threshold)
-                {
-                    aboveThreshold = true;
-                    break;
-                }
+                lastNonSilent = s + 1;   // exclusive end
+                break;
             }
-
-            if (aboveThreshold)
-            {
-                consecutiveAbove++;
-                if (consecutiveAbove >= holdSamples)
-                {
-                    // Last non-silent sample is where the sustained run started (from end)
-                    lastNonSilent = s + holdSamples;  // exclusive end
-                    break;
-                }
-            }
-            else
-            {
-                consecutiveAbove = 0;
-            }
+            count -= above(s) ? 1 : 0;
+            if (s - window >= 0)
+                count += above(s - window) ? 1 : 0;
         }
     }
     else

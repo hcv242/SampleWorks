@@ -383,7 +383,7 @@
         "shift"
       ]
     },
-    "toolsHeadTail": {
+    "toolsTrimSilence": {
       "key": "H",
       "modifiers": [
         "ctrl"

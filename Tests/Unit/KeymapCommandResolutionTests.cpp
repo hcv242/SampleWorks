@@ -324,7 +324,7 @@ public:
         // resolve now. (The renamed processChannelConverter must be gone.)
         beginTest("H27: previously-unmapped commands resolve");
         const juce::StringArray h27 = {
-            "toolsChannelConverter", "toolsChannelExtractor", "toolsHeadTail",
+            "toolsChannelConverter", "toolsChannelExtractor", "toolsTrimSilence",
             "toolsLoopingTools", "processReverse", "processInvert", "processResample",
             "processTimeStretch", "processPitchShift", "markerConvertToRegions",
             "regionConvertToMarkers", "pluginOffline", "toolbarCustomize",

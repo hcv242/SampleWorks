@@ -111,7 +111,7 @@ COMMAND_LABELS: dict[str, str] = {
     "processPitchShift": "Pitch Shift",
     "processRepitch": "Repitch",
     "toolsChannelExtractor": "Channel Extractor",
-    "toolsHeadTail": "Head & Tail Editor",
+    "toolsTrimSilence": "Trim Silence",
     "toolsLoopingTools": "Loop Editor",
     "generateInsertSilence": "Insert Silence",
     "generateTone": "Generate Tone",

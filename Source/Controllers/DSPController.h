@@ -71,9 +71,9 @@ public:
     void showChannelConverterDialog(Document* doc, juce::Component* parent);
     void showChannelExtractorDialog(Document* doc, juce::Component* parent);
 
-    // Head & Tail processing
-    void applyHeadTail(Document* doc, const HeadTailRecipe& recipe);
-    void showHeadTailDialog(Document* doc, juce::Component* parent);
+    // Trim Silence
+    void applyTrimSilence(Document* doc, const HeadTailRecipe& recipe);
+    void showTrimSilenceDialog(Document* doc, juce::Component* parent);
 
     // Loop Editor (sampler loop, crossfade, sample start / end)
     void showLoopEditor(Document* doc, juce::Component* parent);
