@@ -41,6 +41,7 @@ struct CommandContext
     std::function<bool(Document*)> canMergeRegions;   // Function to check if regions can be merged
     std::function<bool(Document*)> canSplitRegion;    // Function to check if a region can be split
     bool isRecording = false;                         // A recording is being captured
+    bool instrumentEditorShown = false;               // The Instrument Editor is shown
 };
 
 /**

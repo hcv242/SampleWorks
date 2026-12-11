@@ -50,6 +50,9 @@ public:
     void noteOff(int note);
     void allNotesOff();
 
+    /** Inactive: MIDI is ignored and nothing sounds (the editor is not shown). */
+    void setActive(bool active) { m_active = active; }
+
     /** Notes currently held (on-screen keyboard and MIDI), for display. */
     bool isNoteDown(int note) const { return note >= 0 && note < 128 && m_noteDown[(size_t) note].load() > 0; }
 
@@ -113,6 +116,7 @@ private:
     std::array<std::atomic<int>, 128> m_noteDown {};
     juce::uint64 m_voiceCounter = 0;
     double m_deviceRate = 44100.0;
+    std::atomic<bool> m_active { true };
     std::vector<float> m_monoScratch;
 };
 

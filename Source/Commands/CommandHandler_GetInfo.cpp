@@ -634,7 +634,8 @@ void CommandHandler::getCommandInfo(juce::CommandID commandID,
                 break;
 
             case CommandIDs::toolsInstrumentEditor:
-                result.setInfo("Instrument Editor...", "Map samples to keys and velocities, play and save sampler instruments", "Tools", 0);
+                result.setInfo("Instrument Editor", "Switch between the wave editor and the Instrument Editor (map samples to keys and velocities, play and save sampler instruments)", "Tools", 0);
+                result.setTicked(context.instrumentEditorShown);
                 if (keyPress.isValid())
                     result.addDefaultKeypress(keyPress.getKeyCode(), keyPress.getModifiers());
                 else

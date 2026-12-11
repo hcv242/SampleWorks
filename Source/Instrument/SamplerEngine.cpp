@@ -89,7 +89,7 @@ void SamplerEngine::setInstrument(const Instrument& instrument)
 
 void SamplerEngine::noteOn(int note, int velocity)
 {
-    if (note < 0 || note > 127)
+    if (note < 0 || note > 127 || ! m_active)
         return;
     ++m_noteDown[(size_t) note];
     const juce::SpinLock::ScopedLockType lock(m_eventLock);
@@ -118,6 +118,8 @@ void SamplerEngine::allNotesOff()
 
 void SamplerEngine::handleIncomingMidiMessage(juce::MidiInput*, const juce::MidiMessage& m)
 {
+    if (! m_active)
+        return;
     if (m.isNoteOn())
         noteOn(m.getNoteNumber(), m.getVelocity());
     else if (m.isNoteOff())

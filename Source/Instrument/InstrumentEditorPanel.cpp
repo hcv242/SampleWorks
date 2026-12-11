@@ -1,7 +1,7 @@
 /*
   ==============================================================================
 
-    InstrumentEditorWindow.cpp
+    InstrumentEditorPanel.cpp
     SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
@@ -13,7 +13,7 @@
   ==============================================================================
 */
 
-#include "InstrumentEditorWindow.h"
+#include "InstrumentEditorPanel.h"
 #include "SamplerEngine.h"
 #include "../UI/ThemeManager.h"
 #include "../UI/ChannelColours.h"
@@ -23,17 +23,7 @@
 namespace sampleworks::instrument
 {
 
-InstrumentEditorWindow* InstrumentEditorWindow::s_instance = nullptr;
 
-namespace
-{
-    /** The instrument as the editor was left, so reopening it shows it again. */
-    Instrument& lastInstrument()
-    {
-        static Instrument instrument;
-        return instrument;
-    }
-}
 
 namespace
 {
@@ -499,7 +489,7 @@ private:
 };
 
 //==============================================================================
-class InstrumentEditorWindow::Content final : public juce::Component
+class InstrumentEditorPanel::Content final : public juce::Component
 {
 public:
     Content(juce::AudioDeviceManager& deviceManager, Callbacks callbacks)
@@ -511,6 +501,8 @@ public:
             b.onClick = std::move(action);
             addAndMakeVisible(b);
         };
+        addButton(m_back, "Wave Editor", [this] { if (m_callbacks.close) m_callbacks.close(); });
+        m_back.setTooltip("Back to the wave editor (Cmd+Shift+I)");
         addButton(m_saveAs, "Save As...", [this] { saveAs(); });
         addButton(m_addOpen, "Add Open Files", [this] { addOpenFiles(); });
         addButton(m_addFiles, "Add Files...", [this] { addFiles(); });
@@ -544,10 +536,17 @@ public:
             if (safe != nullptr)
                 safe->m_map.repaint();
         };
-        setSize(1180, 660);
     }
 
     const Instrument& getInstrument() const { return m_instrument; }
+
+    void setActive(bool active)
+    {
+        m_engine.allNotesOff();
+        m_engine.setActive(active);
+        if (active)
+            m_map.grabKeyboardFocus();
+    }
 
     void setInstrument(const Instrument& instrument)
     {
@@ -570,6 +569,8 @@ public:
     {
         auto area = getLocalBounds();
         auto bar = area.removeFromTop(40).reduced(8, 6);
+        m_back.setBounds(bar.removeFromLeft(juce::jmax(100, m_back.getBestWidthForHeight(bar.getHeight()))));
+        bar.removeFromLeft(12);
         m_name.setBounds(bar.removeFromLeft(220));
         bar.removeFromLeft(8);
         for (auto* b : { &m_saveAs, &m_addOpen, &m_addFiles, &m_autoMap, &m_duplicate, &m_delete })
@@ -739,65 +740,25 @@ private:
     ZoneMap m_map;
     ZoneProperties m_properties;
     juce::TextEditor m_name;
-    juce::TextButton m_saveAs, m_addOpen, m_addFiles, m_autoMap, m_duplicate, m_delete;
+    juce::TextButton m_back, m_saveAs, m_addOpen, m_addFiles, m_autoMap, m_duplicate, m_delete;
     juce::Label m_status;
     std::unique_ptr<juce::FileChooser> m_chooser;
 };
 
 //==============================================================================
 
-InstrumentEditorWindow::InstrumentEditorWindow(juce::AudioDeviceManager& deviceManager, Callbacks callbacks)
-    : juce::DocumentWindow("Instrument Editor", theme().panel, juce::DocumentWindow::allButtons)
+InstrumentEditorPanel::InstrumentEditorPanel(juce::AudioDeviceManager& deviceManager, Callbacks callbacks)
+    : m_content(std::make_unique<Content>(deviceManager, std::move(callbacks)))
 {
-    m_content = new Content(deviceManager, std::move(callbacks));
-    setContentOwned(m_content, true);
-    setUsingNativeTitleBar(true);
-    setResizable(true, true);
-    setResizeLimits(900, 480, 4000, 3000);
-    centreWithSize(getWidth(), getHeight());
+    addAndMakeVisible(*m_content);
+    setOpaque(true);
 }
 
-InstrumentEditorWindow::~InstrumentEditorWindow()
-{
-    // Keep the instrument (with every edit) for when the editor is opened again
-    if (m_content != nullptr)
-        lastInstrument() = m_content->getInstrument();
-    if (s_instance == this)
-        s_instance = nullptr;
-}
+InstrumentEditorPanel::~InstrumentEditorPanel() = default;
 
-void InstrumentEditorWindow::closeButtonPressed()
-{
-    delete this;
-}
-
-void InstrumentEditorWindow::show(const Instrument& instrument, juce::AudioDeviceManager& deviceManager, Callbacks callbacks)
-{
-    if (s_instance == nullptr)
-        s_instance = new InstrumentEditorWindow(deviceManager, std::move(callbacks));
-    s_instance->m_content->setInstrument(instrument);
-    s_instance->setName("Instrument Editor - " + instrument.name);
-    s_instance->setVisible(true);
-    s_instance->toFront(true);
-}
-
-void InstrumentEditorWindow::showCurrent(juce::AudioDeviceManager& deviceManager, Callbacks callbacks)
-{
-    if (s_instance == nullptr)
-    {
-        s_instance = new InstrumentEditorWindow(deviceManager, std::move(callbacks));
-        const auto& last = lastInstrument();
-        s_instance->m_content->setInstrument(last);
-        if (last.name.isNotEmpty())
-            s_instance->setName("Instrument Editor - " + last.name);
-    }
-    s_instance->setVisible(true);
-    s_instance->toFront(true);
-}
-
-void InstrumentEditorWindow::closeIfOpen()
-{
-    delete s_instance;
-}
+void InstrumentEditorPanel::setInstrument(const Instrument& instrument) { m_content->setInstrument(instrument); }
+const Instrument& InstrumentEditorPanel::getInstrument() const { return m_content->getInstrument(); }
+void InstrumentEditorPanel::setActive(bool active) { m_content->setActive(active); }
+void InstrumentEditorPanel::resized() { m_content->setBounds(getLocalBounds()); }
 
 } // namespace sampleworks::instrument

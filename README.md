@@ -177,8 +177,9 @@ next to the preset. These readers are C++ ports of parts of
 
 ## Instrument Editor
 
-Opening an instrument opens the Instrument Editor with its mapping (also **Tools >
-Instrument Editor**, `Cmd+Shift+I`, to build one from the open files):
+Opening an instrument shows the Instrument Editor with its mapping. It fills the main
+window in place of the wave editor; **Wave Editor** (or **Tools > Instrument Editor**,
+`Cmd+Shift+I`) switches back and forth, and the instrument stays as it was left:
 
 - Zones sit over a keyboard: keys across, velocity up. Overlapping zones layer; click the
   same spot again to pick the zone below. Drag a zone to move it, drag its edges to resize it.

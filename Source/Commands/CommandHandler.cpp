@@ -747,7 +747,11 @@ bool CommandHandler::performCommand(MainComponent& mc,
             return true;
 
         case CommandIDs::toolsInstrumentEditor:
-            mc.showInstrumentEditor(nullptr);
+            // Switches between the wave editor and the Instrument Editor
+            if (mc.isInstrumentEditorShown())
+                mc.hideInstrumentEditor();
+            else
+                mc.showInstrumentEditor(nullptr);
             return true;
 
         case CommandIDs::toolsTrimSilence:

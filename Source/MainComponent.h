@@ -42,7 +42,7 @@
 #include "Utils/UndoActions/RegionUndoActions.h"
 #include "Utils/UndoActions/MarkerUndoActions.h"
 #include "Controllers/FileController.h"
-#include "Instrument/InstrumentEditorWindow.h"
+#include "Instrument/InstrumentEditorPanel.h"
 #include "Controllers/DSPController.h"
 #include "Controllers/RegionController.h"
 #include "Controllers/MarkerController.h"
@@ -411,8 +411,8 @@ public:
 
     ~MainComponent() override
     {
-        // Its sampler plays through the device manager: close it first
-        sampleworks::instrument::InstrumentEditorWindow::closeIfOpen();
+        // Its sampler plays through the device manager: remove it first
+        m_instrumentPanel = nullptr;
         #if JUCE_MAC
         // Unregister menu bar from macOS native menu system
         juce::MenuBarModel::setMacMainMenu(nullptr);
@@ -1002,6 +1002,16 @@ public:
                     .withCentre({ bounds.getCentreX(), bounds.getCentreY() + 44 }));
         }
 
+        // The Instrument Editor covers the editor (toolbar, file list and
+        // waveform), like a full-screen view; the status bar stays
+        if (m_instrumentPanel != nullptr && m_instrumentView)
+        {
+            m_instrumentPanel->setBounds(getLocalBounds().withTrimmedBottom(25));
+            m_instrumentPanel->toFront(false);
+            if (m_commandPalette != nullptr && m_commandPalette->isVisible())
+                m_commandPalette->toFront(true);
+        }
+
         // Command palette overlay (always positioned at top-center)
         if (m_commandPalette)
         {
@@ -1170,6 +1180,7 @@ public:
         context.spectrumWindow = m_spectrumAnalyzerWindow.get();
         context.canMergeRegions = [this](Document* doc) { return canMergeRegions(doc); };
         context.canSplitRegion = [this](Document* doc) { return canSplitRegion(doc); };
+        context.instrumentEditorShown = m_instrumentView;
         context.isRecording = m_recordingController.isRecording();
         m_commandHandler.getCommandInfo(commandID, result, context);
     }
@@ -1559,33 +1570,59 @@ public:
     void openFile() { m_fileController.openFile(this); }
     void loadFile(const juce::File& file) { m_fileController.loadFile(file, this); }
 
-    /** Opens the Instrument Editor: with `instrument`, or as it was left. */
+    /** Shows the Instrument Editor in the window (in place of the wave
+        editor): with `instrument`, or as it was left. */
     void showInstrumentEditor(const sampleworks::instrument::Instrument* instrument)
     {
-        sampleworks::instrument::InstrumentEditorWindow::Callbacks callbacks;
-        callbacks.openSample = [this](const juce::File& file)
+        if (m_instrumentPanel == nullptr)
         {
-            for (int i = 0; i < m_documentManager.getNumDocuments(); ++i)
-                if (auto* doc = m_documentManager.getDocument(i); doc != nullptr && doc->getFile() == file)
-                {
-                    m_documentManager.setCurrentDocument(doc);
-                    return;
-                }
-            m_documentManager.openDocument(file);
-        };
-        callbacks.openFiles = [this]()
-        {
-            juce::Array<juce::File> files;
-            for (int i = 0; i < m_documentManager.getNumDocuments(); ++i)
-                if (auto* doc = m_documentManager.getDocument(i); doc != nullptr && doc->getFile().existsAsFile())
-                    files.add(doc->getFile());
-            return files;
-        };
+            sampleworks::instrument::InstrumentEditorPanel::Callbacks callbacks;
+            callbacks.openSample = [this](const juce::File& file)
+            {
+                hideInstrumentEditor();
+                for (int i = 0; i < m_documentManager.getNumDocuments(); ++i)
+                    if (auto* doc = m_documentManager.getDocument(i); doc != nullptr && doc->getFile() == file)
+                    {
+                        m_documentManager.setCurrentDocument(doc);
+                        return;
+                    }
+                m_documentManager.openDocument(file);
+            };
+            callbacks.openFiles = [this]()
+            {
+                juce::Array<juce::File> files;
+                for (int i = 0; i < m_documentManager.getNumDocuments(); ++i)
+                    if (auto* doc = m_documentManager.getDocument(i); doc != nullptr && doc->getFile().existsAsFile())
+                        files.add(doc->getFile());
+                return files;
+            };
+            callbacks.close = [this] { hideInstrumentEditor(); };
+            m_instrumentPanel = std::make_unique<sampleworks::instrument::InstrumentEditorPanel>(m_audioDeviceManager, std::move(callbacks));
+            addChildComponent(*m_instrumentPanel);
+        }
         if (instrument != nullptr)
-            sampleworks::instrument::InstrumentEditorWindow::show(*instrument, m_audioDeviceManager, std::move(callbacks));
-        else
-            sampleworks::instrument::InstrumentEditorWindow::showCurrent(m_audioDeviceManager, std::move(callbacks));
+            m_instrumentPanel->setInstrument(*instrument);
+        m_instrumentView = true;
+        m_instrumentPanel->setVisible(true);
+        m_instrumentPanel->setActive(true);
+        resized();
+        m_commandManager.commandStatusChanged();
     }
+
+    /** Back to the wave editor (the instrument is kept). */
+    void hideInstrumentEditor()
+    {
+        m_instrumentView = false;
+        if (m_instrumentPanel != nullptr)
+        {
+            m_instrumentPanel->setActive(false);
+            m_instrumentPanel->setVisible(false);
+        }
+        resized();
+        m_commandManager.commandStatusChanged();
+    }
+
+    bool isInstrumentEditorShown() const { return m_instrumentView; }
     void saveFile() { m_fileController.saveFile(getCurrentDocument()); }
     void saveFileAs() { m_fileController.saveFileAs(getCurrentDocument(), this); }
     void closeFile() { m_fileController.closeFile(getCurrentDocument(), this); }
@@ -1886,6 +1923,10 @@ private:
 
     // Command Palette overlay
     std::unique_ptr<CommandPalette> m_commandPalette;
+
+    // Instrument Editor, shown in place of the wave editor (created when first shown)
+    std::unique_ptr<sampleworks::instrument::InstrumentEditorPanel> m_instrumentPanel;
+    bool m_instrumentView = false;
 
     // "No file open" label
     juce::Label m_noFileLabel;

@@ -632,8 +632,8 @@ target_sources(SampleWorks PRIVATE
     Source/Instrument/AbletonTemplates.h
     Source/Instrument/SamplerEngine.cpp
     Source/Instrument/SamplerEngine.h
-    Source/Instrument/InstrumentEditorWindow.cpp
-    Source/Instrument/InstrumentEditorWindow.h)
+    Source/Instrument/InstrumentEditorPanel.cpp
+    Source/Instrument/InstrumentEditorPanel.h)
 
 # ============================================================================
 # Bundle SoundTouch (LGPL-2.1) for time-stretch / pitch-shift DSP
@@ -1114,8 +1114,8 @@ if(SAMPLEWORKS_BUILD_TESTS)
         Source/Instrument/AbletonTemplates.h
         Source/Instrument/SamplerEngine.cpp
         Source/Instrument/SamplerEngine.h
-        Source/Instrument/InstrumentEditorWindow.cpp
-        Source/Instrument/InstrumentEditorWindow.h)
+        Source/Instrument/InstrumentEditorPanel.cpp
+        Source/Instrument/InstrumentEditorPanel.h)
 
     # Preprocessor definitions for SampleWorksCore
     target_compile_definitions(SampleWorksCore
