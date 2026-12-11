@@ -2,7 +2,7 @@
   ==============================================================================
 
     BWFEditorDialog.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     This program is free software: you can redistribute it and/or modify
@@ -18,7 +18,7 @@
 #include "UIConstants.h"
 #include <regex>
 
-namespace ui = waveedit::ui;
+namespace ui = sampleworks::ui;
 
 // Dialog dimensions
 namespace
@@ -65,7 +65,7 @@ BWFEditorDialog::BWFEditorDialog(BWFMetadata& metadata, std::function<void()> on
     {
         // Rely on the themed LookAndFeel defaults for editor colours so the
         // dialog re-skins; only override the focus ring with the accent token.
-        const auto& theme = waveedit::ThemeManager::getInstance().getCurrent();
+        const auto& theme = sampleworks::ThemeManager::getInstance().getCurrent();
         editor.setColour(juce::TextEditor::focusedOutlineColourId, theme.accent);
         if (maxChars > 0)
             editor.setInputRestrictions(maxChars);
@@ -89,7 +89,7 @@ BWFEditorDialog::BWFEditorDialog(BWFMetadata& metadata, std::function<void()> on
     auto setupCharCount = [this](juce::Label& label)
     {
         label.setColour(juce::Label::textColourId,
-                        waveedit::ThemeManager::getInstance().getCurrent().textMuted);
+                        sampleworks::ThemeManager::getInstance().getCurrent().textMuted);
         label.setJustificationType(juce::Justification::centredLeft);
         label.setFont(ui::smallFont());
         addAndMakeVisible(label);
@@ -104,7 +104,7 @@ BWFEditorDialog::BWFEditorDialog(BWFMetadata& metadata, std::function<void()> on
     {
         label.setText(text, juce::dontSendNotification);
         label.setColour(juce::Label::textColourId,
-                        waveedit::ThemeManager::getInstance().getCurrent().textMuted);
+                        sampleworks::ThemeManager::getInstance().getCurrent().textMuted);
         label.setJustificationType(juce::Justification::centredLeft);
         label.setFont(ui::smallFont());
         addAndMakeVisible(label);
@@ -150,7 +150,7 @@ BWFEditorDialog::~BWFEditorDialog()
 //==============================================================================
 void BWFEditorDialog::paint(juce::Graphics& g)
 {
-    const auto& theme = waveedit::ThemeManager::getInstance().getCurrent();
+    const auto& theme = sampleworks::ThemeManager::getInstance().getCurrent();
     g.fillAll(theme.background);
 
     // Section header: redundant when the native OS title bar already shows
@@ -336,7 +336,7 @@ void BWFEditorDialog::setCurrentDateTime()
 
 void BWFEditorDialog::updateCharacterCounts()
 {
-    const auto& theme = waveedit::ThemeManager::getInstance().getCurrent();
+    const auto& theme = sampleworks::ThemeManager::getInstance().getCurrent();
 
     // The editors hard-cap input via setInputRestrictions(), so overflow can
     // never occur. Instead, show used/limit in a normal colour and warn (amber)
@@ -355,7 +355,7 @@ void BWFEditorDialog::updateCharacterCounts()
 
 bool BWFEditorDialog::validateDateTime()
 {
-    const auto& theme = waveedit::ThemeManager::getInstance().getCurrent();
+    const auto& theme = sampleworks::ThemeManager::getInstance().getCurrent();
     bool valid = true;
 
     // Date: YYYY-MM-DD with sane month/day ranges. Empty is allowed.
@@ -429,7 +429,7 @@ void BWFEditorDialog::showDialog(juce::Component* parentComponent,
     juce::DialogWindow::LaunchOptions options;
     options.content.setOwned(editorDialog);
     options.dialogTitle = "Edit BWF Metadata";
-    options.dialogBackgroundColour = waveedit::ThemeManager::getInstance().getCurrent().background;
+    options.dialogBackgroundColour = sampleworks::ThemeManager::getInstance().getCurrent().background;
     options.escapeKeyTriggersCloseButton = true;
     options.useNativeTitleBar = true;
     options.resizable = false;

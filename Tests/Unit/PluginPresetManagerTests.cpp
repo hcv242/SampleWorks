@@ -2,7 +2,7 @@
   ==============================================================================
 
     PluginPresetManagerTests.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
 
     Format-extension tests for plugin chain presets that bundle
     AutomationManager state. The chain's plugin-state round-trip is
@@ -52,7 +52,7 @@ namespace
     juce::File makeTempFile(const juce::String& tag)
     {
         auto tempDir = juce::File::getSpecialLocation(juce::File::tempDirectory);
-        auto path    = tempDir.getChildFile("WaveEditTest_" + tag + ".wepchain");
+        auto path    = tempDir.getChildFile("SampleWorksTest_" + tag + ".wepchain");
         path.deleteFile();
         return path;
     }
@@ -163,7 +163,7 @@ public:
             PluginChain chain;
             AutomationManager mgr;
             juce::File missing(juce::File::getSpecialLocation(juce::File::tempDirectory)
-                                  .getChildFile("WaveEditTest_doesnotexist.wepchain"));
+                                  .getChildFile("SampleWorksTest_doesnotexist.wepchain"));
             missing.deleteFile();  // just in case
             expect(! PluginPresetManager::importPreset(chain, mgr, missing));
         }
@@ -183,7 +183,7 @@ public:
             // savePreset writes to the user's Application Support
             // directory. We use an obviously-test-only name and clean
             // up after.
-            const juce::String name = "WaveEditTest_AutomationRoundTrip";
+            const juce::String name = "SampleWorksTest_AutomationRoundTrip";
             // Pre-clean any leftover from a prior run.
             PluginPresetManager::deletePreset(name);
 

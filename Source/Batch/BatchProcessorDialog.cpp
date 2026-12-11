@@ -14,7 +14,7 @@
 #include "../UI/ThemeManager.h"
 #include <cmath>
 
-namespace waveedit
+namespace sampleworks
 {
 
 // DSPOperationComponent, DSPChainPanel, and FileListModel implementations
@@ -81,7 +81,7 @@ BatchProcessorDialog::BatchProcessorDialog()
     m_emptyFilesLabel.setJustificationType(juce::Justification::centred);
     m_emptyFilesLabel.setFont(ui::bodyFont());
     m_emptyFilesLabel.setColour(juce::Label::textColourId,
-                                 waveedit::ThemeManager::getInstance().getCurrent().textMuted);
+                                 sampleworks::ThemeManager::getInstance().getCurrent().textMuted);
     m_emptyFilesLabel.setInterceptsMouseClicks(false, false);
     addChildComponent(m_emptyFilesLabel);
 
@@ -166,7 +166,7 @@ BatchProcessorDialog::BatchProcessorDialog()
     // Pattern help label - larger font (12pt)
     m_patternHelpLabel.setFont(ui::smallFont());
     m_patternHelpLabel.setColour(juce::Label::textColourId,
-                                  waveedit::ThemeManager::getInstance().getCurrent().textMuted);
+                                  sampleworks::ThemeManager::getInstance().getCurrent().textMuted);
     addAndMakeVisible(m_patternHelpLabel);
 
     // Pattern help button "?"
@@ -185,7 +185,7 @@ BatchProcessorDialog::BatchProcessorDialog()
     m_outputPreviewEditor.setScrollbarsShown(true);
     m_outputPreviewEditor.setFont(ui::monospaceFont());  // bold; matches BatchExportDialog's preview list
     m_outputPreviewEditor.setColour(juce::TextEditor::backgroundColourId,
-                                     waveedit::ThemeManager::getInstance().getCurrent().background);
+                                     sampleworks::ThemeManager::getInstance().getCurrent().background);
     addAndMakeVisible(m_outputPreviewEditor);
 
     addAndMakeVisible(m_formatLabel);
@@ -301,7 +301,7 @@ BatchProcessorDialog::~BatchProcessorDialog()
 
 void BatchProcessorDialog::paint(juce::Graphics& g)
 {
-    g.fillAll(waveedit::ThemeManager::getInstance().getCurrent().panel);
+    g.fillAll(sampleworks::ThemeManager::getInstance().getCurrent().panel);
 }
 
 void BatchProcessorDialog::resized()
@@ -469,7 +469,7 @@ bool BatchProcessorDialog::showDialog()
 
     juce::DialogWindow::LaunchOptions options;
     options.dialogTitle = "Batch Processor";
-    options.dialogBackgroundColour = waveedit::ThemeManager::getInstance().getCurrent().panel;
+    options.dialogBackgroundColour = sampleworks::ThemeManager::getInstance().getCurrent().panel;
     options.content.setOwned(new BatchProcessorDialog());
     options.escapeKeyTriggersCloseButton = true;
     options.useNativeTitleBar = true;
@@ -848,14 +848,14 @@ void BatchProcessorDialog::onSameAsSourceToggled()
     {
         m_outputDirEditor.setText("(Same as source file)", false);
         m_outputDirEditor.setColour(juce::TextEditor::textColourId,
-                                    waveedit::ThemeManager::getInstance().getCurrent().textMuted);
+                                    sampleworks::ThemeManager::getInstance().getCurrent().textMuted);
     }
     else
     {
         if (m_outputDirEditor.getText() == "(Same as source file)")
             m_outputDirEditor.setText("", false);
         m_outputDirEditor.setColour(juce::TextEditor::textColourId,
-                                    waveedit::ThemeManager::getInstance().getCurrent().text);
+                                    sampleworks::ThemeManager::getInstance().getCurrent().text);
     }
 
     updateOutputPreview();
@@ -969,7 +969,7 @@ void BatchProcessorDialog::onBrowsePluginPresetClicked()
 #elif JUCE_WINDOWS
     auto presetsDir = appData.getChildFile("SampleWorks/Presets/PluginChains");
 #else
-    auto presetsDir = appData.getChildFile(".waveedit/presets/pluginchains");
+    auto presetsDir = appData.getChildFile(".sampleworks/presets/pluginchains");
 #endif
 
     if (!presetsDir.exists())
@@ -1465,4 +1465,4 @@ void BatchProcessorDialog::setProcessingMode(bool processing)
 // stopPreview, cleanupPreview) live in BatchProcessorDialog_Preview.cpp.
 
 
-} // namespace waveedit
+} // namespace sampleworks

@@ -158,13 +158,13 @@ BWFMetadata BWFMetadata::createDefault(const juce::String& description)
     if (description.isNotEmpty())
         metadata.setDescription(description);
 
-    // Set originator to WaveEdit by ZQ SFX
+    // Set originator to the app name
     metadata.setOriginator("SampleWorks");
 
     // Set current date/time
     metadata.setOriginationDateTime(juce::Time::getCurrentTime());
 
-    // Add WaveEdit to coding history
+    // Add SampleWorks to coding history
     metadata.setCodingHistory("A=PCM,F=44100,W=16,M=stereo,T=SampleWorks");
 
     return metadata;

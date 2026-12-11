@@ -2,7 +2,7 @@
   ==============================================================================
 
     PluginManager.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     This program is free software: you can redistribute it and/or modify
@@ -875,7 +875,7 @@ private:
             // OUT-OF-PROCESS SCANNING
             // This is the key fix: we scan plugins in a separate subprocess so that
             // crashes (from PACE/iLok, heap corruption, etc.) only kill the worker,
-            // not WaveEdit itself. The coordinator handles crash recovery automatically.
+            // not SampleWorks itself. The coordinator handles crash recovery automatically.
 
             DBG("ExtendedScannerThread: Scanning (out-of-process) " + pluginPath);
             std::cerr << "[SCAN] Scanning (out-of-process): " << pluginPath.toStdString() << std::endl;
@@ -1042,7 +1042,7 @@ private:
             if (workerCrashed->load(std::memory_order_acquire))
             {
                 // Worker crashed while scanning this plugin
-                // With out-of-process scanning, WaveEdit survives but we record the failure
+                // With out-of-process scanning, SampleWorks survives but we record the failure
                 DBG("ExtendedScannerThread: Worker crashed scanning " + pluginPath +
                     " - recording failure (SampleWorks continues)");
                 scanState.recordFailure(pluginPath, "Plugin crashed during scan (isolated in worker process)");

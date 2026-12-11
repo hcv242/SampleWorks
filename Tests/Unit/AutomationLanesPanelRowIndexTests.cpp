@@ -2,7 +2,7 @@
   ==============================================================================
 
     AutomationLanesPanelRowIndexTests.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
 
     Pass-2 defect coverage for M16: pooled AutomationLaneRow reuse must
     re-point row N at lane N after a NON-TAIL lane removal. Before the

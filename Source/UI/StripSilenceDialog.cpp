@@ -2,7 +2,7 @@
   ==============================================================================
 
     StripSilenceDialog.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     This program is free software: you can redistribute it and/or modify
@@ -17,7 +17,7 @@
 #include "ThemeManager.h"
 #include "UIConstants.h"
 
-namespace ui = waveedit::ui;
+namespace ui = sampleworks::ui;
 
 StripSilenceDialog::StripSilenceDialog(RegionManager& regionManager,
                                        const juce::AudioBuffer<float>& audioBuffer,
@@ -239,7 +239,7 @@ StripSilenceDialog::~StripSilenceDialog()
 
 void StripSilenceDialog::paint(juce::Graphics& g)
 {
-    const auto& theme = waveedit::ThemeManager::getInstance().getCurrent();
+    const auto& theme = sampleworks::ThemeManager::getInstance().getCurrent();
     g.fillAll(theme.panel);
 
     // Title: redundant when the native OS title bar already shows "Auto Region -
@@ -442,7 +442,7 @@ void StripSilenceDialog::updatePreviewDisplay()
     // instead of the old silent DBG no-op.
     static constexpr int kManyRegionsWarnThreshold = 500;
 
-    const auto& theme = waveedit::ThemeManager::getInstance().getCurrent();
+    const auto& theme = sampleworks::ThemeManager::getInstance().getCurrent();
     juce::String countText;
     juce::Colour countColour = theme.text;
 

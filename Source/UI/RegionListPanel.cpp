@@ -2,7 +2,7 @@
   ==============================================================================
 
     RegionListPanel.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     This program is free software: you can redistribute it and/or modify
@@ -167,7 +167,7 @@ RegionListPanel::RegionListPanel(RegionManager* regionManager, double sampleRate
 
     m_patternHelpLabel.setText("Use {n} for numbers, {N} for zero-padded, {original} for original name",
                                juce::dontSendNotification);
-    m_patternHelpLabel.setFont(waveedit::ui::smallFont());
+    m_patternHelpLabel.setFont(sampleworks::ui::smallFont());
     m_patternHelpLabel.setVisible(false);
     m_batchRenameSection.addAndMakeVisible(m_patternHelpLabel);
 
@@ -329,13 +329,13 @@ RegionListPanel::RegionListPanel(RegionManager* regionManager, double sampleRate
     startTimer(500);
 
     // Subscribe to theme changes for live re-skin.
-    waveedit::ThemeManager::getInstance().addChangeListener(this);
+    sampleworks::ThemeManager::getInstance().addChangeListener(this);
 }
 
 RegionListPanel::~RegionListPanel()
 {
     stopTimer();
-    waveedit::ThemeManager::getInstance().removeChangeListener(this);
+    sampleworks::ThemeManager::getInstance().removeChangeListener(this);
 }
 
 //==============================================================================
@@ -344,27 +344,27 @@ RegionListPanel::~RegionListPanel()
 
 juce::Colour RegionListPanel::backgroundColour() const
 {
-    return waveedit::ThemeManager::getInstance().getCurrent().background;
+    return sampleworks::ThemeManager::getInstance().getCurrent().background;
 }
 
 juce::Colour RegionListPanel::alternateRowColour() const
 {
-    return waveedit::ThemeManager::getInstance().getCurrent().panelAlternate;
+    return sampleworks::ThemeManager::getInstance().getCurrent().panelAlternate;
 }
 
 juce::Colour RegionListPanel::selectedRowColour() const
 {
-    return waveedit::ThemeManager::getInstance().getCurrent().selection;
+    return sampleworks::ThemeManager::getInstance().getCurrent().selection;
 }
 
 juce::Colour RegionListPanel::textColour() const
 {
-    return waveedit::ThemeManager::getInstance().getCurrent().text;
+    return sampleworks::ThemeManager::getInstance().getCurrent().text;
 }
 
 void RegionListPanel::applyThemeColours()
 {
-    const auto& theme = waveedit::ThemeManager::getInstance().getCurrent();
+    const auto& theme = sampleworks::ThemeManager::getInstance().getCurrent();
 
     // Search box
     m_searchLabel.setColour(juce::Label::textColourId, theme.text);
@@ -395,7 +395,7 @@ void RegionListPanel::applyThemeColours()
 
 void RegionListPanel::changeListenerCallback(juce::ChangeBroadcaster* source)
 {
-    if (source == &waveedit::ThemeManager::getInstance())
+    if (source == &sampleworks::ThemeManager::getInstance())
     {
         applyThemeColours();
     }
@@ -785,7 +785,7 @@ void RegionListPanel::paintCell(juce::Graphics& g, int rowNumber, int columnId,
             g.fillRoundedRectangle(swatchBounds.toFloat(), 2.0f);
 
             // Draw outline
-            g.setColour(waveedit::ThemeManager::getInstance().getCurrent().border);
+            g.setColour(sampleworks::ThemeManager::getInstance().getCurrent().border);
             g.drawRoundedRectangle(swatchBounds.toFloat(), 2.0f, 1.0f);
             break;
         }
@@ -818,7 +818,7 @@ void RegionListPanel::paintCell(juce::Graphics& g, int rowNumber, int columnId,
         {
             // Show the preview of the new name after all batch operations are applied
             juce::String newName = generateNewName(filteredRegion.originalIndex, *region);
-            g.setColour(waveedit::ThemeManager::getInstance().getCurrent().accent);  // L2: preview text, not a status -- accent, not success
+            g.setColour(sampleworks::ThemeManager::getInstance().getCurrent().accent);  // L2: preview text, not a status -- accent, not success
             g.drawText(newName, 4, 0, width - 8, height,
                       juce::Justification::centredLeft, true);
             break;

@@ -2,7 +2,7 @@
   ==============================================================================
 
     SidecarNotifications.h
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     This program is free software: you can redistribute it and/or modify
@@ -41,7 +41,7 @@ namespace SidecarNotifications
 
     /**
      * If the document was opened with a stale sidecar over a file that carries
-     * its own embedded cues, prompts the user to keep WaveEdit's sidecar or
+     * its own embedded cues, prompts the user to keep SampleWorks's sidecar or
      * adopt the file's embedded markers. Cancel keeps the sidecar. No-op when
      * there is no conflict.
      *

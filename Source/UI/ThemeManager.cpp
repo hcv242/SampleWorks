@@ -11,7 +11,7 @@
 
 #include "../Utils/Settings.h"
 
-namespace waveedit
+namespace sampleworks
 {
 
 namespace
@@ -251,4 +251,4 @@ bool ThemeManager::importCustomTheme(const juce::File& file, juce::String& error
     return true;
 }
 
-}  // namespace waveedit
+}  // namespace sampleworks

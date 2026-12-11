@@ -2,7 +2,7 @@
   ==============================================================================
 
     AudioBufferManager.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     This program is free software: you can redistribute it and/or modify
@@ -565,8 +565,8 @@ bool AudioBufferManager::convertToStereo()
     }
 
     // Use ChannelConverter for generalized N-channel to stereo conversion
-    juce::AudioBuffer<float> stereoBuffer = waveedit::ChannelConverter::convert(
-        m_buffer, 2, waveedit::ChannelLayoutType::Stereo);
+    juce::AudioBuffer<float> stereoBuffer = sampleworks::ChannelConverter::convert(
+        m_buffer, 2, sampleworks::ChannelLayoutType::Stereo);
 
     // Replace buffer
     m_buffer = std::move(stereoBuffer);
@@ -597,8 +597,8 @@ bool AudioBufferManager::convertToMono()
     }
 
     // Use ChannelConverter for generalized N-channel to mono mixdown
-    juce::AudioBuffer<float> monoBuffer = waveedit::ChannelConverter::convert(
-        m_buffer, 1, waveedit::ChannelLayoutType::Mono);
+    juce::AudioBuffer<float> monoBuffer = sampleworks::ChannelConverter::convert(
+        m_buffer, 1, sampleworks::ChannelLayoutType::Mono);
 
     // Replace buffer
     m_buffer = std::move(monoBuffer);
@@ -638,7 +638,7 @@ bool AudioBufferManager::convertToChannelCount(int targetChannels)
     }
 
     // Use ChannelConverter for generalized conversion
-    juce::AudioBuffer<float> convertedBuffer = waveedit::ChannelConverter::convert(
+    juce::AudioBuffer<float> convertedBuffer = sampleworks::ChannelConverter::convert(
         m_buffer, targetChannels);
 
     // Replace buffer

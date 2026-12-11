@@ -3,7 +3,7 @@
 
     ChannelLayout.h
     Created: 2026-01-12
-    Author:  WaveEdit
+    Author:  SampleWorks
 
     Channel layout definitions for multichannel audio support.
     Supports mono, stereo, and surround formats up to 7.1.
@@ -22,7 +22,7 @@
 #include <array>
 #include <vector>
 
-namespace waveedit
+namespace sampleworks
 {
 
 //==============================================================================
@@ -1016,4 +1016,4 @@ public:
     }
 };
 
-} // namespace waveedit
+} // namespace sampleworks

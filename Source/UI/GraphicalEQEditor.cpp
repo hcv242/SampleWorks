@@ -2,7 +2,7 @@
   ==============================================================================
 
     GraphicalEQEditor.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     This program is free software: you can redistribute it and/or modify
@@ -216,7 +216,7 @@ std::optional<DynamicParametricEQ::Parameters> GraphicalEQEditor::showDialog(
     juce::DialogWindow::LaunchOptions options;
     options.content.setNonOwned(&editor);
     options.dialogTitle = "Graphical Parametric EQ (20-Band)";
-    options.dialogBackgroundColour = waveedit::ThemeManager::getInstance().getCurrent().panel;
+    options.dialogBackgroundColour = sampleworks::ThemeManager::getInstance().getCurrent().panel;
     options.escapeKeyTriggersCloseButton = false;
     options.useNativeTitleBar = true;
     options.resizable = false;
@@ -267,7 +267,7 @@ juce::Rectangle<int> GraphicalEQEditor::getVisualizationBounds() const
 
 void GraphicalEQEditor::paint(juce::Graphics& g)
 {
-    g.fillAll(waveedit::ThemeManager::getInstance().getCurrent().waveformBackground);
+    g.fillAll(sampleworks::ThemeManager::getInstance().getCurrent().waveformBackground);
 
     auto vizBounds = getVisualizationBounds().toFloat();
 
@@ -285,9 +285,9 @@ void GraphicalEQEditor::paint(juce::Graphics& g)
 
     // Draw instructions — M10: use theme textMuted + ui:: font helper
     {
-        const auto& instructTheme = waveedit::ThemeManager::getInstance().getCurrent();
+        const auto& instructTheme = sampleworks::ThemeManager::getInstance().getCurrent();
         g.setColour(instructTheme.textMuted);
-        g.setFont(waveedit::ui::smallFont());
+        g.setFont(sampleworks::ui::smallFont());
         g.drawText("Double-click to add band | Right-click band to delete | Scroll wheel to adjust Q",
                    static_cast<int>(vizBounds.getX()), static_cast<int>(vizBounds.getBottom()) - 20,
                    static_cast<int>(vizBounds.getWidth()), 20, juce::Justification::centred);
@@ -692,7 +692,7 @@ void GraphicalEQEditor::drawEQCurve(juce::Graphics& g, juce::Rectangle<float> bo
 
     // M10: Use theme accent for the EQ curve (visible on all themes).
     {
-        const auto& eqTheme = waveedit::ThemeManager::getInstance().getCurrent();
+        const auto& eqTheme = sampleworks::ThemeManager::getInstance().getCurrent();
         g.setColour(eqTheme.accent.withAlpha(0.15f));
         g.fillPath(fillPath);
 
@@ -725,11 +725,11 @@ void GraphicalEQEditor::drawControlPoints(juce::Graphics& g, juce::Rectangle<flo
         g.drawEllipse(point.x - radius, point.y - radius, radius * 2, radius * 2, 2.0f);
 
         // M10: Use theme tokens for all chrome/text colours.
-        const auto& cpTheme = waveedit::ThemeManager::getInstance().getCurrent();
+        const auto& cpTheme = sampleworks::ThemeManager::getInstance().getCurrent();
 
         // Draw filter type label above the control point
         g.setColour(cpTheme.text);
-        g.setFont(waveedit::ui::smallFont());
+        g.setFont(sampleworks::ui::smallFont());
         g.drawText(DynamicParametricEQ::getFilterTypeShortName(band.filterType),
                    static_cast<int>(point.x) - 12, static_cast<int>(point.y) - 25, 24, 14,
                    juce::Justification::centred);
@@ -748,7 +748,7 @@ void GraphicalEQEditor::drawControlPoints(juce::Graphics& g, juce::Rectangle<flo
         juce::String gainStr = (band.gain >= 0 ? "+" : "") + juce::String(band.gain, 1) + "dB";
 
         // Draw info label in a semi-transparent background box below control point
-        g.setFont(waveedit::ui::smallFont());
+        g.setFont(sampleworks::ui::smallFont());
         int labelWidth = 60;
         int labelHeight = 28;
         int labelX = static_cast<int>(point.x) - labelWidth / 2;
@@ -766,7 +766,7 @@ void GraphicalEQEditor::drawControlPoints(juce::Graphics& g, juce::Rectangle<flo
 
         // Text - frequency on first line (M10: theme.text not hardcoded white)
         g.setColour(cpTheme.text);
-        g.setFont(waveedit::ui::smallFont());
+        g.setFont(sampleworks::ui::smallFont());
         g.drawText(freqStr + " Hz", labelX, labelY + 2, labelWidth, 12, juce::Justification::centred);
 
         // Text - gain on second line (positive=success, negative=warning, zero=muted)
@@ -778,7 +778,7 @@ void GraphicalEQEditor::drawControlPoints(juce::Graphics& g, juce::Rectangle<flo
 
 void GraphicalEQEditor::drawGrid(juce::Graphics& g, juce::Rectangle<float> bounds)
 {
-    const auto& theme = waveedit::ThemeManager::getInstance().getCurrent();
+    const auto& theme = sampleworks::ThemeManager::getInstance().getCurrent();
     const auto gridColour  = theme.gridLine;
     const auto labelColour = theme.textMuted;
 
@@ -1208,7 +1208,7 @@ void GraphicalEQEditor::togglePreview()
     // Update button text and color to indicate active state (matches GainDialog pattern)
     m_previewButton.setButtonText("Stop Preview");
     // M10: Use the standardized preview-active token from UIConstants.
-    m_previewButton.setColour(juce::TextButton::buttonColourId, waveedit::ui::colour(waveedit::ui::kButtonPreviewActive));
+    m_previewButton.setColour(juce::TextButton::buttonColourId, sampleworks::ui::colour(sampleworks::ui::kButtonPreviewActive));
 
     // Enable bypass button during preview
     m_bypassButton.setEnabled(true);
@@ -1265,7 +1265,7 @@ void GraphicalEQEditor::onBypassClicked()
     // updateBypassButtonAppearance() pattern.
     if (!bypassed)
     {
-        const auto& theme = waveedit::ThemeManager::getInstance().getCurrent();
+        const auto& theme = sampleworks::ThemeManager::getInstance().getCurrent();
         const auto bypassTextColour = theme.warning.getPerceivedBrightness() > 0.5f
                                            ? juce::Colours::black
                                            : juce::Colours::white;

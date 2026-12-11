@@ -1,7 +1,7 @@
 /*
   ==============================================================================
 
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     This program is free software: you can redistribute it and/or modify
@@ -664,7 +664,7 @@ void RegionDisplay::drawRegion(juce::Graphics& g, const Region& region, int regi
     // outline, so "this is the selected item" reads consistently)
     if (isSelected)
     {
-        g.setColour(waveedit::ThemeManager::getInstance().getCurrent().selection.withAlpha(1.0f));
+        g.setColour(sampleworks::ThemeManager::getInstance().getCurrent().selection.withAlpha(1.0f));
         g.drawRect(regionBounds, 3);  // 3px border for selected regions
     }
 

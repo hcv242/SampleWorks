@@ -2,7 +2,7 @@
   ==============================================================================
 
     ShortcutEditorPanel.h
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     This program is free software: you can redistribute it and/or modify
@@ -19,7 +19,7 @@
 #include <juce_gui_extra/juce_gui_extra.h>
 
 /**
- * Keyboard shortcut customization panel for WaveEdit.
+ * Keyboard shortcut customization panel for SampleWorks.
  *
  * Features:
  * - Searchable list of all commands with current shortcuts

@@ -1,7 +1,7 @@
 /*
   ==============================================================================
 
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     This program is free software: you can redistribute it and/or modify
@@ -542,7 +542,7 @@ void RegionController::showStripSilenceDialog(Document* doc, juce::Component* pa
     juce::DialogWindow::LaunchOptions options;
     options.content.setOwned(dialog);
     options.dialogTitle = "Auto Region";
-    options.dialogBackgroundColour = waveedit::ThemeManager::getInstance().getCurrent().panel;
+    options.dialogBackgroundColour = sampleworks::ThemeManager::getInstance().getCurrent().panel;
     options.escapeKeyTriggersCloseButton = true;
     options.useNativeTitleBar = true;
     options.resizable = false;

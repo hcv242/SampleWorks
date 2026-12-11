@@ -2,7 +2,7 @@
   ==============================================================================
 
     BroadcastChunkPreserver.h
-    Part of WaveEdit - Professional Audio Editor
+    Part of SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     This program is free software: you can redistribute it and/or modify

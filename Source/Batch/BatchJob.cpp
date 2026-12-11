@@ -18,7 +18,7 @@
 #include "../Plugins/PluginPresetManager.h"
 #include <cmath>
 
-namespace waveedit
+namespace sampleworks
 {
 
 BatchJob::BatchJob(const juce::File& inputFile,
@@ -225,7 +225,7 @@ bool BatchJob::applyDSPChain(std::function<bool(float, const juce::String&)>& pr
             case BatchDSPOperation::FADE_IN:      status = "Applying fade in..."; break;
             case BatchDSPOperation::FADE_OUT:     status = "Applying fade out..."; break;
             // DEPRECATED op: the 3-band Parametric EQ was removed from
-            // WaveEdit (superseded by the 20-band Graphical EQ). Old batch
+            // SampleWorks (superseded by the 20-band Graphical EQ). Old batch
             // presets can still carry this operation, so skip it with a
             // visible notice rather than silently doing nothing. See the
             // BatchDSPOperation enum comment in BatchProcessorSettings.h.
@@ -552,8 +552,8 @@ bool BatchJob::saveOutputFile(std::function<bool(float, const juce::String&)>& p
     }
     else if (ext == ".mp3")
     {
-       #if WAVEEDIT_HAVE_LAME
-        format = std::make_unique<waveedit::LameMP3AudioFormat>();
+       #if SAMPLEWORKS_HAVE_LAME
+        format = std::make_unique<sampleworks::LameMP3AudioFormat>();
        #else
         m_result.status = BatchJobStatus::FAILED;
         m_result.errorMessage = "MP3 encoding is not available in this build.";
@@ -612,4 +612,4 @@ bool BatchJob::saveOutputFile(std::function<bool(float, const juce::String&)>& p
 // DSP Operations
 // =============================================================================
 
-} // namespace waveedit
+} // namespace sampleworks

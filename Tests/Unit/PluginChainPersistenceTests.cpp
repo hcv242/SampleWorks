@@ -2,7 +2,7 @@
   ==============================================================================
 
     PluginChainPersistenceTests.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2026 ZQ SFX
 
     Closes the "plugin chain state persistence" gap noted in TODO.md.
@@ -188,7 +188,7 @@ public:
     {
         beginTest("savePreset/loadPreset (chain-only, named) round trip via Application Support");
         {
-            const juce::String name = "WaveEditTest_ChainPersistence_RoundTrip";
+            const juce::String name = "SampleWorksTest_ChainPersistence_RoundTrip";
             PluginPresetManager::deletePreset(name);  // pre-clean from a prior failed run
 
             PluginChain chainOut;
@@ -205,7 +205,7 @@ public:
 
         beginTest("savePreset (named) stamps presetName/createdAt and writes no automation key");
         {
-            const juce::String name = "WaveEditTest_ChainPersistence_Metadata";
+            const juce::String name = "SampleWorksTest_ChainPersistence_Metadata";
             PluginPresetManager::deletePreset(name);
 
             PluginChain chain;
@@ -227,8 +227,8 @@ public:
 
         beginTest("getAvailablePresets lists saved chain-only presets and drops deleted ones");
         {
-            const juce::String nameA = "WaveEditTest_ChainPersistence_ListA";
-            const juce::String nameB = "WaveEditTest_ChainPersistence_ListB";
+            const juce::String nameA = "SampleWorksTest_ChainPersistence_ListA";
+            const juce::String nameB = "SampleWorksTest_ChainPersistence_ListB";
             PluginPresetManager::deletePreset(nameA);
             PluginPresetManager::deletePreset(nameB);
 
@@ -250,7 +250,7 @@ public:
 
         beginTest("loadPreset for a nonexistent name fails cleanly");
         {
-            const juce::String name = "WaveEditTest_ChainPersistence_DoesNotExist";
+            const juce::String name = "SampleWorksTest_ChainPersistence_DoesNotExist";
             PluginPresetManager::deletePreset(name);  // ensure absent
 
             PluginChain chain;

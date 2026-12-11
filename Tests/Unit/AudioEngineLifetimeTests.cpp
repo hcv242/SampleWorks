@@ -2,7 +2,7 @@
   ==============================================================================
 
     AudioEngineLifetimeTests.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2026 ZQ SFX
 
     v0.9.1 regression guards for two audio-engine defects:
@@ -21,7 +21,7 @@
 
     The one-shot tests drive audioDeviceIOCallbackWithContext directly with a
     dummy device, so they need no audio hardware and run in CI. The device
-    stress test opens real devices and is skipped under WAVEEDIT_CI.
+    stress test opens real devices and is skipped under SAMPLEWORKS_CI.
 
   ==============================================================================
 */
@@ -258,7 +258,7 @@ public:
 };
 
 //==============================================================================
-// Local-only: real devices, live callbacks. Skipped under WAVEEDIT_CI (see
+// Local-only: real devices, live callbacks. Skipped under SAMPLEWORKS_CI (see
 // Tests/TestRunner.cpp). Run under AddressSanitizer to prove no callback
 // touches a destroyed member.
 class AudioEngineLifetimeDeviceStress : public juce::UnitTest

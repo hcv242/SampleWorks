@@ -2,7 +2,7 @@
   ==============================================================================
 
     DSPController_Advanced.cpp
-    Part of WaveEdit - Professional Audio Editor
+    Part of SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     This program is free software: you can redistribute it and/or modify
@@ -136,7 +136,7 @@ void DSPController::showChannelConverterDialog(Document* doc, juce::Component* /
     try
     {
         const auto& source = doc->getBufferManager().getBuffer();
-        auto converted = waveedit::ChannelConverter::convert(
+        auto converted = sampleworks::ChannelConverter::convert(
             source,
             result->targetChannels,
             result->targetLayout,
@@ -172,7 +172,7 @@ void DSPController::showChannelExtractorDialog(Document* doc, juce::Component* /
     const juce::String sourceFileName = sourceFile.getFileName();
 
     // Raw broadcast chunks come from the file playback streamed from: it keeps
-    // the recorder's full iXML, which WaveEdit's own save rewrites as a subset.
+    // the recorder's full iXML, which SampleWorks's own save rewrites as a subset.
     const juce::File engineFile = doc->getAudioEngine().getCurrentFile();
     const juce::File chunkSource = engineFile.existsAsFile() ? engineFile : sourceFile;
 
@@ -185,7 +185,7 @@ void DSPController::showChannelExtractorDialog(Document* doc, juce::Component* /
     int bitDepth = bufferManager.getBitDepth();
     if (bitDepth <= 0) bitDepth = 16;
 
-    waveedit::ChannelLayout layout(currentChannels);
+    sampleworks::ChannelLayout layout(currentChannels);
 
     juce::String extension;
     std::unique_ptr<juce::AudioFormat> audioFormat;
@@ -300,7 +300,7 @@ void DSPController::showChannelExtractorDialog(Document* doc, juce::Component* /
                 + "_extracted" + extension;
             const juce::File outFile = result->outputDirectory.getChildFile(filename);
 
-            auto combinedBuffer = waveedit::ChannelConverter::extractChannels(
+            auto combinedBuffer = sampleworks::ChannelConverter::extractChannels(
                 bufferManager.getBuffer(), result->channels);
 
             std::unique_ptr<juce::OutputStream> outputStream = outFile.createOutputStream();
@@ -768,7 +768,7 @@ namespace
         juce::DialogWindow::LaunchOptions options;
         options.dialogTitle = TimePitchDialog::modeTitle(mode);
         options.dialogBackgroundColour =
-            waveedit::ThemeManager::getInstance().getCurrent().panel;
+            sampleworks::ThemeManager::getInstance().getCurrent().panel;
         options.content.setOwned(dialog);
         options.escapeKeyTriggersCloseButton = true;
         options.useNativeTitleBar            = true;
@@ -873,7 +873,7 @@ void DSPController::showHeadTailDialog(Document* doc, juce::Component* /*parent*
 
     juce::DialogWindow::LaunchOptions options;
     options.dialogTitle               = "Head & Tail Processing";
-    options.dialogBackgroundColour    = waveedit::ThemeManager::getInstance().getCurrent().panel;
+    options.dialogBackgroundColour    = sampleworks::ThemeManager::getInstance().getCurrent().panel;
     options.content.setOwned(dialog);
     options.escapeKeyTriggersCloseButton = true;
     options.useNativeTitleBar            = true;
@@ -1066,7 +1066,7 @@ void DSPController::showLoopEditor(Document* doc, juce::Component* /*parent*/)
     };
 
     auto* window = new juce::DialogWindow("Loop Editor - " + info.name,
-                                          waveedit::ThemeManager::getInstance().getCurrent().panel,
+                                          sampleworks::ThemeManager::getInstance().getCurrent().panel,
                                           true, true);
     window->setUsingNativeTitleBar(true);
     window->setContentOwned(dialog, true);

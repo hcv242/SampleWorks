@@ -2,7 +2,7 @@
   ==============================================================================
 
     EQPresetManager.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     This program is free software: you can redistribute it and/or modify
@@ -15,7 +15,7 @@
 
 #include "EQPresetManager.h"
 
-static const juce::String kPresetExtension = ".weeq";  // WaveEdit EQ
+static const juce::String kPresetExtension = ".weeq";  // SampleWorks EQ
 
 //==============================================================================
 EQPresetManager::EQPresetManager()
@@ -39,7 +39,7 @@ juce::File EQPresetManager::getPresetDirectory()
     return appData.getChildFile("SampleWorks/Presets/EQ");
 #else
     auto home = juce::File::getSpecialLocation(juce::File::userHomeDirectory);
-    return home.getChildFile(".waveedit/presets/eq");
+    return home.getChildFile(".sampleworks/presets/eq");
 #endif
 }
 

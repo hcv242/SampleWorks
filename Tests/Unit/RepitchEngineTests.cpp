@@ -2,7 +2,7 @@
   ==============================================================================
 
     RepitchEngineTests.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     Unit tests for RepitchEngine (varispeed: pitch and length change together).

@@ -2,7 +2,7 @@
   ==============================================================================
 
     ChannelUndoActions.h
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     Channel-domain undo actions per CLAUDE.md §8.1:

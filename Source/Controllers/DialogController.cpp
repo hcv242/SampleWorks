@@ -41,5 +41,5 @@ void DialogController::showKeyboardShortcutsDialog(juce::Component* parent,
 
 void DialogController::showBatchProcessorDialog()
 {
-    waveedit::BatchProcessorDialog::showDialog();
+    sampleworks::BatchProcessorDialog::showDialog();
 }

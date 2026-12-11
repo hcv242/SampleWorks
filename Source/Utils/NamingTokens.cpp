@@ -2,7 +2,7 @@
   ==============================================================================
 
     NamingTokens.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     This program is free software: you can redistribute it and/or modify
@@ -15,7 +15,7 @@
 
 #include "NamingTokens.h"
 
-namespace waveedit
+namespace sampleworks
 {
 
 juce::String NamingTokens::substitute(const juce::String& templateStr,
@@ -39,4 +39,4 @@ void NamingTokens::addAudioFormatTokens(std::vector<Token>& tokens,
     tokens.push_back({ "{channels}", juce::String(numChannels) });
 }
 
-} // namespace waveedit
+} // namespace sampleworks

@@ -2,7 +2,7 @@
   ==============================================================================
 
     ChannelConverterDialog.h
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     This program is free software: you can redistribute it and/or modify
@@ -42,10 +42,10 @@ public:
     struct Result
     {
         int targetChannels;
-        waveedit::ChannelLayoutType targetLayout;
-        waveedit::DownmixPreset downmixPreset;
-        waveedit::LFEHandling lfeHandling;
-        waveedit::UpmixStrategy upmixStrategy;
+        sampleworks::ChannelLayoutType targetLayout;
+        sampleworks::DownmixPreset downmixPreset;
+        sampleworks::LFEHandling lfeHandling;
+        sampleworks::UpmixStrategy upmixStrategy;
     };
 
     /**
@@ -127,7 +127,7 @@ private:
     {
         juce::String name;
         int channels;
-        waveedit::ChannelLayoutType layout;
+        sampleworks::ChannelLayoutType layout;
     };
     std::vector<PresetInfo> m_presets;
 

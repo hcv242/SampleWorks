@@ -2,7 +2,7 @@
   ==============================================================================
 
     RegionUndoIdentityTests.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     Pass-2 regression tests for the region/marker undo "stable ID" root fix.
@@ -81,7 +81,7 @@ private:
     juce::File tempAudioFile()
     {
         auto dir = juce::File::getSpecialLocation(juce::File::tempDirectory);
-        return dir.getNonexistentChildFile("WaveEdit_UndoIdentity", ".wav", false);
+        return dir.getNonexistentChildFile("SampleWorks_UndoIdentity", ".wav", false);
     }
 
     void cleanup(const juce::File& audioFile)

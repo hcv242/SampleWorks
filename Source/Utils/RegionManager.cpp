@@ -2,7 +2,7 @@
   ==============================================================================
 
     RegionManager.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     This program is free software: you can redistribute it and/or modify
@@ -572,7 +572,7 @@ bool RegionManager::saveToFile(const juce::File& audioFile, double sampleRateSca
     root->setProperty("audioFile", audioFile.getFileName());
 
     // Audio fingerprint for staleness detection on load: if the WAV changes
-    // outside WaveEdit after this write, the sidecar is treated as stale and
+    // outside SampleWorks after this write, the sidecar is treated as stale and
     // the user is asked which markers/regions to trust.
     if (audioFile.existsAsFile())
     {

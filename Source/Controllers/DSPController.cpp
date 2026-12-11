@@ -2,7 +2,7 @@
   ==============================================================================
 
     DSPController.cpp - DSP Application Controller Implementation
-    Part of WaveEdit - Professional Audio Editor
+    Part of SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     This program is free software: you can redistribute it and/or modify
@@ -381,7 +381,7 @@ void DSPController::showNormalizeDialog(Document* doc, juce::Component* parent)
     options.content.setNonOwned(&dialog);  // Use setNonOwned for stack-allocated dialog
     options.componentToCentreAround = parent;
     options.dialogTitle = "Normalize";
-    options.dialogBackgroundColour = waveedit::ThemeManager::getInstance().getCurrent().panel;
+    options.dialogBackgroundColour = sampleworks::ThemeManager::getInstance().getCurrent().panel;
     options.escapeKeyTriggersCloseButton = true;
     options.useNativeTitleBar = true;
     options.resizable = false;
@@ -540,7 +540,7 @@ void DSPController::showFadeInDialog(Document* doc, juce::Component* parent)
     options.content.setNonOwned(&dialog);  // Use setNonOwned for stack-allocated dialog
     options.componentToCentreAround = parent;
     options.dialogTitle = "Fade In";
-    options.dialogBackgroundColour = waveedit::ThemeManager::getInstance().getCurrent().panel;
+    options.dialogBackgroundColour = sampleworks::ThemeManager::getInstance().getCurrent().panel;
     options.escapeKeyTriggersCloseButton = true;
     options.useNativeTitleBar = true;
     options.resizable = false;
@@ -699,7 +699,7 @@ void DSPController::showFadeOutDialog(Document* doc, juce::Component* parent)
     options.content.setNonOwned(&dialog);  // Use setNonOwned for stack-allocated dialog
     options.componentToCentreAround = parent;
     options.dialogTitle = "Fade Out";
-    options.dialogBackgroundColour = waveedit::ThemeManager::getInstance().getCurrent().panel;
+    options.dialogBackgroundColour = sampleworks::ThemeManager::getInstance().getCurrent().panel;
     options.escapeKeyTriggersCloseButton = true;
     options.useNativeTitleBar = true;
     options.resizable = false;

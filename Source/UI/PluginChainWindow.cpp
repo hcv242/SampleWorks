@@ -2,7 +2,7 @@
   ==============================================================================
 
     PluginChainWindow.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     This program is free software: you can redistribute it and/or modify
@@ -138,7 +138,7 @@ void PluginChainWindow::PluginRowComponent::updateMoveButtonStates(int index, in
 
 void PluginChainWindow::PluginRowComponent::updateBypassButtonAppearance(bool isBypassed)
 {
-    const auto& theme = waveedit::ThemeManager::getInstance().getCurrent();
+    const auto& theme = sampleworks::ThemeManager::getInstance().getCurrent();
 
     if (isBypassed)
     {
@@ -164,7 +164,7 @@ void PluginChainWindow::PluginRowComponent::updateBypassButtonAppearance(bool is
 
 void PluginChainWindow::PluginRowComponent::applyRowTheme()
 {
-    const auto& theme = waveedit::ThemeManager::getInstance().getCurrent();
+    const auto& theme = sampleworks::ThemeManager::getInstance().getCurrent();
 
     m_moveUpButton.setColour(juce::TextButton::buttonColourId, theme.panelAlternate);
     m_moveUpButton.setColour(juce::TextButton::textColourOffId, theme.text);
@@ -185,7 +185,7 @@ void PluginChainWindow::PluginRowComponent::applyRowTheme()
 
 void PluginChainWindow::PluginRowComponent::paint(juce::Graphics& g)
 {
-    g.fillAll(waveedit::ThemeManager::getInstance().getCurrent().panel);
+    g.fillAll(sampleworks::ThemeManager::getInstance().getCurrent().panel);
 }
 
 void PluginChainWindow::PluginRowComponent::resized()
@@ -410,7 +410,7 @@ PluginChainWindow::PluginChainWindow(PluginChain* chain, AutomationManager* auto
     addAndMakeVisible(m_searchLabel);
 
     m_searchBox.setTextToShowWhenEmpty("Filter plugins...",
-                                        waveedit::ThemeManager::getInstance().getCurrent().textMuted);
+                                        sampleworks::ThemeManager::getInstance().getCurrent().textMuted);
     m_searchBox.onTextChange = [this]() { onSearchTextChanged(); };
     addAndMakeVisible(m_searchBox);
 
@@ -474,7 +474,7 @@ PluginChainWindow::PluginChainWindow(PluginChain* chain, AutomationManager* auto
         m_chain->addChangeListener(this);
 
     // Subscribe to theme switches.
-    waveedit::ThemeManager::getInstance().addChangeListener(this);
+    sampleworks::ThemeManager::getInstance().addChangeListener(this);
 
     // Apply theme colours to all child components (sets up initial
     // appearance and is re-called from the change listener).
@@ -490,7 +490,7 @@ PluginChainWindow::~PluginChainWindow()
 {
     stopTimer();
 
-    waveedit::ThemeManager::getInstance().removeChangeListener(this);
+    sampleworks::ThemeManager::getInstance().removeChangeListener(this);
 
     if (m_chain != nullptr)
         m_chain->removeChangeListener(this);
@@ -636,7 +636,7 @@ juce::DocumentWindow* PluginChainWindow::showInWindow(juce::ApplicationCommandMa
 
     auto* window = new PluginChainDocumentWindow(
         "Plugin Chain",
-        waveedit::ThemeManager::getInstance().getCurrent().background,
+        sampleworks::ThemeManager::getInstance().getCurrent().background,
         juce::DocumentWindow::closeButton | juce::DocumentWindow::minimiseButton,
         commandManager);
 
@@ -668,37 +668,37 @@ void PluginChainWindow::paint(juce::Graphics& g)
 
 juce::Colour PluginChainWindow::backgroundColour() const
 {
-    return waveedit::ThemeManager::getInstance().getCurrent().background;
+    return sampleworks::ThemeManager::getInstance().getCurrent().background;
 }
 
 juce::Colour PluginChainWindow::alternateRowColour() const
 {
-    return waveedit::ThemeManager::getInstance().getCurrent().panelAlternate;
+    return sampleworks::ThemeManager::getInstance().getCurrent().panelAlternate;
 }
 
 juce::Colour PluginChainWindow::selectedRowColour() const
 {
-    return waveedit::ThemeManager::getInstance().getCurrent().selection;
+    return sampleworks::ThemeManager::getInstance().getCurrent().selection;
 }
 
 juce::Colour PluginChainWindow::textColour() const
 {
-    return waveedit::ThemeManager::getInstance().getCurrent().text;
+    return sampleworks::ThemeManager::getInstance().getCurrent().text;
 }
 
 juce::Colour PluginChainWindow::accentColour() const
 {
-    return waveedit::ThemeManager::getInstance().getCurrent().accent;
+    return sampleworks::ThemeManager::getInstance().getCurrent().accent;
 }
 
 juce::Colour PluginChainWindow::dividerColour() const
 {
-    return waveedit::ThemeManager::getInstance().getCurrent().border;
+    return sampleworks::ThemeManager::getInstance().getCurrent().border;
 }
 
 void PluginChainWindow::applyThemeColours()
 {
-    const auto& theme = waveedit::ThemeManager::getInstance().getCurrent();
+    const auto& theme = sampleworks::ThemeManager::getInstance().getCurrent();
 
     m_chainTitleLabel.setColour(juce::Label::textColourId, theme.text);
     m_browserTitleLabel.setColour(juce::Label::textColourId, theme.text);
@@ -974,7 +974,7 @@ void PluginChainWindow::BrowserTableModel::selectedRowsChanged(int)
 //==============================================================================
 void PluginChainWindow::changeListenerCallback(juce::ChangeBroadcaster* source)
 {
-    if (source == &waveedit::ThemeManager::getInstance())
+    if (source == &sampleworks::ThemeManager::getInstance())
     {
         applyThemeColours();
         repaint();

@@ -1,11 +1,11 @@
 /*
   ==============================================================================
 
-    WaveEditLookAndFeel.h
+    SampleWorksLookAndFeel.h
     Created: 2026-01-12
     Author:  ZQ SFX
 
-    Custom LookAndFeel for WaveEdit with WCAG-compliant focus indicators.
+    Custom LookAndFeel for SampleWorks with WCAG-compliant focus indicators.
 
   ==============================================================================
 */
@@ -16,11 +16,11 @@
 #include "UIConstants.h"
 #include "ThemeManager.h"
 
-namespace waveedit
+namespace sampleworks
 {
 
 /**
- * @brief Custom LookAndFeel for WaveEdit
+ * @brief Custom LookAndFeel for SampleWorks
  *
  * Extends JUCE's LookAndFeel_V4 with:
  * - Visible focus rings on buttons and other focusable components
@@ -32,12 +32,12 @@ namespace waveedit
  * theme change and repainting every top-level window re-skins all standard
  * JUCE controls without per-component listeners.
  */
-class WaveEditLookAndFeel : public juce::LookAndFeel_V4,
+class SampleWorksLookAndFeel : public juce::LookAndFeel_V4,
                             public juce::ChangeListener
 {
 public:
-    WaveEditLookAndFeel();
-    ~WaveEditLookAndFeel() override;
+    SampleWorksLookAndFeel();
+    ~SampleWorksLookAndFeel() override;
 
     /** ThemeManager broadcast: re-map colours and repaint all windows. */
     void changeListenerCallback(juce::ChangeBroadcaster* source) override;
@@ -125,7 +125,7 @@ private:
      */
     static bool hasFocus(juce::Component& component);
 
-    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(WaveEditLookAndFeel)
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(SampleWorksLookAndFeel)
 };
 
-} // namespace waveedit
+} // namespace sampleworks

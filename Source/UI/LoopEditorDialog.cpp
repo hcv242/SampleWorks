@@ -2,7 +2,7 @@
   ==============================================================================
 
     LoopEditorDialog.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     This program is free software: you can redistribute it and/or modify
@@ -20,7 +20,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace ui = waveedit::ui;
+namespace ui = sampleworks::ui;
 using int64 = juce::int64;
 
 namespace
@@ -116,7 +116,7 @@ public:
 
     void refresh()
     {
-        const auto& theme = waveedit::ThemeManager::getInstance().getCurrent();
+        const auto& theme = sampleworks::ThemeManager::getInstance().getCurrent();
         for (auto& f : fields)
         {
             if (!f->value.isBeingEdited())
@@ -128,7 +128,7 @@ public:
 
     void paint(juce::Graphics& g) override
     {
-        const auto& theme = waveedit::ThemeManager::getInstance().getCurrent();
+        const auto& theme = sampleworks::ThemeManager::getInstance().getCurrent();
         g.setColour(theme.panelAlternate);
         g.fillRoundedRectangle(getLocalBounds().toFloat(), 4.0f);
         g.setColour(theme.border);
@@ -161,7 +161,7 @@ private:
     void add(const juce::String& name, std::function<juce::String()> get,
              std::function<bool()> changed = {}, std::function<void(int64)> set = {})
     {
-        const auto& theme = waveedit::ThemeManager::getInstance().getCurrent();
+        const auto& theme = sampleworks::ThemeManager::getInstance().getCurrent();
         auto f = std::make_unique<Field>();
         f->get = std::move(get);
         f->changed = std::move(changed);
@@ -212,7 +212,7 @@ public:
 
     void paint(juce::Graphics& g) override
     {
-        const auto& theme = waveedit::ThemeManager::getInstance().getCurrent();
+        const auto& theme = sampleworks::ThemeManager::getInstance().getCurrent();
         const auto& s = owner.m_state;
         const int numCh = owner.m_source.getNumChannels();
 
@@ -466,7 +466,7 @@ public:
 
     void paint(juce::Graphics& g) override
     {
-        const auto& theme = waveedit::ThemeManager::getInstance().getCurrent();
+        const auto& theme = sampleworks::ThemeManager::getInstance().getCurrent();
         g.fillAll(theme.panelAlternate);
         g.setColour(theme.textMuted);
         const float cx = getWidth() * 0.5f, cy = getHeight() * 0.5f;
@@ -500,7 +500,7 @@ public:
 
     void paint(juce::Graphics& g) override
     {
-        const auto& theme = waveedit::ThemeManager::getInstance().getCurrent();
+        const auto& theme = sampleworks::ThemeManager::getInstance().getCurrent();
         const auto& s = owner.m_state;
         const int numCh = owner.m_source.getNumChannels();
         g.fillAll(theme.waveformBackground.brighter(0.04f));
@@ -580,7 +580,7 @@ private:
     void drawLane(juce::Graphics& g, juce::Rectangle<float> lane, int ch, int numCh,
                   double pps, float cx, int64 visible) const
     {
-        const auto& theme = waveedit::ThemeManager::getInstance().getCurrent();
+        const auto& theme = sampleworks::ThemeManager::getInstance().getCurrent();
         const auto& s = owner.m_state;
         const int64 total = s.totalSamples;
 
@@ -712,7 +712,7 @@ public:
 
     void paint(juce::Graphics& g) override
     {
-        const auto& theme = waveedit::ThemeManager::getInstance().getCurrent();
+        const auto& theme = sampleworks::ThemeManager::getInstance().getCurrent();
         const auto r = getLocalBounds().toFloat().reduced(0.5f);
         g.setColour(theme.waveformBackground);
         g.fillRoundedRectangle(r, 3.0f);
@@ -1142,7 +1142,7 @@ bool LoopEditorDialog::keyPressed(const juce::KeyPress& key)
 //==============================================================================
 void LoopEditorDialog::paint(juce::Graphics& g)
 {
-    g.fillAll(waveedit::ThemeManager::getInstance().getCurrent().panel);
+    g.fillAll(sampleworks::ThemeManager::getInstance().getCurrent().panel);
 }
 
 void LoopEditorDialog::resized()

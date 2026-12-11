@@ -2,7 +2,7 @@
   ==============================================================================
 
     BatchExportDialog.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     This program is free software: you can redistribute it and/or modify
@@ -45,7 +45,7 @@ namespace
     }
 }
 
-namespace ui = waveedit::ui;
+namespace ui = sampleworks::ui;
 
 BatchExportDialog::BatchExportDialog(const juce::File& sourceFile, const RegionManager& regionManager)
     : m_titleLabel("titleLabel", "Batch Export Regions"),
@@ -139,7 +139,7 @@ BatchExportDialog::BatchExportDialog(const juce::File& sourceFile, const RegionM
     m_formatNoteLabel.setText("FLAC and AIFF support up to 24-bit.", juce::dontSendNotification);
     m_formatNoteLabel.setFont(ui::smallFont());
     m_formatNoteLabel.setColour(juce::Label::textColourId,
-                                waveedit::ThemeManager::getInstance().getCurrent().textMuted);
+                                sampleworks::ThemeManager::getInstance().getCurrent().textMuted);
     addAndMakeVisible(m_formatNoteLabel);
 
     // Export scope (All / Selected only). "Selected regions only" is enabled
@@ -185,7 +185,7 @@ BatchExportDialog::BatchExportDialog(const juce::File& sourceFile, const RegionM
     // Template help label (smaller font, muted color)
     m_templateHelpLabel.setFont(ui::smallFont());
     m_templateHelpLabel.setColour(juce::Label::textColourId,
-                                  waveedit::ThemeManager::getInstance().getCurrent().textMuted);
+                                  sampleworks::ThemeManager::getInstance().getCurrent().textMuted);
     addAndMakeVisible(m_templateHelpLabel);
 
     // Prefix label
@@ -272,7 +272,7 @@ std::optional<BatchExportDialog::ExportSettings> BatchExportDialog::showDialog(
 
     // Create the dialog window
     juce::DialogWindow dlg("Batch Export Regions",
-                           waveedit::ThemeManager::getInstance().getCurrent().panel, true, false);
+                           sampleworks::ThemeManager::getInstance().getCurrent().panel, true, false);
     dlg.setContentOwned(dialog.release(), true);
     dlg.centreWithSize(500, 780);  // Height for format/bit-depth/scope rows
     dlg.setResizable(false, false);
@@ -322,7 +322,7 @@ std::optional<BatchExportDialog::ExportSettings> BatchExportDialog::showDialog(
 
 void BatchExportDialog::paint(juce::Graphics& g)
 {
-    const auto& theme = waveedit::ThemeManager::getInstance().getCurrent();
+    const auto& theme = sampleworks::ThemeManager::getInstance().getCurrent();
     g.fillAll(theme.panel);
 
     g.setColour(theme.border);
@@ -635,7 +635,7 @@ bool BatchExportDialog::validateExport()
     }
 
     // Check for write permissions by attempting to create a temp file
-    auto testFile = m_outputDirectory.getChildFile(".waveedit_write_test");
+    auto testFile = m_outputDirectory.getChildFile(".sampleworks_write_test");
     if (!testFile.create())
     {
         juce::AlertWindow::showMessageBoxAsync(

@@ -2,7 +2,7 @@
   ==============================================================================
 
     KeymapCommandResolutionTests.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
 
     Static cross-file consistency checks for the command/keymap system
     (REVIEW-QA H27). These guard three invariants that, when broken, silently
@@ -19,7 +19,7 @@
     The test parses the authoritative source files directly rather than
     instantiating KeymapManager/CommandHandler (which need a live
     ApplicationCommandManager / MainComponent). The repo source root is
-    derived from the WAVEEDIT_TEMPLATES_DIR compile definition
+    derived from the SAMPLEWORKS_TEMPLATES_DIR compile definition
     (<root>/Templates/Keymaps), so no new CMake wiring is required.
 
   ==============================================================================
@@ -27,16 +27,16 @@
 
 #include <juce_core/juce_core.h>
 
-#ifndef WAVEEDIT_TEMPLATES_DIR
-    #define WAVEEDIT_TEMPLATES_DIR ""
+#ifndef SAMPLEWORKS_TEMPLATES_DIR
+    #define SAMPLEWORKS_TEMPLATES_DIR ""
 #endif
 
 namespace
 {
     juce::File repoRoot()
     {
-        // WAVEEDIT_TEMPLATES_DIR == <root>/Templates/Keymaps
-        return juce::File(juce::String(WAVEEDIT_TEMPLATES_DIR))
+        // SAMPLEWORKS_TEMPLATES_DIR == <root>/Templates/Keymaps
+        return juce::File(juce::String(SAMPLEWORKS_TEMPLATES_DIR))
                    .getParentDirectory()    // Templates
                    .getParentDirectory();   // <root>
     }

@@ -2,7 +2,7 @@
   ==============================================================================
 
     BatchDSPOps.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2026 ZQ SFX
 
     This program is free software: you can redistribute it and/or modify
@@ -24,7 +24,7 @@
 #include <cmath>
 #include <limits>
 
-namespace waveedit
+namespace sampleworks
 {
 namespace BatchDSPOps
 {
@@ -248,4 +248,4 @@ bool renderPreview(const juce::File& file,
     return true;
 }
 }
-} // namespace waveedit
+} // namespace sampleworks

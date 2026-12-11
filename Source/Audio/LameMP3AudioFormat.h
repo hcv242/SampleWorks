@@ -2,7 +2,7 @@
   ==============================================================================
 
     LameMP3AudioFormat.h
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     This program is free software: you can redistribute it and/or modify
@@ -16,16 +16,16 @@
 #pragma once
 
 // The entire translation unit compiles to nothing when LAME is not available
-// (see CMake: WAVEEDIT_HAVE_LAME is defined only when the header + library were
+// (see CMake: SAMPLEWORKS_HAVE_LAME is defined only when the header + library were
 // found). Callers must guard use of this class with the same macro. When LAME
 // is absent MP3 export cleanly reports unavailable at runtime rather than
 // failing the build.
-#if WAVEEDIT_HAVE_LAME
+#if SAMPLEWORKS_HAVE_LAME
 
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <juce_core/juce_core.h>
 
-namespace waveedit
+namespace sampleworks
 {
 
 /**
@@ -80,13 +80,13 @@ public:
     /** Human-readable, ASCII list of supported MP3 sample rates (for errors). */
     static juce::String getSupportedSampleRatesString();
 
-    /** Maps WaveEdit's 0-10 quality slider to a CBR bitrate in kbps. */
+    /** Maps SampleWorks's 0-10 quality slider to a CBR bitrate in kbps. */
     static int bitrateForQuality(int qualityOptionIndex);
 
 private:
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(LameMP3AudioFormat)
 };
 
-} // namespace waveedit
+} // namespace sampleworks
 
-#endif // WAVEEDIT_HAVE_LAME
+#endif // SAMPLEWORKS_HAVE_LAME

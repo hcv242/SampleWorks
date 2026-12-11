@@ -2,7 +2,7 @@
   ==============================================================================
 
     NamingTokens.h
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     This program is free software: you can redistribute it and/or modify
@@ -18,11 +18,11 @@
 #include <juce_core/juce_core.h>
 #include <vector>
 
-namespace waveedit
+namespace sampleworks
 {
 
 /**
- * Shared filename-template substitution mechanism for WaveEdit's two
+ * Shared filename-template substitution mechanism for SampleWorks's two
  * independent naming-template systems (region export, batch processing).
  * Neither system knows the audio format of what it is naming; this class
  * lets both share one substitution mechanism and one set of audio-format
@@ -78,4 +78,4 @@ public:
                                       int numChannels);
 };
 
-} // namespace waveedit
+} // namespace sampleworks

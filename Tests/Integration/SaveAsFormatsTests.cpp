@@ -2,7 +2,7 @@
   ==============================================================================
 
     SaveAsFormatsTests.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     Automated tests for Save As functionality across all supported formats.
@@ -43,7 +43,7 @@ public:
         // Test output directory — placed under the OS temp dir so CI
         // runners (which can't write to a developer's home) work too.
         juce::File outputDir = juce::File::getSpecialLocation(juce::File::tempDirectory)
-                                  .getChildFile("WaveEditTests")
+                                  .getChildFile("SampleWorksTests")
                                   .getChildFile("SaveAsFormats");
         if (! outputDir.exists())
             outputDir.createDirectory();

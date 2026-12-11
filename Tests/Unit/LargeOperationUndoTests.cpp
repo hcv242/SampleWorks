@@ -2,7 +2,7 @@
   ==============================================================================
 
     LargeOperationUndoTests.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2026 ZQ SFX
 
     Closes the "undo/redo with large operations" gap noted in TODO.md.

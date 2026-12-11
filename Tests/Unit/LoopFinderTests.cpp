@@ -2,7 +2,7 @@
   ==============================================================================
 
     LoopFinderTests.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     Unit tests for LoopFinder: automatic loop-point search and

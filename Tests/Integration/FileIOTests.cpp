@@ -53,7 +53,7 @@ private:
     juce::File getTempDirectory()
     {
         return juce::File::getSpecialLocation(juce::File::tempDirectory)
-            .getChildFile("WaveEditTests");
+            .getChildFile("SampleWorksTests");
     }
 
     void cleanupTempDirectory()
@@ -349,7 +349,7 @@ private:
     juce::File getTempDirectory()
     {
         return juce::File::getSpecialLocation(juce::File::tempDirectory)
-            .getChildFile("WaveEditTests");
+            .getChildFile("SampleWorksTests");
     }
 
     void cleanupTempDirectory()
@@ -530,7 +530,7 @@ private:
     juce::File getTempDirectory()
     {
         return juce::File::getSpecialLocation(juce::File::tempDirectory)
-            .getChildFile("WaveEditTests");
+            .getChildFile("SampleWorksTests");
     }
 
     void cleanupTempDirectory()

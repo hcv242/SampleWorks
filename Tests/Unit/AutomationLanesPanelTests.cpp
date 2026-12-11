@@ -2,7 +2,7 @@
   ==============================================================================
 
     AutomationLanesPanelTests.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
 
     Phase 5 of Plugin Parameter Automation: validate the visual lane
     editor's state-side contract — the AutomationCurve helpers it

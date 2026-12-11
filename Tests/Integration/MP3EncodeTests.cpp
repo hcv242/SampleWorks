@@ -2,7 +2,7 @@
   ==============================================================================
 
     MP3EncodeTests.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     Integration tests for the LAME-backed MP3 encoder
@@ -20,7 +20,7 @@
 #include "Audio/AudioFileManager.h"
 #include "TestAudioFiles.h"
 
-#if WAVEEDIT_HAVE_LAME
+#if SAMPLEWORKS_HAVE_LAME
 #include "Audio/LameMP3AudioFormat.h"
 #endif
 
@@ -122,24 +122,24 @@ public:
 
     void runTest() override
     {
-#if WAVEEDIT_HAVE_LAME
+#if SAMPLEWORKS_HAVE_LAME
         runStereoRoundTrip();
         runMonoRoundTrip();
         runUnsupportedSampleRateRejected();
         runUnsupportedChannelCountRejected();
 #else
-        beginTest("MP3 encoder not compiled in (WAVEEDIT_HAVE_LAME undefined)");
+        beginTest("MP3 encoder not compiled in (SAMPLEWORKS_HAVE_LAME undefined)");
         logMessage("Skipping LAME MP3 tests - built without the LAME encoder.");
         expect(true);
 #endif
     }
 
-#if WAVEEDIT_HAVE_LAME
+#if SAMPLEWORKS_HAVE_LAME
 private:
     juce::File makeTempMp3(const juce::String& name)
     {
         return juce::File::getSpecialLocation(juce::File::tempDirectory)
-            .getChildFile("WaveEditMP3Tests")
+            .getChildFile("SampleWorksMP3Tests")
             .getChildFile(name);
     }
 
@@ -251,9 +251,9 @@ private:
         expect(! file.existsAsFile(), "No MP3 written when the rate is rejected");
 
         // The static policy helper agrees.
-        expect(! waveedit::LameMP3AudioFormat::isSampleRateSupported(96000.0),
+        expect(! sampleworks::LameMP3AudioFormat::isSampleRateSupported(96000.0),
                "isSampleRateSupported(96000) is false");
-        expect(waveedit::LameMP3AudioFormat::isSampleRateSupported(44100.0),
+        expect(sampleworks::LameMP3AudioFormat::isSampleRateSupported(44100.0),
                "isSampleRateSupported(44100) is true");
     }
 
@@ -279,7 +279,7 @@ private:
                    || mgr.getLastError().containsIgnoreCase("channels"),
                "Error names the channel limitation: " + mgr.getLastError());
     }
-#endif // WAVEEDIT_HAVE_LAME
+#endif // SAMPLEWORKS_HAVE_LAME
 };
 
 static MP3EncodeTests mp3EncodeTests;

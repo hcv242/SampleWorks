@@ -2,13 +2,13 @@
   ==============================================================================
 
     MainComponent.h
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     Holds the application's top-level Component class plus its companion
     SelectionInfoPanel and CallbackDocumentWindow helpers. Extracted from
     Main.cpp so the Main translation unit only contains the application
-    bootstrap (WaveEditApplication + main()).
+    bootstrap (SampleWorksApplication + main()).
 
     Methods are kept inline in the class body to minimise the diff against
     the previous Main.cpp organisation. Per CLAUDE.md §7.5 this header
@@ -98,7 +98,7 @@
 #include "Batch/BatchProcessorDialog.h"
 #include "UI/ChannelConverterDialog.h"
 #include "UI/ChannelExtractorDialog.h"
-#include "UI/WaveEditLookAndFeel.h"
+#include "UI/SampleWorksLookAndFeel.h"
 #include "UI/CommandPalette.h"
 #include "UI/SelectionInfoPanel.h"
 #include "UI/UIConstants.h"
@@ -157,10 +157,10 @@ public:
 
         // Setup no-file label
         m_noFileLabel.setText("No audio file loaded", juce::dontSendNotification);
-        m_noFileLabel.setFont(waveedit::ui::legacyFont(20.0f));
+        m_noFileLabel.setFont(sampleworks::ui::legacyFont(20.0f));
         m_noFileLabel.setJustificationType(juce::Justification::centred);
         m_noFileLabel.setColour(juce::Label::textColourId,
-                                waveedit::ThemeManager::getInstance().getCurrent().textMuted);
+                                sampleworks::ThemeManager::getInstance().getCurrent().textMuted);
         addAndMakeVisible(m_noFileLabel);
 
         // Empty-state call to action so the first 5 seconds aren't a dead end.
@@ -191,7 +191,7 @@ public:
         #if JUCE_MAC
         // Register menu bar with macOS native menu system.
         // CRITICAL: This enables Cmd+, and other macOS system shortcuts to work.
-        // Put Preferences under the application (WaveEdit) menu where Mac users
+        // Put Preferences under the application (SampleWorks) menu where Mac users
         // expect it, rather than in the File menu (see MenuBuilder).
         juce::PopupMenu extraAppleMenuItems;
         // Direct-action item, NOT a command item: setApplicationCommandManagerToWatch
@@ -703,7 +703,7 @@ public:
     void paint(juce::Graphics& g) override
     {
         auto* doc = getCurrentDocument();
-        const auto& theme = waveedit::ThemeManager::getInstance().getCurrent();
+        const auto& theme = sampleworks::ThemeManager::getInstance().getCurrent();
 
         // CRITICAL FIX: Always draw background and status bar, regardless of document state
         // The UI chrome must always be visible
@@ -765,7 +765,7 @@ public:
         if (doc && doc->getAudioEngine().isFileLoaded())
         {
             g.setColour(theme.text);
-            g.setFont(waveedit::ui::smallFont());
+            g.setFont(sampleworks::ui::smallFont());
 
             auto leftSection = statusBar.reduced(10, 0);
 
@@ -804,13 +804,13 @@ public:
                 auto foldSection = statusBar.removeFromRight(180);
                 const int srcCh = doc->getAudioEngine().getFoldDownSourceChannels();
                 const int outCh = doc->getAudioEngine().getFoldDownOutputChannels();
-                waveedit::ChannelLayout srcLayout(srcCh);
+                sampleworks::ChannelLayout srcLayout(srcCh);
                 juce::String outLabel = (outCh == 2) ? "ST"
                                         : (outCh == 1) ? "Mono"
                                         : juce::String(outCh) + " ch";
                 juce::String foldBadge = "[" + srcLayout.getLayoutName() + " -> " + outLabel + "]";
                 g.setColour(theme.warning);
-                g.setFont(waveedit::ui::smallFont());
+                g.setFont(sampleworks::ui::smallFont());
                 g.drawText(foldBadge, foldSection.reduced(5, 0), juce::Justification::centred, true);
             }
 
@@ -848,7 +848,7 @@ public:
             }
 
             g.setColour(theme.accent);
-            g.setFont(waveedit::ui::smallFont());
+            g.setFont(sampleworks::ui::smallFont());
             g.drawText(zoomText, zoomSection.reduced(5, 0), juce::Justification::centred, true);
 
             // Time format indicator (clickable) - fixed position to left of snap settings
@@ -861,7 +861,7 @@ public:
             juce::String formatText = "[" + formatName + "]";
 
             g.setColour(theme.accent);
-            g.setFont(waveedit::ui::smallFont());
+            g.setFont(sampleworks::ui::smallFont());
             g.drawText(formatText, formatSection.reduced(5, 0), juce::Justification::centred, true);
 
             // Two-tier snap mode indicator
@@ -894,7 +894,7 @@ public:
             }
 
             g.setColour(snapColor);
-            g.setFont(waveedit::ui::smallFont());
+            g.setFont(sampleworks::ui::smallFont());
             g.drawText(snapText, snapSection.reduced(5, 0), juce::Justification::centred, true);
 
             // State indicator on the right
@@ -912,7 +912,7 @@ public:
         else
         {
             g.setColour(theme.textMuted);
-            g.setFont(waveedit::ui::smallFont());
+            g.setFont(sampleworks::ui::smallFont());
            #if JUCE_MAC
             const char* openHint = "Press Cmd+O or drag in a file to open";
            #else
@@ -1061,7 +1061,7 @@ public:
     // opened only until the menu bar is first rebuilt: menuBarItemsChanged()
     // then replaces each top-level menu with one that has no update delegate
     // (juce_MainMenu_mac.mm, updateTopLevelMenu), so from then on every item
-    // keeps the enabled/ticked state it had at the last rebuild. WaveEdit
+    // keeps the enabled/ticked state it had at the last rebuild. SampleWorks
     // rebuilt only on document changes, so e.g. Edit > Cut stayed greyed after
     // making a selection (while Cmd+X, which is evaluated when pressed, worked).
     //
@@ -1182,7 +1182,7 @@ public:
             m_spectrumAnalyzer = analyzer;
 
             m_spectrumAnalyzerWindow = std::make_unique<CallbackDocumentWindow>("Spectrum Analyzer",
-                                                                      waveedit::ThemeManager::getInstance().getCurrent().panel,
+                                                                      sampleworks::ThemeManager::getInstance().getCurrent().panel,
                                                                       juce::DocumentWindow::allButtons,
                                                                       [this]()
             {
@@ -1546,7 +1546,7 @@ public:
         juce::AlertWindow::showMessageBoxAsync(
             juce::AlertWindow::InfoIcon,
             "About SampleWorks",
-            juce::String ("SampleWorks v") + WAVEEDIT_VERSION_STRING + "\n\n"
+            juce::String ("SampleWorks v") + SAMPLEWORKS_VERSION_STRING + "\n\n"
             "Audio editor for samples: loops, repitch, sampler-ready WAVs\n\n"
             "Copyright (C) 2026 hcv242\n"
             "Based on WaveEdit, Copyright (C) 2025-2026 ZQ SFX\n"
@@ -1657,7 +1657,7 @@ public:
     // Help dialogs
 
     /**
-     * Show About WaveEdit dialog.
+     * Show About SampleWorks dialog.
      */
     void showAboutDialog() { m_dialogController.showAboutDialog(this); }
 

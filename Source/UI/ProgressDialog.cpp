@@ -2,7 +2,7 @@
   ==============================================================================
 
     ProgressDialog.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     This program is free software: you can redistribute it and/or modify
@@ -17,7 +17,7 @@
 #include "ThemeManager.h"
 #include "UIConstants.h"
 
-namespace ui = waveedit::ui;
+namespace ui = sampleworks::ui;
 
 //==============================================================================
 // Worker Thread Class
@@ -103,7 +103,7 @@ ProgressDialog::ProgressDialog(const juce::String& title)
       m_cancelButton("Cancel"),
       m_elapsedTimeLabel("elapsedLabel", "Elapsed: 0:00")
 {
-    const auto& theme = waveedit::ThemeManager::getInstance().getCurrent();
+    const auto& theme = sampleworks::ThemeManager::getInstance().getCurrent();
 
     // Title label
     m_titleLabel.setFont(ui::sectionHeaderFont());
@@ -165,7 +165,7 @@ void ProgressDialog::runWithProgress(const juce::String& title,
     juce::DialogWindow::LaunchOptions options;
     options.content.setOwned(dialog);
     options.dialogTitle = title;
-    options.dialogBackgroundColour = waveedit::ThemeManager::getInstance().getCurrent().background;
+    options.dialogBackgroundColour = sampleworks::ThemeManager::getInstance().getCurrent().background;
     options.escapeKeyTriggersCloseButton = false;
     options.useNativeTitleBar = false;
     options.resizable = false;
@@ -292,7 +292,7 @@ void ProgressDialog::onWorkComplete(bool success)
 
 void ProgressDialog::paint(juce::Graphics& g)
 {
-    g.fillAll(waveedit::ThemeManager::getInstance().getCurrent().background);
+    g.fillAll(sampleworks::ThemeManager::getInstance().getCurrent().background);
 }
 
 void ProgressDialog::resized()

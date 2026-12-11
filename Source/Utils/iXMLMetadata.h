@@ -2,7 +2,7 @@
   ==============================================================================
 
     iXMLMetadata.h
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     This program is free software: you can redistribute it and/or modify
@@ -131,7 +131,7 @@ public:
     void clear();
 
     /**
-     * Creates default iXML metadata for WaveEdit files
+     * Creates default iXML metadata for SampleWorks files
      * @param category UCS Category (e.g., "DOOR")
      * @param subcategory UCS Subcategory (e.g., "Wood")
      * @return iXMLMetadata with default values

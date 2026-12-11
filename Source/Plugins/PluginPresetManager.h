@@ -2,7 +2,7 @@
   ==============================================================================
 
     PluginPresetManager.h
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     This program is free software: you can redistribute it and/or modify
@@ -28,7 +28,7 @@ class AutomationManager;
  * - Plugin states (base64-encoded binary data)
  * - Bypass states
  *
- * Default preset location: ~/Library/Application Support/WaveEdit/Presets/PluginChains/
+ * Default preset location: ~/Library/Application Support/SampleWorks/Presets/PluginChains/
  */
 class PluginPresetManager
 {

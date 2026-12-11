@@ -2,7 +2,7 @@
   ==============================================================================
 
     KeymapManager.h
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     This program is free software: you can redistribute it and/or modify
@@ -23,7 +23,7 @@
 class Settings;
 
 /**
- * Manages keyboard shortcut templates (keymaps) for WaveEdit.
+ * Manages keyboard shortcut templates (keymaps) for SampleWorks.
  *
  * Features:
  * - Load/save keymap templates from JSON files

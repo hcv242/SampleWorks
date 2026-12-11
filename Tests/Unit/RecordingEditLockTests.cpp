@@ -2,7 +2,7 @@
   ==============================================================================
 
     RecordingEditLockTests.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2026 ZQ SFX
 
     Regression test for the Phase 1 finding "editing commands stay enabled
@@ -26,8 +26,8 @@
 #include "../../Source/Utils/KeymapManager.h"
 #include "../../Source/Utils/Settings.h"
 
-#ifndef WAVEEDIT_TEMPLATES_DIR
-#error "WAVEEDIT_TEMPLATES_DIR must be defined by CMake for this test"
+#ifndef SAMPLEWORKS_TEMPLATES_DIR
+#error "SAMPLEWORKS_TEMPLATES_DIR must be defined by CMake for this test"
 #endif
 
 class RecordingEditLockTests : public juce::UnitTest
@@ -40,14 +40,14 @@ public:
         beginTest("Editing commands are disabled while recording, other commands are not");
 
         const auto dir = juce::File::getSpecialLocation(juce::File::tempDirectory)
-                             .getChildFile("WaveEditRecordingLock_" + juce::Uuid().toString());
+                             .getChildFile("SampleWorksRecordingLock_" + juce::Uuid().toString());
         dir.createDirectory();
 
         {
             juce::ApplicationCommandManager commands;
             Settings settings(dir.getChildFile("settings.json"));
             KeymapManager keymaps(commands, settings,
-                                  juce::File(juce::String(WAVEEDIT_TEMPLATES_DIR)),
+                                  juce::File(juce::String(SAMPLEWORKS_TEMPLATES_DIR)),
                                   dir.getChildFile("Keymaps"));
 
             DocumentManager docs;

@@ -2,7 +2,7 @@
   ==============================================================================
 
     iXMLEditorDialog.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     This program is free software: you can redistribute it and/or modify
@@ -18,7 +18,7 @@
 #include "ThemeManager.h"
 #include "UIConstants.h"
 
-namespace ui = waveedit::ui;
+namespace ui = sampleworks::ui;
 
 // Dialog dimensions
 namespace
@@ -71,7 +71,7 @@ iXMLEditorDialog::iXMLEditorDialog(iXMLMetadata& metadata,
         // Rely on the themed LookAndFeel defaults for editor colours so the
         // dialog re-skins; only set the focus ring to the accent token.
         editor.setColour(juce::TextEditor::focusedOutlineColourId,
-                         waveedit::ThemeManager::getInstance().getCurrent().accent);
+                         sampleworks::ThemeManager::getInstance().getCurrent().accent);
         editor.setMultiLine(multiline);
         editor.setReturnKeyStartsNewLine(multiline);
         editor.setScrollbarsShown(multiline);
@@ -101,7 +101,7 @@ iXMLEditorDialog::iXMLEditorDialog(iXMLMetadata& metadata,
     {
         label.setText(text, juce::dontSendNotification);
         label.setColour(juce::Label::textColourId,
-                        waveedit::ThemeManager::getInstance().getCurrent().textMuted);
+                        sampleworks::ThemeManager::getInstance().getCurrent().textMuted);
         label.setFont(ui::smallFont());
         label.setJustificationType(juce::Justification::centredLeft);
         m_contentComponent.addAndMakeVisible(&label);
@@ -115,7 +115,7 @@ iXMLEditorDialog::iXMLEditorDialog(iXMLMetadata& metadata,
 
     // CategoryFull value (read-only, computed)
     m_categoryFullValue.setColour(juce::Label::textColourId,
-                                  waveedit::ThemeManager::getInstance().getCurrent().text);
+                                  sampleworks::ThemeManager::getInstance().getCurrent().text);
     m_categoryFullValue.setJustificationType(juce::Justification::centredLeft);
     m_categoryFullValue.setFont(ui::boldValueFont());
     m_contentComponent.addAndMakeVisible(&m_categoryFullValue);
@@ -162,7 +162,7 @@ iXMLEditorDialog::~iXMLEditorDialog()
 //==============================================================================
 void iXMLEditorDialog::paint(juce::Graphics& g)
 {
-    const auto& theme = waveedit::ThemeManager::getInstance().getCurrent();
+    const auto& theme = sampleworks::ThemeManager::getInstance().getCurrent();
     g.fillAll(theme.background);
 
     // Section header: redundant when the native OS title bar already shows
@@ -540,7 +540,7 @@ void iXMLEditorDialog::suggestCategory()
 
 void iXMLEditorDialog::updateCharacterCounts()
 {
-    const auto& theme = waveedit::ThemeManager::getInstance().getCurrent();
+    const auto& theme = sampleworks::ThemeManager::getInstance().getCurrent();
 
     // FXName is hard-capped at 256 via setInputRestrictions(), so overflow can
     // never occur. Show used/limit in a normal colour and warn (amber) when
@@ -566,7 +566,7 @@ void iXMLEditorDialog::showDialog(juce::Component* parentComponent,
     juce::DialogWindow::LaunchOptions options;
     options.content.setOwned(dialog);
     options.dialogTitle = "Edit SoundMiner / iXML Metadata";
-    options.dialogBackgroundColour = waveedit::ThemeManager::getInstance().getCurrent().background;
+    options.dialogBackgroundColour = sampleworks::ThemeManager::getInstance().getCurrent().background;
     options.escapeKeyTriggersCloseButton = true;
     options.useNativeTitleBar = false;
     options.resizable = false;

@@ -26,7 +26,7 @@ void PluginController::showPluginManagerDialog(Document* currentDoc)
 
     juce::DialogWindow::LaunchOptions options;
     options.dialogTitle = "Plugin Manager";
-    options.dialogBackgroundColour = waveedit::ThemeManager::getInstance().getCurrent().background;
+    options.dialogBackgroundColour = sampleworks::ThemeManager::getInstance().getCurrent().background;
     options.content.setNonOwned(&dialog);
     options.escapeKeyTriggersCloseButton = true;
     options.useNativeTitleBar = true;

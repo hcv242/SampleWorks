@@ -2,7 +2,7 @@
   ==============================================================================
 
     AutoSaveLosslessTests.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2026 ZQ SFX
 
     Regression tests for the v0.9.1 auto-save follow-up:
@@ -46,7 +46,7 @@ private:
     static juce::File dir()
     {
         return juce::File::getSpecialLocation(juce::File::tempDirectory)
-            .getChildFile("WaveEditAutoSaveLosslessTests");
+            .getChildFile("SampleWorksAutoSaveLosslessTests");
     }
 
     static juce::AudioBuffer<float> awkwardBuffer(float offset)

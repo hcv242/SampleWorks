@@ -1,7 +1,7 @@
 /*
   ==============================================================================
 
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     This program is free software: you can redistribute it and/or modify
@@ -76,7 +76,7 @@ WaveformDisplay::WaveformDisplay(juce::AudioFormatManager& formatManager)
     m_thumbnail.addChangeListener(this);
 
     // Subscribe to theme switches so we re-skin live without a restart.
-    waveedit::ThemeManager::getInstance().addChangeListener(this);
+    sampleworks::ThemeManager::getInstance().addChangeListener(this);
 
     // Set up scrollbar
     m_scrollbar.addListener(this);
@@ -94,7 +94,7 @@ WaveformDisplay::~WaveformDisplay()
 {
     stopTimer();
     m_thumbnail.removeChangeListener(this);
-    waveedit::ThemeManager::getInstance().removeChangeListener(this);
+    sampleworks::ThemeManager::getInstance().removeChangeListener(this);
     m_scrollbar.removeListener(this);
 }
 
@@ -857,7 +857,7 @@ void WaveformDisplay::timerCallback()
 
 void WaveformDisplay::changeListenerCallback(juce::ChangeBroadcaster* source)
 {
-    if (source == &waveedit::ThemeManager::getInstance())
+    if (source == &sampleworks::ThemeManager::getInstance())
     {
         repaint();
         return;
@@ -1074,7 +1074,7 @@ void WaveformDisplay::showChannelContextMenu(int channel, juce::Point<int> scree
     bool isMute = getChannelMute ? getChannelMute(channel) : false;
 
     // Get channel label for display
-    waveedit::ChannelLayout layout = waveedit::ChannelLayout::fromChannelCount(m_numChannels);
+    sampleworks::ChannelLayout layout = sampleworks::ChannelLayout::fromChannelCount(m_numChannels);
     juce::String channelName = layout.getFullName(channel);
     if (channelName.isEmpty())
         channelName = "Channel " + juce::String(channel + 1);
@@ -1224,7 +1224,7 @@ namespace
                        .toString();
         if (raw.isNotEmpty())
             return juce::Colour::fromString(raw);
-        return waveedit::ThemeManager::getInstance().getCurrent().waveformLine;
+        return sampleworks::ThemeManager::getInstance().getCurrent().waveformLine;
     }
 }
 

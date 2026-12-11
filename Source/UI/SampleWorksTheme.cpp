@@ -1,15 +1,15 @@
 /*
   ==============================================================================
 
-    WaveEditTheme.cpp
+    SampleWorksTheme.cpp
     Copyright (C) 2025 ZQ SFX
 
   ==============================================================================
 */
 
-#include "WaveEditTheme.h"
+#include "SampleWorksTheme.h"
 
-namespace waveedit
+namespace sampleworks
 {
 
 namespace BuiltInThemes
@@ -135,4 +135,4 @@ Theme highContrast()
 }
 
 }  // namespace BuiltInThemes
-}  // namespace waveedit
+}  // namespace sampleworks

@@ -2,7 +2,7 @@
   ==============================================================================
 
     TimePitchEngineTests.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
 
     Unit tests for the SoundTouch-backed TimePitchEngine. These exercise
     only the algorithm-level contract (length scaling for tempo, pitch

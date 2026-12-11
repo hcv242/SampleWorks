@@ -2,7 +2,7 @@
   ==============================================================================
 
     PluginEditorWindow.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     This program is free software: you can redistribute it and/or modify
@@ -68,7 +68,7 @@ PluginEditorWindow::ContentComponent::ContentComponent(
 
     // Latency label
     m_latencyLabel.setColour(juce::Label::textColourId,
-        waveedit::ThemeManager::getInstance().getCurrent().textMuted);
+        sampleworks::ThemeManager::getInstance().getCurrent().textMuted);
     m_latencyLabel.setFont(juce::FontOptions(11.0f));
     addAndMakeVisible(m_latencyLabel);
 
@@ -135,7 +135,7 @@ PluginEditorWindow::ContentComponent::~ContentComponent()
 
 void PluginEditorWindow::ContentComponent::paint(juce::Graphics& g)
 {
-    const auto& theme = waveedit::ThemeManager::getInstance().getCurrent();
+    const auto& theme = sampleworks::ThemeManager::getInstance().getCurrent();
 
     // Area around a fixed-size editor (window wider than the plugin, for the
     // toolbar): paint it rather than leaving it undefined.
@@ -270,7 +270,7 @@ PluginEditorWindow::PluginEditorWindow(PluginChainNode* node,
                                        juce::ApplicationCommandManager* commandManager)
     : juce::DocumentWindow(
           node != nullptr ? node->getName() : "Plugin Editor",
-          waveedit::ThemeManager::getInstance().getCurrent().background,
+          sampleworks::ThemeManager::getInstance().getCurrent().background,
           juce::DocumentWindow::allButtons),
       m_node(node),
       m_commandManager(commandManager),

@@ -2,7 +2,7 @@
   ==============================================================================
 
     ToolbarButton.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     This program is free software: you can redistribute it and/or modify
@@ -134,18 +134,18 @@ ToolbarButton::ToolbarButton(const ToolbarButtonConfig& config,
     addAndMakeVisible(m_button.get());
 
     // Re-skin the icon when the active theme changes
-    waveedit::ThemeManager::getInstance().addChangeListener(this);
+    sampleworks::ThemeManager::getInstance().addChangeListener(this);
 }
 
 ToolbarButton::~ToolbarButton()
 {
-    waveedit::ThemeManager::getInstance().removeChangeListener(this);
+    sampleworks::ThemeManager::getInstance().removeChangeListener(this);
 }
 
 //==============================================================================
 void ToolbarButton::paint(juce::Graphics& g)
 {
-    const auto& theme = waveedit::ThemeManager::getInstance().getCurrent();
+    const auto& theme = sampleworks::ThemeManager::getInstance().getCurrent();
 
     // Separators and spacers don't use internal buttons
     if (m_config.type == ToolbarButtonType::SEPARATOR)
@@ -253,7 +253,7 @@ void ToolbarButton::executeCommand()
 
 void ToolbarButton::changeListenerCallback(juce::ChangeBroadcaster* source)
 {
-    if (source == &waveedit::ThemeManager::getInstance())
+    if (source == &sampleworks::ThemeManager::getInstance())
         updateIcon();
 }
 
@@ -511,7 +511,7 @@ std::unique_ptr<juce::Drawable> ToolbarButton::createIconForCommand(const juce::
     drawable->setFill(juce::FillType());
     // Use the theme's text colour so icons recolour with the active
     // theme (white icons would vanish on the Light theme).
-    drawable->setStrokeFill(waveedit::ThemeManager::getInstance().getCurrent().text);
+    drawable->setStrokeFill(sampleworks::ThemeManager::getInstance().getCurrent().text);
     drawable->setStrokeThickness(1.5f);
 
     return drawable;
@@ -567,7 +567,7 @@ ToolbarSeparator::ToolbarSeparator(int width)
 
 void ToolbarSeparator::paint(juce::Graphics& g)
 {
-    g.setColour(waveedit::ThemeManager::getInstance().getCurrent().border);
+    g.setColour(sampleworks::ThemeManager::getInstance().getCurrent().border);
     int xCenter = getWidth() / 2;
     g.drawLine(static_cast<float>(xCenter), 4.0f,
                static_cast<float>(xCenter), static_cast<float>(getHeight() - 4), 1.0f);

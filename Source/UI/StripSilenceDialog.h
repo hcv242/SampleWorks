@@ -2,7 +2,7 @@
   ==============================================================================
 
     StripSilenceDialog.h
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     This program is free software: you can redistribute it and/or modify
@@ -131,7 +131,7 @@ private:
         void paint(juce::Graphics& g) override
         {
             auto bounds = getLocalBounds();
-            const auto& theme = waveedit::ThemeManager::getInstance().getCurrent();
+            const auto& theme = sampleworks::ThemeManager::getInstance().getCurrent();
 
             // Draw background (this preview hosts a waveform, so use the
             // dedicated waveform surface token rather than the generic panel)

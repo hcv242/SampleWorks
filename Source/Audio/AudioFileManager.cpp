@@ -2,7 +2,7 @@
   ==============================================================================
 
     AudioFileManager.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     This program is free software: you can redistribute it and/or modify
@@ -15,7 +15,7 @@
 
 #include "AudioFileManager.h"
 
-#if WAVEEDIT_HAVE_LAME
+#if SAMPLEWORKS_HAVE_LAME
 #include "LameMP3AudioFormat.h"
 #endif
 
@@ -29,7 +29,7 @@ AudioFileManager::AudioFileManager()
     // and shadows our LAME encoder in the write-format lookup.
     m_formatManager.registerBasicFormats();
 
-    // NOTE: MP3 ENCODING is handled directly by waveedit::LameMP3AudioFormat in
+    // NOTE: MP3 ENCODING is handled directly by sampleworks::LameMP3AudioFormat in
     // saveAudioFile() (JUCE's MP3 writer is a stub), so it is intentionally NOT
     // registered here -- ordering in the manager would otherwise put JUCE's
     // decode-only format ahead of it for ".mp3" writes.
@@ -135,7 +135,7 @@ bool AudioFileManager::isValidAudioFile(const juce::File& file)
     return true;
 }
 
-// Semicolon list of extensions WaveEdit can open. m4a is macOS-only: decoded
+// Semicolon list of extensions SampleWorks can open. m4a is macOS-only: decoded
 // by CoreAudio (AAC and ALAC) and decode-only -- there is no AAC encoder, so
 // Save on an m4a document redirects to Save As (see FileController::saveFile).
 // Raw .aac (ADTS) and .aifc (compressed AIFF-C, unreadable by JUCE) are
@@ -166,7 +166,7 @@ bool AudioFileManager::canWriteFormat(const juce::String& extension)
     if (ext == "wav" || ext == "flac" || ext == "ogg" || ext == "aif" || ext == "aiff")
         return true;
 
-#if WAVEEDIT_HAVE_LAME
+#if SAMPLEWORKS_HAVE_LAME
     if (ext == "mp3")
         return true;
 #endif
@@ -342,7 +342,7 @@ bool AudioFileManager::saveAsWav(const juce::File& file,
         .withMetadataValues(metadataMap)
         .withQualityOptionIndex(0);
 
-    // H1: the sample format must match the user's bit-depth choice. WaveEdit's
+    // H1: the sample format must match the user's bit-depth choice. SampleWorks's
     // only 32-bit WAV option is "32-bit Float" (see SaveAsOptionsPanel), so
     // bitDepth == 32 unambiguously means IEEE float here. The previous code
     // ALWAYS forced SampleFormat::integral, which wrote 32-bit INTEGER PCM for
@@ -873,11 +873,11 @@ bool AudioFileManager::saveAudioFile(const juce::File& file,
     // Find appropriate format writer.
     juce::AudioFormat* format = nullptr;
 
-#if WAVEEDIT_HAVE_LAME
+#if SAMPLEWORKS_HAVE_LAME
     // The LAME encoder is used directly for .mp3 (it is not registered in the
     // format manager -- see the constructor). Declared here so it stays alive
     // through the shared writer-creation/writing path below.
-    waveedit::LameMP3AudioFormat lameMP3Format;
+    sampleworks::LameMP3AudioFormat lameMP3Format;
 #endif
 
     if (extension == ".flac")
@@ -929,7 +929,7 @@ bool AudioFileManager::saveAudioFile(const juce::File& file,
     }
     else if (extension == ".mp3")
     {
-#if WAVEEDIT_HAVE_LAME
+#if SAMPLEWORKS_HAVE_LAME
         // MP3 is mono/stereo only.
         if (buffer.getNumChannels() > 2)
         {
@@ -940,11 +940,11 @@ bool AudioFileManager::saveAudioFile(const juce::File& file,
 
         // LAME's max rate is 48 kHz; reject unsupported rates with a clear list
         // rather than writing a corrupt file. The caller should resample first.
-        if (! waveedit::LameMP3AudioFormat::isSampleRateSupported(sampleRate))
+        if (! sampleworks::LameMP3AudioFormat::isSampleRateSupported(sampleRate))
         {
             setError("MP3 export does not support " + juce::String(sampleRate, 0) + " Hz.\n\n"
                      "Supported MP3 sample rates: "
-                     + waveedit::LameMP3AudioFormat::getSupportedSampleRatesString() + ".\n\n"
+                     + sampleworks::LameMP3AudioFormat::getSupportedSampleRatesString() + ".\n\n"
                      "Resample the audio (choose a supported rate in Save As) before "
                      "exporting to MP3.");
             return false;

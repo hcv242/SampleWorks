@@ -2,7 +2,7 @@
   ==============================================================================
 
     FilePropertiesDialog.h
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     This program is free software: you can redistribute it and/or modify
@@ -20,7 +20,7 @@
 #include "ThemeManager.h"
 
 /**
- * File Properties dialog for WaveEdit.
+ * File Properties dialog for SampleWorks.
  *
  * Displays comprehensive file and audio information:
  * - File metadata (name, path, size, dates)

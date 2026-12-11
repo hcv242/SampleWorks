@@ -2,7 +2,7 @@
   ==============================================================================
 
     MockAudioProcessor.h
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
 
     Minimal juce::AudioProcessor for unit tests that need to drive
     parameter listeners (e.g. AutomationRecorderTests). Adds N
@@ -16,7 +16,7 @@
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
-namespace waveedit::test
+namespace sampleworks::test
 {
 
 class MockAudioProcessor : public juce::AudioProcessor
@@ -57,4 +57,4 @@ public:
     void setStateInformation(const void*, int) override {}
 };
 
-} // namespace waveedit::test
+} // namespace sampleworks::test

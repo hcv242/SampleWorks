@@ -2,7 +2,7 @@
   ==============================================================================
 
     PluginManagerDialog.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     This program is free software: you can redistribute it and/or modify
@@ -18,22 +18,22 @@
 
 juce::Colour PluginManagerDialog::backgroundColour() const
 {
-    return waveedit::ThemeManager::getInstance().getCurrent().panel;
+    return sampleworks::ThemeManager::getInstance().getCurrent().panel;
 }
 
 juce::Colour PluginManagerDialog::alternateRowColour() const
 {
-    return waveedit::ThemeManager::getInstance().getCurrent().panelAlternate;
+    return sampleworks::ThemeManager::getInstance().getCurrent().panelAlternate;
 }
 
 juce::Colour PluginManagerDialog::selectedRowColour() const
 {
-    return waveedit::ThemeManager::getInstance().getCurrent().selection;
+    return sampleworks::ThemeManager::getInstance().getCurrent().selection;
 }
 
 juce::Colour PluginManagerDialog::textColour() const
 {
-    return waveedit::ThemeManager::getInstance().getCurrent().text;
+    return sampleworks::ThemeManager::getInstance().getCurrent().text;
 }
 
 //==============================================================================
@@ -51,7 +51,7 @@ PluginManagerDialog::PluginManagerDialog()
     addAndMakeVisible(m_searchLabel);
 
     m_searchBox.setTextToShowWhenEmpty("Search plugins...",
-                                        waveedit::ThemeManager::getInstance().getCurrent().textMuted);
+                                        sampleworks::ThemeManager::getInstance().getCurrent().textMuted);
     m_searchBox.onTextChange = [this]() { onSearchTextChanged(); };
     addAndMakeVisible(m_searchBox);
 
@@ -142,7 +142,7 @@ PluginManagerDialog::PluginManagerDialog()
     addAndMakeVisible(m_cancelButton);
 
     // Subscribe to theme switches so cached child colours re-skin live.
-    waveedit::ThemeManager::getInstance().addChangeListener(this);
+    sampleworks::ThemeManager::getInstance().addChangeListener(this);
     applyThemeColours();
 
     // Load initial plugin list
@@ -154,12 +154,12 @@ PluginManagerDialog::PluginManagerDialog()
 PluginManagerDialog::~PluginManagerDialog()
 {
     stopTimer();
-    waveedit::ThemeManager::getInstance().removeChangeListener(this);
+    sampleworks::ThemeManager::getInstance().removeChangeListener(this);
 }
 
 void PluginManagerDialog::applyThemeColours()
 {
-    const auto& theme = waveedit::ThemeManager::getInstance().getCurrent();
+    const auto& theme = sampleworks::ThemeManager::getInstance().getCurrent();
 
     // Match the even-row fill in paintRowBackground() so the table blends
     // with the dialog panel surface.
@@ -451,7 +451,7 @@ void PluginManagerDialog::changeListenerCallback(juce::ChangeBroadcaster* source
 {
     // Plugin scan progress is delivered via callbacks (startScanAsync /
     // forceRescan); the only broadcaster we observe here is the theme.
-    if (source == &waveedit::ThemeManager::getInstance())
+    if (source == &sampleworks::ThemeManager::getInstance())
     {
         applyThemeColours();
         repaint();
@@ -468,7 +468,7 @@ juce::DocumentWindow* PluginManagerDialog::showInWindow(bool modal)
 {
     auto* window = new juce::DocumentWindow(
         "Plugin Manager",
-        waveedit::ThemeManager::getInstance().getCurrent().panel,
+        sampleworks::ThemeManager::getInstance().getCurrent().panel,
         juce::DocumentWindow::closeButton | juce::DocumentWindow::minimiseButton,
         true);
 
@@ -498,7 +498,7 @@ void PluginManagerDialog::paint(juce::Graphics& g)
     auto bounds = getLocalBounds();
     int infoPanelY = bounds.getHeight() - 200;
 
-    g.setColour(waveedit::ThemeManager::getInstance().getCurrent().border);
+    g.setColour(sampleworks::ThemeManager::getInstance().getCurrent().border);
     g.drawHorizontalLine(infoPanelY, 10.0f, static_cast<float>(bounds.getWidth() - 10));
 }
 

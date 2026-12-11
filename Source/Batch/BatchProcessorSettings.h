@@ -14,7 +14,7 @@
 
 #include <juce_core/juce_core.h>
 
-namespace waveedit
+namespace sampleworks
 {
 
 /**
@@ -57,7 +57,7 @@ enum class BatchDSPOperation
     DC_OFFSET,
     FADE_IN,
     FADE_OUT,
-    // DEPRECATED: the 3-band Parametric EQ was removed from WaveEdit (superseded
+    // DEPRECATED: the 3-band Parametric EQ was removed from SampleWorks (superseded
     // by the 20-band Graphical EQ). This enumerator is RETAINED (not renumbered)
     // so older batch presets that persisted its integer value still deserialize
     // to a known operation. BatchJob skips it with a visible notice instead of
@@ -235,4 +235,4 @@ public:
     static BatchProcessorSettings fromVar(const juce::var& v);
 };
 
-} // namespace waveedit
+} // namespace sampleworks

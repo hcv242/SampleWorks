@@ -2,7 +2,7 @@
   ==============================================================================
 
     RecordingEngine.h
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     This program is free software: you can redistribute it and/or modify
@@ -30,7 +30,7 @@ enum class RecordingState
 };
 
 /**
- * Audio recording engine for WaveEdit.
+ * Audio recording engine for SampleWorks.
  *
  * Handles real-time audio input recording with:
  * - Thread-safe buffer accumulation

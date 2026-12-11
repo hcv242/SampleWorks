@@ -2,7 +2,7 @@
   ==============================================================================
 
     BatchInputFilter.h
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2026 ZQ SFX
 
     This program is free software: you can redistribute it and/or modify
@@ -18,11 +18,11 @@
 #include <juce_core/juce_core.h>
 #include "../Audio/AudioFileManager.h"
 
-namespace waveedit
+namespace sampleworks
 {
 
 /**
- * Wildcard filter for batch-processor input files: everything WaveEdit can
+ * Wildcard filter for batch-processor input files: everything SampleWorks can
  * open, per AudioFileManager (the single source of truth -- includes AIFF
  * everywhere and *.m4a on macOS).
  */
@@ -37,4 +37,4 @@ inline bool isBatchInputFile(const juce::File& file)
     return AudioFileManager::isSupportedAudioFile(file);
 }
 
-} // namespace waveedit
+} // namespace sampleworks

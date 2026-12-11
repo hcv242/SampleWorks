@@ -2,7 +2,7 @@
   ==============================================================================
 
     SaveSampleFormatTests.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     Regression tests for H1: "32-bit Float" WAV export must produce IEEE-float
@@ -53,7 +53,7 @@ private:
     juce::File tempFile(const juce::String& tag, const juce::String& ext)
     {
         return juce::File::getSpecialLocation(juce::File::tempDirectory)
-                   .getNonexistentChildFile("WaveEdit_H1_" + tag, ext, false);
+                   .getNonexistentChildFile("SampleWorks_H1_" + tag, ext, false);
     }
 
     juce::AudioBuffer<float> makeSine(int channels, int numSamples)

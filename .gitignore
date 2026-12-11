@@ -141,14 +141,14 @@ Source/Test*.h
 
 # User application support directories (platform-specific)
 # macOS
-~/Library/Application Support/WaveEdit/
-Library/Application Support/WaveEdit/
+~/Library/Application Support/SampleWorks/
+Library/Application Support/SampleWorks/
 # Windows
-%APPDATA%/WaveEdit/
-AppData/Roaming/WaveEdit/
+%APPDATA%/SampleWorks/
+AppData/Roaming/SampleWorks/
 # Linux
-~/.config/WaveEdit/
-.config/WaveEdit/
+~/.config/SampleWorks/
+.config/SampleWorks/
 
 # Other development tools
 .diversion/

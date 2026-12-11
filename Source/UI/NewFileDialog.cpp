@@ -2,7 +2,7 @@
   ==============================================================================
 
     NewFileDialog.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     This program is free software: you can redistribute it and/or modify
@@ -18,7 +18,7 @@
 #include "UIConstants.h"
 #include "../Audio/ChannelLayout.h"
 
-namespace ui = waveedit::ui;
+namespace ui = sampleworks::ui;
 
 NewFileDialog::NewFileDialog()
     : m_titleLabel("titleLabel", "New Audio File"),
@@ -59,7 +59,7 @@ NewFileDialog::NewFileDialog()
     // labelled with its ChannelLayout name. The item id IS the channel count.
     for (int ch = 1; ch <= 8; ++ch)
     {
-        const juce::String layoutName = waveedit::ChannelLayout::fromChannelCount(ch).getLayoutName();
+        const juce::String layoutName = sampleworks::ChannelLayout::fromChannelCount(ch).getLayoutName();
         m_channelsCombo.addItem(juce::String(ch) + " - " + layoutName, ch);
     }
     m_channelsCombo.setSelectedId(2);  // Default: Stereo
@@ -122,7 +122,7 @@ std::optional<NewFileSettings> NewFileDialog::showDialog()
     juce::DialogWindow::LaunchOptions options;
     options.content.setNonOwned(&dialog);
     options.dialogTitle = "New Audio File";
-    options.dialogBackgroundColour = waveedit::ThemeManager::getInstance().getCurrent().panel;
+    options.dialogBackgroundColour = sampleworks::ThemeManager::getInstance().getCurrent().panel;
     options.escapeKeyTriggersCloseButton = false;
     options.useNativeTitleBar = false;
     options.resizable = false;
@@ -139,7 +139,7 @@ std::optional<NewFileSettings> NewFileDialog::showDialog()
 
 void NewFileDialog::paint(juce::Graphics& g)
 {
-    g.fillAll(waveedit::ThemeManager::getInstance().getCurrent().panel);
+    g.fillAll(sampleworks::ThemeManager::getInstance().getCurrent().panel);
 }
 
 void NewFileDialog::resized()

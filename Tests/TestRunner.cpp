@@ -6,7 +6,7 @@
     Author:  ZQ SFX
     Copyright (C) 2025 ZQ SFX - All Rights Reserved
 
-    Main entry point for WaveEdit automated test suite.
+    Main entry point for SampleWorks automated test suite.
     Uses JUCE UnitTestRunner for console-based test execution.
 
   ==============================================================================
@@ -71,10 +71,10 @@ int main(int, char**)
     // Some tests require a real audio device or a live message-thread
     // event loop, and assert/segfault when run on a headless GitHub
     // Actions runner. They pass locally on a developer machine. When
-    // running in CI, set WAVEEDIT_CI=1 to skip them and keep the
+    // running in CI, set SAMPLEWORKS_CI=1 to skip them and keep the
     // suite green for everything that does not depend on the host
     // audio stack.
-    const bool isCI = juce::SystemStats::getEnvironmentVariable("WAVEEDIT_CI", "")
+    const bool isCI = juce::SystemStats::getEnvironmentVariable("SAMPLEWORKS_CI", "")
                           .isNotEmpty();
 
     // Test names that depend on a live audio device. Matched against

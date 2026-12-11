@@ -2,7 +2,7 @@
   ==============================================================================
 
     PluginBlacklistTests.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2026 ZQ SFX
 
     Regression tests for PluginManager::isBlacklisted (M21).

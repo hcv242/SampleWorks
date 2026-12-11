@@ -17,7 +17,7 @@
 #include <juce_audio_formats/juce_audio_formats.h>
 #include "BatchProcessorSettings.h"
 
-namespace waveedit
+namespace sampleworks
 {
 
 /**
@@ -129,4 +129,4 @@ private:
     juce::Time m_startTime;
 };
 
-} // namespace waveedit
+} // namespace sampleworks

@@ -2,7 +2,7 @@
   ==============================================================================
 
     SidecarSafetyNetTests.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2026 ZQ SFX
 
     Integration tests for the v0.9.1 sidecar safety net: regions/markers must
@@ -61,7 +61,7 @@ private:
     juce::File tempDir()
     {
         return juce::File::getSpecialLocation(juce::File::tempDirectory)
-            .getChildFile("WaveEditSidecarSafetyNetTests");
+            .getChildFile("SampleWorksSidecarSafetyNetTests");
     }
 
     juce::File tempFile(const juce::String& name)
@@ -187,7 +187,7 @@ private:
     //==========================================================================
     void testMp3ForcesSidecar()
     {
-#if WAVEEDIT_HAVE_LAME
+#if SAMPLEWORKS_HAVE_LAME
         beginTest("Save to .mp3 forces a sidecar and round-trips regions/markers (within tolerance)");
 
         auto sourceFile = makeWav("safetynet_source_mp3.wav");
@@ -256,7 +256,7 @@ private:
         cleanup(sourceFile);
         cleanup(targetFile);
 #else
-        beginTest("MP3 encoder not compiled in (WAVEEDIT_HAVE_LAME undefined)");
+        beginTest("MP3 encoder not compiled in (SAMPLEWORKS_HAVE_LAME undefined)");
         logMessage("Skipping MP3 sidecar safety-net test - built without the LAME encoder.");
         expect(true);
 #endif

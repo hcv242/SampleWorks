@@ -2,7 +2,7 @@
   ==============================================================================
 
     Settings.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     This program is free software: you can redistribute it and/or modify
@@ -69,7 +69,7 @@ namespace
 
 //==============================================================================
 Settings::Settings()
-    : m_settingsTree("WaveEditSettings")
+    : m_settingsTree("SampleWorksSettings")
 {
     // Get platform-specific settings directory
     m_settingsFile = getSettingsFile();
@@ -95,7 +95,7 @@ Settings::Settings()
 }
 
 Settings::Settings(const juce::File& settingsFile)
-    : m_settingsTree("WaveEditSettings")
+    : m_settingsTree("SampleWorksSettings")
 {
     // Explicit-path construction: bind straight to the given file. No
     // singleton, no legacy migration, no touching the shared user location.
@@ -127,17 +127,17 @@ juce::File Settings::getSettingsDirectory() const
     auto appDataDir = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory);
 
    #if JUCE_MAC
-    // macOS: ~/Library/Application Support/WaveEdit/. Note that JUCE's
+    // macOS: ~/Library/Application Support/SampleWorks/. Note that JUCE's
     // userApplicationDataDirectory resolves to ~/Library/, so we append
     // the canonical "Application Support/SampleWorks" segment ourselves.
     // This now matches where KeymapManager/ToolbarManager/Batch presets
     // live, so the entire user state is under one folder.
     return appDataDir.getChildFile("Application Support/SampleWorks");
    #elif JUCE_WINDOWS
-    // Windows: %APPDATA%/WaveEdit/
+    // Windows: %APPDATA%/SampleWorks/
     return appDataDir.getChildFile("SampleWorks");
    #else
-    // Linux: ~/.config/WaveEdit/
+    // Linux: ~/.config/SampleWorks/
     auto configDir = juce::File::getSpecialLocation(juce::File::userHomeDirectory)
                          .getChildFile(".config");
     return configDir.getChildFile("SampleWorks");
@@ -148,7 +148,7 @@ juce::File Settings::getLegacySettingsDirectory() const
 {
    #if JUCE_MAC
     // Pre-2026-04-29 builds wrote settings.json and the plugin scan
-    // cache directly into ~/Library/WaveEdit/ (because
+    // cache directly into ~/Library/SampleWorks/ (because
     // userApplicationDataDirectory resolves to ~/Library/, not
     // ~/Library/Application Support/). New builds use the canonical
     // Application Support path; this helper exposes the old path so
@@ -259,7 +259,7 @@ bool Settings::load()
     // properties, and every setSetting key). Old settings.json files that
     // only carried version + recentFiles still load: the extra sections are
     // simply absent and skipped.
-    m_settingsTree = juce::ValueTree("WaveEditSettings");
+    m_settingsTree = juce::ValueTree("SampleWorksSettings");
 
     // version (backward-compatible top-level key)
     if (obj->hasProperty("version"))
@@ -612,7 +612,7 @@ void Settings::setRegionsVisible(bool visible)
 
 void Settings::createDefaultSettings()
 {
-    m_settingsTree = juce::ValueTree("WaveEditSettings");
+    m_settingsTree = juce::ValueTree("SampleWorksSettings");
     m_settingsTree.setProperty("version", "1.0", nullptr);
 
     // Create empty recent files list

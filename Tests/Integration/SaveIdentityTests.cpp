@@ -2,7 +2,7 @@
   ==============================================================================
 
     SaveIdentityTests.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2026 ZQ SFX
 
     v0.9.1 regression guards for the document's save identity and format.
@@ -51,7 +51,7 @@ private:
     void initialise() override
     {
         dir = juce::File::getSpecialLocation(juce::File::tempDirectory)
-                  .getChildFile("WaveEditSaveIdentityTests");
+                  .getChildFile("SampleWorksSaveIdentityTests");
         dir.deleteRecursively();
         dir.createDirectory();
     }

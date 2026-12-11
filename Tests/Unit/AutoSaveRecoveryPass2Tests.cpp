@@ -2,7 +2,7 @@
   ==============================================================================
 
     AutoSaveRecoveryPass2Tests.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     Regression tests for Pass 2 latent-defect fixes in the auto-save /

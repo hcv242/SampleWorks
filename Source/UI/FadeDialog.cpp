@@ -2,7 +2,7 @@
   ==============================================================================
 
     FadeDialog.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     This program is free software: you can redistribute it and/or modify
@@ -63,7 +63,7 @@ FadeDialog::FadeDialog(FadeDirection direction,
 
     // Title
     m_titleLabel.setText(title, juce::dontSendNotification);
-    m_titleLabel.setFont(waveedit::ui::dialogTitleFont());
+    m_titleLabel.setFont(sampleworks::ui::dialogTitleFont());
     m_titleLabel.setJustificationType(juce::Justification::centred);
     addAndMakeVisible(m_titleLabel);
 
@@ -134,7 +134,7 @@ FadeDialog::~FadeDialog()
 
 void FadeDialog::paint(juce::Graphics& g)
 {
-    const auto& theme = waveedit::ThemeManager::getInstance().getCurrent();
+    const auto& theme = sampleworks::ThemeManager::getInstance().getCurrent();
     g.fillAll(theme.panel);
     g.setColour(theme.border);
     g.drawRect(getLocalBounds(), 1);
@@ -142,7 +142,7 @@ void FadeDialog::paint(juce::Graphics& g)
 
 void FadeDialog::resized()
 {
-    auto bounds = getLocalBounds().reduced(waveedit::ui::kDialogPadding);
+    auto bounds = getLocalBounds().reduced(sampleworks::ui::kDialogPadding);
 
     // Title: the native OS title bar already shows "Fade In"/"Fade Out", so when
     // it's present, skip the in-content duplicate label and reclaim its space.
@@ -152,7 +152,7 @@ void FadeDialog::resized()
     m_titleLabel.setVisible(!nativeTitleBar);
     if (!nativeTitleBar)
         m_titleLabel.setBounds(bounds.removeFromTop(30));
-    bounds.removeFromTop(waveedit::ui::kSectionGap); // Spacing
+    bounds.removeFromTop(sampleworks::ui::kSectionGap); // Spacing
 
     // Instruction
     m_instructionLabel.setBounds(bounds.removeFromTop(50));
@@ -178,13 +178,13 @@ void FadeDialog::resized()
     // Left: Preview + Bypass + Loop | Right: Cancel + Apply
     bounds.removeFromTop(bounds.getHeight() - 40); // Push to bottom
     auto buttonRow = bounds.removeFromTop(40);
-    const int buttonWidth = waveedit::ui::kButtonWidth;
-    const int buttonSpacing = waveedit::ui::kButtonGap;
+    const int buttonWidth = sampleworks::ui::kButtonWidth;
+    const int buttonSpacing = sampleworks::ui::kButtonGap;
 
     // Left side: Preview, Bypass, and Loop toggle (standardized order)
     m_previewButton.setBounds(buttonRow.removeFromLeft(buttonWidth));
     buttonRow.removeFromLeft(buttonSpacing);
-    m_bypassButton.setBounds(buttonRow.removeFromLeft(waveedit::ui::kButtonWidthNarrow));  // Slightly narrower for bypass
+    m_bypassButton.setBounds(buttonRow.removeFromLeft(sampleworks::ui::kButtonWidthNarrow));  // Slightly narrower for bypass
     buttonRow.removeFromLeft(buttonSpacing);
     m_loopToggle.setBounds(buttonRow.removeFromLeft(60));  // Loop toggle
 
@@ -253,7 +253,7 @@ void FadeDialog::onPreviewClicked()
     // 9. Update button state for toggle
     m_isPreviewPlaying = true;
     m_previewButton.setButtonText("Stop Preview");
-    m_previewButton.setColour(juce::TextButton::buttonColourId, waveedit::ui::colour(waveedit::ui::kButtonPreviewActive));
+    m_previewButton.setColour(juce::TextButton::buttonColourId, sampleworks::ui::colour(sampleworks::ui::kButtonPreviewActive));
 
     // 10. Enable bypass button during preview
     m_bypassButton.setEnabled(true);
@@ -342,7 +342,7 @@ void FadeDialog::onBypassClicked()
     // PluginChainPanel.cpp's updateBypassButtonAppearance() pattern.
     if (!bypassed)
     {
-        const auto& theme = waveedit::ThemeManager::getInstance().getCurrent();
+        const auto& theme = sampleworks::ThemeManager::getInstance().getCurrent();
         const auto bypassTextColour = theme.warning.getPerceivedBrightness() > 0.5f
                                            ? juce::Colours::black
                                            : juce::Colours::white;

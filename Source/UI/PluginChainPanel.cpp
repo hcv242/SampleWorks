@@ -2,7 +2,7 @@
   ==============================================================================
 
     PluginChainPanel.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     This program is free software: you can redistribute it and/or modify
@@ -177,7 +177,7 @@ void PluginChainPanel::PluginRowComponent::resized()
 
 void PluginChainPanel::PluginRowComponent::updateBypassButtonAppearance(bool isBypassed)
 {
-    const auto& theme = waveedit::ThemeManager::getInstance().getCurrent();
+    const auto& theme = sampleworks::ThemeManager::getInstance().getCurrent();
 
     if (isBypassed)
     {
@@ -201,7 +201,7 @@ void PluginChainPanel::PluginRowComponent::updateBypassButtonAppearance(bool isB
 
 void PluginChainPanel::PluginRowComponent::applyRowTheme()
 {
-    const auto& theme = waveedit::ThemeManager::getInstance().getCurrent();
+    const auto& theme = sampleworks::ThemeManager::getInstance().getCurrent();
 
     m_moveUpButton.setColour(juce::TextButton::buttonColourId, theme.panelAlternate);
     m_moveUpButton.setColour(juce::TextButton::textColourOffId, theme.text);
@@ -376,7 +376,7 @@ PluginChainPanel::PluginChainPanel(PluginChain* chain)
     m_chain->addChangeListener(this);
 
     // Theme integration: subscribe + apply current theme.
-    waveedit::ThemeManager::getInstance().addChangeListener(this);
+    sampleworks::ThemeManager::getInstance().addChangeListener(this);
     applyThemeColours();
 
     // Initial refresh
@@ -385,7 +385,7 @@ PluginChainPanel::PluginChainPanel(PluginChain* chain)
 
 PluginChainPanel::~PluginChainPanel()
 {
-    waveedit::ThemeManager::getInstance().removeChangeListener(this);
+    sampleworks::ThemeManager::getInstance().removeChangeListener(this);
     if (m_chain != nullptr)
     {
         m_chain->removeChangeListener(this);
@@ -600,7 +600,7 @@ juce::Component* PluginChainPanel::refreshComponentForRow(int rowNumber, bool /*
 
 void PluginChainPanel::changeListenerCallback(juce::ChangeBroadcaster* source)
 {
-    if (source == &waveedit::ThemeManager::getInstance())
+    if (source == &sampleworks::ThemeManager::getInstance())
     {
         applyThemeColours();
         repaint();
@@ -622,32 +622,32 @@ void PluginChainPanel::changeListenerCallback(juce::ChangeBroadcaster* source)
 
 juce::Colour PluginChainPanel::backgroundColour() const
 {
-    return waveedit::ThemeManager::getInstance().getCurrent().background;
+    return sampleworks::ThemeManager::getInstance().getCurrent().background;
 }
 
 juce::Colour PluginChainPanel::alternateRowColour() const
 {
-    return waveedit::ThemeManager::getInstance().getCurrent().panelAlternate;
+    return sampleworks::ThemeManager::getInstance().getCurrent().panelAlternate;
 }
 
 juce::Colour PluginChainPanel::selectedRowColour() const
 {
-    return waveedit::ThemeManager::getInstance().getCurrent().selection;
+    return sampleworks::ThemeManager::getInstance().getCurrent().selection;
 }
 
 juce::Colour PluginChainPanel::textColour() const
 {
-    return waveedit::ThemeManager::getInstance().getCurrent().text;
+    return sampleworks::ThemeManager::getInstance().getCurrent().text;
 }
 
 juce::Colour PluginChainPanel::accentColour() const
 {
-    return waveedit::ThemeManager::getInstance().getCurrent().accent;
+    return sampleworks::ThemeManager::getInstance().getCurrent().accent;
 }
 
 void PluginChainPanel::applyThemeColours()
 {
-    const auto& theme = waveedit::ThemeManager::getInstance().getCurrent();
+    const auto& theme = sampleworks::ThemeManager::getInstance().getCurrent();
 
     m_titleLabel.setColour(juce::Label::textColourId, theme.text);
     m_listBox.setColour(juce::ListBox::backgroundColourId, theme.background);

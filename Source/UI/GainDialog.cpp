@@ -30,7 +30,7 @@ GainDialog::GainDialog(AudioEngine* audioEngine, AudioBufferManager* bufferManag
     m_previewStopWatcher.start();
 
     // Title label
-    m_titleLabel.setFont(waveedit::ui::dialogTitleFont());
+    m_titleLabel.setFont(sampleworks::ui::dialogTitleFont());
     m_titleLabel.setJustificationType(juce::Justification::centred);
     addAndMakeVisible(m_titleLabel);
 
@@ -112,7 +112,7 @@ GainDialog::GainDialog(AudioEngine* audioEngine, AudioBufferManager* bufferManag
 
     // Gain value label (shows current slider value)
     m_gainValueLabel.setJustificationType(juce::Justification::centred);
-    m_gainValueLabel.setFont(waveedit::ui::boldValueFont());
+    m_gainValueLabel.setFont(sampleworks::ui::boldValueFont());
     addAndMakeVisible(m_gainValueLabel);
 
     // Loop checkbox for preview - restore last state
@@ -184,7 +184,7 @@ std::optional<float> GainDialog::showDialog(AudioEngine* audioEngine, AudioBuffe
     juce::DialogWindow::LaunchOptions options;
     options.content.setNonOwned(&dialog);  // Use setNonOwned for stack object
     options.dialogTitle = "Apply Gain";
-    options.dialogBackgroundColour = waveedit::ThemeManager::getInstance().getCurrent().panel;
+    options.dialogBackgroundColour = sampleworks::ThemeManager::getInstance().getCurrent().panel;
     options.escapeKeyTriggersCloseButton = false;
     options.useNativeTitleBar = true;
     options.resizable = false;
@@ -207,7 +207,7 @@ std::optional<float> GainDialog::showDialog(AudioEngine* audioEngine, AudioBuffe
 
 void GainDialog::paint(juce::Graphics& g)
 {
-    const auto& theme = waveedit::ThemeManager::getInstance().getCurrent();
+    const auto& theme = sampleworks::ThemeManager::getInstance().getCurrent();
     g.fillAll(theme.panel);
 
     g.setColour(theme.border);
@@ -216,7 +216,7 @@ void GainDialog::paint(juce::Graphics& g)
 
 void GainDialog::resized()
 {
-    auto area = getLocalBounds().reduced(waveedit::ui::kDialogPadding);
+    auto area = getLocalBounds().reduced(sampleworks::ui::kDialogPadding);
 
     // Title: the native OS title bar already shows "Apply Gain", so when it's
     // present, skip the in-content duplicate label and reclaim its space.
@@ -226,15 +226,15 @@ void GainDialog::resized()
     m_titleLabel.setVisible(!nativeTitleBar);
     if (!nativeTitleBar)
         m_titleLabel.setBounds(area.removeFromTop(30));
-    area.removeFromTop(waveedit::ui::kSectionGap); // Spacing
+    area.removeFromTop(sampleworks::ui::kSectionGap); // Spacing
 
     // Gain input row (text field)
     auto inputRow = area.removeFromTop(30);
     m_gainLabel.setBounds(inputRow.removeFromLeft(80));
-    inputRow.removeFromLeft(waveedit::ui::kSectionGap); // Spacing
+    inputRow.removeFromLeft(sampleworks::ui::kSectionGap); // Spacing
     m_gainInput.setBounds(inputRow);
 
-    area.removeFromTop(waveedit::ui::kSectionGap); // Spacing
+    area.removeFromTop(sampleworks::ui::kSectionGap); // Spacing
 
     // Gain slider row
     auto sliderRow = area.removeFromTop(40);
@@ -244,13 +244,13 @@ void GainDialog::resized()
     // Buttons (bottom) - standardized §6.8 layout (40px, bottom-anchored)
     area.removeFromTop(area.getHeight() - 40); // Push to bottom
     auto buttonRow = area.removeFromTop(40);
-    const int buttonWidth = waveedit::ui::kButtonWidth;
-    const int buttonSpacing = waveedit::ui::kButtonGap;
+    const int buttonWidth = sampleworks::ui::kButtonWidth;
+    const int buttonSpacing = sampleworks::ui::kButtonGap;
 
     // Left side: Preview, Bypass, and Loop toggle
     m_previewButton.setBounds(buttonRow.removeFromLeft(buttonWidth));
     buttonRow.removeFromLeft(buttonSpacing);
-    m_bypassButton.setBounds(buttonRow.removeFromLeft(waveedit::ui::kButtonWidthNarrow));  // Slightly narrower for bypass
+    m_bypassButton.setBounds(buttonRow.removeFromLeft(sampleworks::ui::kButtonWidthNarrow));  // Slightly narrower for bypass
     buttonRow.removeFromLeft(buttonSpacing);
     m_loopCheckbox.setBounds(buttonRow.removeFromLeft(60));  // Reduced width for just "Loop"
     buttonRow.removeFromLeft(buttonSpacing);
@@ -391,7 +391,7 @@ void GainDialog::onPreviewClicked()
     // Update button state for toggle
     m_isPreviewPlaying = true;
     m_previewButton.setButtonText("Stop Preview");
-    m_previewButton.setColour(juce::TextButton::buttonColourId, waveedit::ui::colour(waveedit::ui::kButtonPreviewActive));
+    m_previewButton.setColour(juce::TextButton::buttonColourId, sampleworks::ui::colour(sampleworks::ui::kButtonPreviewActive));
 
     // Enable bypass button now that preview is active
     m_bypassButton.setEnabled(true);
@@ -492,7 +492,7 @@ void GainDialog::onBypassClicked()
     // PluginChainPanel.cpp's updateBypassButtonAppearance() pattern.
     if (newBypassState)
     {
-        const auto& theme = waveedit::ThemeManager::getInstance().getCurrent();
+        const auto& theme = sampleworks::ThemeManager::getInstance().getCurrent();
         const auto bypassTextColour = theme.warning.getPerceivedBrightness() > 0.5f
                                            ? juce::Colours::black
                                            : juce::Colours::white;

@@ -2,7 +2,7 @@
   ==============================================================================
 
     PluginChainTailTests.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2026 ZQ SFX
 
     Tests for the "include tail" path used by batch plugin processing (H25).

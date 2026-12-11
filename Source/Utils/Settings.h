@@ -2,7 +2,7 @@
   ==============================================================================
 
     Settings.h
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     This program is free software: you can redistribute it and/or modify
@@ -22,16 +22,16 @@
  * Manages application settings and persistent state.
  *
  * Settings are stored as JSON in platform-specific locations:
- * - macOS: ~/Library/Application Support/WaveEdit/
- * - Windows: %APPDATA%/WaveEdit/
- * - Linux: ~/.config/WaveEdit/
+ * - macOS: ~/Library/Application Support/SampleWorks/
+ * - Windows: %APPDATA%/SampleWorks/
+ * - Linux: ~/.config/SampleWorks/
  *
  * Manages:
  * - Recent files list
  * - Auto-save settings
  * - UI preferences
  *
- * On macOS, builds prior to 2026-04-29 wrote into ~/Library/WaveEdit/
+ * On macOS, builds prior to 2026-04-29 wrote into ~/Library/SampleWorks/
  * directly. On first launch the constructor copies anything from that
  * legacy directory into the new path; the legacy directory is left in
  * place as a backup.
@@ -224,7 +224,7 @@ private:
 
     /**
      * Returns the legacy settings directory used by older macOS builds
-     * (~/Library/WaveEdit/). Returns an empty File on platforms that
+     * (~/Library/SampleWorks/). Returns an empty File on platforms that
      * never had a separate legacy path.
      */
     juce::File getLegacySettingsDirectory() const;

@@ -28,7 +28,7 @@
 void WaveformDisplay::paint(juce::Graphics& g)
 {
     // Background
-    g.fillAll(waveedit::ThemeManager::getInstance().getCurrent().background);
+    g.fillAll(sampleworks::ThemeManager::getInstance().getCurrent().background);
 
     auto bounds = getLocalBounds();
 
@@ -42,7 +42,7 @@ void WaveformDisplay::paint(juce::Graphics& g)
     if (m_isLoading)
     {
         // Loading in progress
-        g.setColour(waveedit::ThemeManager::getInstance().getCurrent().text);
+        g.setColour(sampleworks::ThemeManager::getInstance().getCurrent().text);
         g.setFont(16.0f);
         g.drawText("Loading waveform...", bounds, juce::Justification::centred, true);
         return;
@@ -51,7 +51,7 @@ void WaveformDisplay::paint(juce::Graphics& g)
     if (!m_fileLoaded)
     {
         // No file loaded
-        g.setColour(waveedit::ThemeManager::getInstance().getCurrent().textMuted);
+        g.setColour(sampleworks::ThemeManager::getInstance().getCurrent().textMuted);
         g.setFont(14.0f);
         g.drawText("No audio file loaded", bounds, juce::Justification::centred, true);
         return;
@@ -114,7 +114,7 @@ void WaveformDisplay::resized()
 
 void WaveformDisplay::drawTimeRuler(juce::Graphics& g, juce::Rectangle<int> bounds)
 {
-    const auto& theme = waveedit::ThemeManager::getInstance().getCurrent();
+    const auto& theme = sampleworks::ThemeManager::getInstance().getCurrent();
 
     // Background for ruler
     g.setColour(theme.ruler);
@@ -153,7 +153,7 @@ void WaveformDisplay::drawTimeRuler(juce::Graphics& g, juce::Rectangle<int> boun
     }
 
     // Draw time markers
-    g.setColour(waveedit::ThemeManager::getInstance().getCurrent().rulerText);
+    g.setColour(sampleworks::ThemeManager::getInstance().getCurrent().rulerText);
     g.setFont(12.0f);
 
     double firstMarker = std::ceil(m_visibleStart / markerInterval) * markerInterval;
@@ -184,7 +184,7 @@ void WaveformDisplay::drawTimeRuler(juce::Graphics& g, juce::Rectangle<int> boun
 
 void WaveformDisplay::drawChannelWaveform(juce::Graphics& g, juce::Rectangle<int> bounds, int channelNum)
 {
-    const auto& theme = waveedit::ThemeManager::getInstance().getCurrent();
+    const auto& theme = sampleworks::ThemeManager::getInstance().getCurrent();
 
     // Channel background - slightly different shade for unfocused channels.
     // The "dimmer" variant is the theme's panel surface darkened by
@@ -252,7 +252,7 @@ void WaveformDisplay::drawChannelWaveform(juce::Graphics& g, juce::Rectangle<int
         bool showingFocusMode = (m_focusedChannels != -1);  // In per-channel focus mode
 
         // Draw background based on state priority: Solo > Mute > Focused > Default
-        const auto& laneTheme = waveedit::ThemeManager::getInstance().getCurrent();
+        const auto& laneTheme = sampleworks::ThemeManager::getInstance().getCurrent();
         juce::Colour labelBgColor(0x00000000);  // Transparent by default
         juce::Colour labelTextColor = laneTheme.textMuted;
 
@@ -291,7 +291,7 @@ void WaveformDisplay::drawChannelWaveform(juce::Graphics& g, juce::Rectangle<int
         }
 
         // Use ChannelLayout for proper labels
-        waveedit::ChannelLayout layout = waveedit::ChannelLayout::fromChannelCount(m_numChannels);
+        sampleworks::ChannelLayout layout = sampleworks::ChannelLayout::fromChannelCount(m_numChannels);
         juce::String label = layout.getShortLabel(channelNum);
 
         // Fallback to generic numbering if no label defined
@@ -404,7 +404,7 @@ void WaveformDisplay::drawSelection(juce::Graphics& g, juce::Rectangle<int> boun
     // Theme selection token: carries its own per-theme alpha for the
     // translucent edge highlight, plus an opaque variant for the
     // fully-solid accents (border lines, handles, duration label) below.
-    const auto& theme = waveedit::ThemeManager::getInstance().getCurrent();
+    const auto& theme = sampleworks::ThemeManager::getInstance().getCurrent();
     const juce::Colour selectionOpaque = theme.selection.withAlpha(1.0f);
 
     // METHOD 1: Animated pulsing overlay for better visibility

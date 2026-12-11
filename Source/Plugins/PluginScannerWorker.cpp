@@ -2,7 +2,7 @@
   ==============================================================================
 
     PluginScannerWorker.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     This program is free software: you can redistribute it and/or modify
@@ -38,7 +38,7 @@
 #endif
 
 // NOTE: CoreFoundation include removed - no longer needed since we only scan VST3
-// (AudioUnit support has been removed from WaveEdit)
+// (AudioUnit support has been removed from SampleWorks)
 
 //==============================================================================
 // Signal handler to catch crashes and exit cleanly (suppress crash dialogs)
@@ -67,7 +67,7 @@ static void crashSignalHandler(int signal)
     }
 
     // Write crash info to log file (can't use workerLog - not signal safe)
-    int fd = open("/tmp/waveedit_worker.log", O_WRONLY | O_APPEND | O_CREAT, 0644);
+    int fd = open("/tmp/sampleworks_worker.log", O_WRONLY | O_APPEND | O_CREAT, 0644);
     if (fd >= 0)
     {
         char buf[512];
@@ -106,10 +106,10 @@ static void workerLog(const juce::String& message)
     // Use platform-appropriate temp directory
     #if JUCE_WINDOWS
     static std::ofstream logFile(juce::File::getSpecialLocation(juce::File::tempDirectory)
-                                  .getChildFile("waveedit_worker.log").getFullPathName().toStdString(), std::ios::app);
+                                  .getChildFile("sampleworks_worker.log").getFullPathName().toStdString(), std::ios::app);
     logFile << "[WORKER " << GetCurrentProcessId() << "] " << message.toStdString() << std::endl;
     #else
-    static std::ofstream logFile("/tmp/waveedit_worker.log", std::ios::app);
+    static std::ofstream logFile("/tmp/sampleworks_worker.log", std::ios::app);
     logFile << "[WORKER " << getpid() << "] " << message.toStdString() << std::endl;
     #endif
     logFile.flush();
@@ -119,7 +119,7 @@ static void workerLog(const juce::String& message)
 PluginScannerWorker::PluginScannerWorker()
 {
     // Initialize plugin formats - VST3 only
-    // (AudioUnit support has been removed from WaveEdit)
+    // (AudioUnit support has been removed from SampleWorks)
     #if JUCE_PLUGINHOST_VST3
     m_formatManager.addFormat(new juce::VST3PluginFormat());
     #endif
@@ -156,7 +156,7 @@ int PluginScannerWorker::run(const juce::String& commandLine)
     while (!m_shouldShutdown.load() && !m_connectionLost.load())
     {
         // Simple sleep - VST3 plugins don't require run loop pumping like AudioUnits do
-        // (AudioUnit support has been removed from WaveEdit)
+        // (AudioUnit support has been removed from SampleWorks)
         juce::Thread::sleep(50);
 
         // The handleMessageFromCoordinator callback handles incoming messages
@@ -408,7 +408,7 @@ juce::Array<juce::PluginDescription> PluginScannerWorker::scanPluginFile(
 
 int runPluginScannerWorker(const juce::String& commandLine)
 {
-    // This runs when the app is started with --waveedit-plugin-scanner argument
+    // This runs when the app is started with --sampleworks-plugin-scanner argument
     // We need to initialize JUCE basics but NOT create a GUI
     //
     // IMPORTANT: The command line must be passed in from main() because

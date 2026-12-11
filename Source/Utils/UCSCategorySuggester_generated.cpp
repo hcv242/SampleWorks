@@ -2,7 +2,7 @@
   ==============================================================================
 
     UCSCategorySuggester_generated.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     Auto-generated keyword-mapping table for the UCS v8.2.1 category

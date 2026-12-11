@@ -2,7 +2,7 @@
   ==============================================================================
 
     CallbackDocumentWindow.h
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     DocumentWindow variant that hides itself on close and notifies an

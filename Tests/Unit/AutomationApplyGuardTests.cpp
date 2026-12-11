@@ -2,7 +2,7 @@
   ==============================================================================
 
     AutomationApplyGuardTests.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
 
     Pass-2 defect coverage for H23: when AutomationManager::applyAutomation
     pushes a value into a plugin parameter on the AUDIO thread, JUCE fires
@@ -47,7 +47,7 @@ public:
             mgr.addLane(0, 0, "Mock", "Param 0", "p0");
             mgr.findLane(0, 0)->isRecording = true;
 
-            waveedit::test::MockAudioProcessor proc(2);
+            sampleworks::test::MockAudioProcessor proc(2);
             AutomationRecorder::ParameterDispatcher disp(rec, 0, &proc);
 
             disp.parameterValueChanged(0, 0.8f);
@@ -67,7 +67,7 @@ public:
             mgr.addLane(0, 0, "Mock", "Param 0", "p0");
             mgr.findLane(0, 0)->isRecording = true;
 
-            waveedit::test::MockAudioProcessor proc(2);
+            sampleworks::test::MockAudioProcessor proc(2);
             AutomationRecorder::ParameterDispatcher disp(rec, 0, &proc);
 
             {
@@ -97,7 +97,7 @@ public:
             mgr.addLane(0, 0, "Mock", "Param 0", "p0");
             mgr.findLane(0, 0)->isRecording = true;
 
-            waveedit::test::MockAudioProcessor proc(2);
+            sampleworks::test::MockAudioProcessor proc(2);
             AutomationRecorder::ParameterDispatcher disp(rec, 0, &proc);
 
             {

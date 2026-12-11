@@ -2,7 +2,7 @@
   ==============================================================================
 
     OfflinePluginDialog.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     This program is free software: you can redistribute it and/or modify
@@ -23,27 +23,27 @@
 
 juce::Colour OfflinePluginDialog::backgroundColour() const
 {
-    return waveedit::ThemeManager::getInstance().getCurrent().panel;
+    return sampleworks::ThemeManager::getInstance().getCurrent().panel;
 }
 
 juce::Colour OfflinePluginDialog::alternateRowColour() const
 {
-    return waveedit::ThemeManager::getInstance().getCurrent().panelAlternate;
+    return sampleworks::ThemeManager::getInstance().getCurrent().panelAlternate;
 }
 
 juce::Colour OfflinePluginDialog::selectedRowColour() const
 {
-    return waveedit::ThemeManager::getInstance().getCurrent().selection;
+    return sampleworks::ThemeManager::getInstance().getCurrent().selection;
 }
 
 juce::Colour OfflinePluginDialog::textColour() const
 {
-    return waveedit::ThemeManager::getInstance().getCurrent().text;
+    return sampleworks::ThemeManager::getInstance().getCurrent().text;
 }
 
 juce::Colour OfflinePluginDialog::accentColour() const
 {
-    return waveedit::ThemeManager::getInstance().getCurrent().accent;
+    return sampleworks::ThemeManager::getInstance().getCurrent().accent;
 }
 
 //==============================================================================
@@ -71,10 +71,10 @@ OfflinePluginDialog::OfflinePluginDialog(AudioEngine* audioEngine,
 
     // Search box
     m_searchBox.setTextToShowWhenEmpty("Filter plugins...",
-                                        waveedit::ThemeManager::getInstance().getCurrent().textMuted);
+                                        sampleworks::ThemeManager::getInstance().getCurrent().textMuted);
     m_searchBox.onTextChange = [this]() { onSearchTextChanged(); };
     {
-        const auto& theme = waveedit::ThemeManager::getInstance().getCurrent();
+        const auto& theme = sampleworks::ThemeManager::getInstance().getCurrent();
         m_searchBox.setColour(juce::TextEditor::backgroundColourId, theme.panelAlternate);
         m_searchBox.setColour(juce::TextEditor::textColourId, theme.text);
         m_searchBox.setColour(juce::TextEditor::outlineColourId, theme.border);
@@ -86,7 +86,7 @@ OfflinePluginDialog::OfflinePluginDialog(AudioEngine* audioEngine,
     m_pluginTable.setRowHeight(kBrowserRowHeight);
     m_pluginTable.setColour(juce::ListBox::backgroundColourId, backgroundColour());
     m_pluginTable.setColour(juce::ListBox::outlineColourId,
-        waveedit::ThemeManager::getInstance().getCurrent().border);
+        sampleworks::ThemeManager::getInstance().getCurrent().border);
     m_pluginTable.getHeader().addColumn("Name", NameColumn, 250, 100, 400);
     m_pluginTable.getHeader().addColumn("Manufacturer", ManufacturerColumn, 120, 80, 200);
     m_pluginTable.getHeader().addColumn("Type", FormatColumn, 60, 50, 100);
@@ -117,13 +117,13 @@ OfflinePluginDialog::OfflinePluginDialog(AudioEngine* audioEngine,
                             juce::dontSendNotification);
     m_noPluginLabel.setJustificationType(juce::Justification::centred);
     m_noPluginLabel.setColour(juce::Label::textColourId,
-                              waveedit::ThemeManager::getInstance().getCurrent().textMuted);
+                              sampleworks::ThemeManager::getInstance().getCurrent().textMuted);
     m_editorContainer->addAndMakeVisible(m_noPluginLabel);
 
     // Render Options Group
     m_renderOptionsGroup.setText("Render Options");
     m_renderOptionsGroup.setColour(juce::GroupComponent::outlineColourId,
-        waveedit::ThemeManager::getInstance().getCurrent().border);
+        sampleworks::ThemeManager::getInstance().getCurrent().border);
     m_renderOptionsGroup.setColour(juce::GroupComponent::textColourId, textColour());
     addAndMakeVisible(m_renderOptionsGroup);
 
@@ -157,7 +157,7 @@ OfflinePluginDialog::OfflinePluginDialog(AudioEngine* audioEngine,
     m_tailLengthSlider.setTextValueSuffix(" sec");
     m_tailLengthSlider.setTextBoxStyle(juce::Slider::TextBoxRight, false, 60, 20);
     {
-        const auto& theme = waveedit::ThemeManager::getInstance().getCurrent();
+        const auto& theme = sampleworks::ThemeManager::getInstance().getCurrent();
         m_tailLengthSlider.setColour(juce::Slider::textBoxTextColourId, theme.text);
         m_tailLengthSlider.setColour(juce::Slider::textBoxBackgroundColourId, theme.panelAlternate);
         m_tailLengthSlider.setColour(juce::Slider::textBoxOutlineColourId, theme.border);
@@ -234,7 +234,7 @@ std::optional<OfflinePluginDialog::Result> OfflinePluginDialog::showDialog(
     juce::DialogWindow::LaunchOptions options;
     options.content.setNonOwned(&dialog);
     options.dialogTitle = "Offline Plugin";
-    options.dialogBackgroundColour = waveedit::ThemeManager::getInstance().getCurrent().panel;
+    options.dialogBackgroundColour = sampleworks::ThemeManager::getInstance().getCurrent().panel;
     options.escapeKeyTriggersCloseButton = false;
     options.useNativeTitleBar = false;
     options.resizable = true;
@@ -259,7 +259,7 @@ void OfflinePluginDialog::paint(juce::Graphics& g)
 {
     g.fillAll(backgroundColour());
 
-    const auto borderColour = waveedit::ThemeManager::getInstance().getCurrent().border;
+    const auto borderColour = sampleworks::ThemeManager::getInstance().getCurrent().border;
 
     // Draw border around editor area
     auto editorBounds = m_editorViewport.getBounds().expanded(1);
@@ -736,7 +736,7 @@ void OfflinePluginDialog::enableRealtimePreview()
     // Update button appearance
     m_previewButton.setButtonText("Stop Preview");
     m_previewButton.setColour(juce::TextButton::buttonColourId,
-                               waveedit::ui::colour(waveedit::ui::kButtonPreviewActive));
+                               sampleworks::ui::colour(sampleworks::ui::kButtonPreviewActive));
 
     // Enable A/B bypass during preview (starts un-bypassed).
     m_audioEngine->setPreviewBypassed(false);
@@ -830,7 +830,7 @@ void OfflinePluginDialog::onBypassClicked()
     // brightness-contrasting text colour (§6.11 / matches GraphicalEQEditor).
     if (nowBypassed)
     {
-        const auto& theme = waveedit::ThemeManager::getInstance().getCurrent();
+        const auto& theme = sampleworks::ThemeManager::getInstance().getCurrent();
         const auto textColourForWarning = theme.warning.getPerceivedBrightness() > 0.5f
                                               ? juce::Colours::black
                                               : juce::Colours::white;

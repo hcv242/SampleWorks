@@ -2,7 +2,7 @@
   ==============================================================================
 
     AtomicSaveTests.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2026 ZQ SFX
 
     Integration tests for atomic saving in AudioFileManager::saveAudioFile
@@ -44,7 +44,7 @@ namespace
 juce::File getTestDir()
 {
     return juce::File::getSpecialLocation(juce::File::tempDirectory)
-        .getChildFile("WaveEditAtomicSaveTests");
+        .getChildFile("SampleWorksAtomicSaveTests");
 }
 
 // Every visible AND hidden entry directly inside a directory, so a leaked
@@ -73,7 +73,7 @@ public:
         testOverwriteInPlace(".flac", "atomic_overwrite.flac");
         testOverwriteInPlace(".aiff", "atomic_overwrite.aiff");
         testOverwriteInPlace(".ogg", "atomic_overwrite.ogg");
-#if WAVEEDIT_HAVE_LAME
+#if SAMPLEWORKS_HAVE_LAME
         testOverwriteInPlace(".mp3", "atomic_overwrite.mp3");
 #endif
 

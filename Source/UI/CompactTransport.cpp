@@ -2,7 +2,7 @@
   ==============================================================================
 
     CompactTransport.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     This program is free software: you can redistribute it and/or modify
@@ -163,7 +163,7 @@ CompactTransport::CompactTransport()
       m_recordPulse(false),
       m_isRecording(false)
 {
-    const auto& theme = waveedit::ThemeManager::getInstance().getCurrent();
+    const auto& theme = sampleworks::ThemeManager::getInstance().getCurrent();
 
     // Create Record button
     m_recordButton = std::make_unique<TransportButton>("Record", juce::DrawableButton::ImageOnButtonBackground);
@@ -219,7 +219,7 @@ CompactTransport::CompactTransport()
     // jitter horizontally as it ticks (REVIEW-DESIGN H12).
     m_timeLabel = std::make_unique<juce::Label>("Time", "00:00.00");
     m_timeLabel->setJustificationType(juce::Justification::centred);
-    m_timeLabel->setFont(waveedit::ui::legacyFont(juce::Font::getDefaultMonospacedFontName(), 11.0f, juce::Font::bold));
+    m_timeLabel->setFont(sampleworks::ui::legacyFont(juce::Font::getDefaultMonospacedFontName(), 11.0f, juce::Font::bold));
     m_timeLabel->setEditable(false, false, false);
     // Make label clickable to cycle time format, with discoverable affordance.
     m_timeLabel->addMouseListener(this, false);
@@ -229,7 +229,7 @@ CompactTransport::CompactTransport()
 
     // Apply theme colours (icons + time label) and reflect initial loop state.
     applyThemeColours();
-    waveedit::ThemeManager::getInstance().addChangeListener(this);
+    sampleworks::ThemeManager::getInstance().addChangeListener(this);
 
     // Start timer for position updates
     startTimer(50);
@@ -241,7 +241,7 @@ CompactTransport::CompactTransport()
 CompactTransport::~CompactTransport()
 {
     stopTimer();
-    waveedit::ThemeManager::getInstance().removeChangeListener(this);
+    sampleworks::ThemeManager::getInstance().removeChangeListener(this);
 }
 
 //==============================================================================
@@ -261,7 +261,7 @@ void CompactTransport::setWaveformDisplay(WaveformDisplay* waveformDisplay)
 //==============================================================================
 void CompactTransport::paint(juce::Graphics& g)
 {
-    const auto& theme = waveedit::ThemeManager::getInstance().getCurrent();
+    const auto& theme = sampleworks::ThemeManager::getInstance().getCurrent();
 
     // Subtle panel background (matches the toolbar above for a seamless join)
     g.fillAll(theme.panel);
@@ -289,7 +289,7 @@ void CompactTransport::paint(juce::Graphics& g)
 
         badge.removeFromLeft(2.0f);
         g.setColour(theme.error);
-        g.setFont(waveedit::ui::monospaceFont());
+        g.setFont(sampleworks::ui::monospaceFont());
         g.drawText("REC", badge, juce::Justification::centredLeft, false);
     }
 }
@@ -482,7 +482,7 @@ void CompactTransport::setRecording(bool isRecording)
 
 void CompactTransport::applyThemeColours()
 {
-    const auto& theme = waveedit::ThemeManager::getInstance().getCurrent();
+    const auto& theme = sampleworks::ThemeManager::getInstance().getCurrent();
 
     // Re-tint static icons to the current theme.
     m_recordButton->setImages(createRecordIcon(theme.error).get());
@@ -512,7 +512,7 @@ void CompactTransport::applyThemeColours()
 
 void CompactTransport::updateLoopButtonAppearance()
 {
-    const auto& theme = waveedit::ThemeManager::getInstance().getCurrent();
+    const auto& theme = sampleworks::ThemeManager::getInstance().getCurrent();
 
     // Accent when looping is ON, plain text colour when OFF.
     const juce::Colour iconColour = m_loopEnabled ? theme.accent : theme.text;
@@ -521,7 +521,7 @@ void CompactTransport::updateLoopButtonAppearance()
 
 void CompactTransport::changeListenerCallback(juce::ChangeBroadcaster* source)
 {
-    if (source == &waveedit::ThemeManager::getInstance())
+    if (source == &sampleworks::ThemeManager::getInstance())
         applyThemeColours();
 }
 
@@ -596,7 +596,7 @@ void CompactTransport::updatePositionDisplay()
 
 void CompactTransport::updatePlayPauseIcon()
 {
-    const auto& theme = waveedit::ThemeManager::getInstance().getCurrent();
+    const auto& theme = sampleworks::ThemeManager::getInstance().getCurrent();
 
     if (m_audioEngine == nullptr)
     {

@@ -41,9 +41,9 @@ LAME MP3 Encoder
   tarball (hash-pinned in cmake/ThirdPartyAudioLibs.cmake) and link it
   statically. Windows and Linux Release builds bundle the LAME shared
   library next to the executable.
-- LGPL note: WaveEdit's complete source, including the build scripts that
+- LGPL note: SampleWorks's complete source, including the build scripts that
   fetch and compile LAME, is available under the GPL, so users can rebuild
-  WaveEdit against a modified LAME. LAME source: upstream URL above.
+  SampleWorks against a modified LAME. LAME source: upstream URL above.
 
 --------------------------------------------------------------------------------
 libFLAC (via JUCE's `juce_audio_formats` module)
@@ -72,16 +72,16 @@ SoundTouch
   repository (tag-pinned in cmake/ThirdPartyAudioLibs.cmake) and link it
   statically. Windows and Linux Release builds bundle the SoundTouch
   shared library next to the executable.
-- LGPL note: WaveEdit's complete source, including the build scripts that
+- LGPL note: SampleWorks's complete source, including the build scripts that
   fetch and compile SoundTouch, is available under the GPL, so users can
-  rebuild WaveEdit against a modified SoundTouch. SoundTouch source:
+  rebuild SampleWorks against a modified SoundTouch. SoundTouch source:
   upstream URL above.
 
 --------------------------------------------------------------------------------
 Steinberg VST3 SDK (via JUCE's `juce_audio_processors` plugin host)
 - Used for: VST3 plugin hosting
 - License: dual-licensed under GPL v3 and the proprietary
-  Steinberg VST3 license. WaveEdit uses the GPL v3 option.
+  Steinberg VST3 license. SampleWorks uses the GPL v3 option.
 - Copyright: © Steinberg Media Technologies GmbH
 - Homepage: https://www.steinberg.net/developers/
 - Trademark: VST is a trademark of Steinberg Media Technologies GmbH.
@@ -118,6 +118,6 @@ All listed/planned licenses are compatible with GPL v3.
 ================================================================================
 
 For bug reports, feature requests, or contributions, please visit:
-https://github.com/themightyzq/WaveEdit
+https://github.com/hcv242/SampleWorks
 
 ================================================================================

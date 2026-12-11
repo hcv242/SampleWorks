@@ -2,7 +2,7 @@
   ==============================================================================
 
     AutomationRecorderTests.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
 
     Phase 4 of Plugin Parameter Automation: validate that
     AutomationRecorder gates and coalesces parameter-change events
@@ -181,7 +181,7 @@ public:
             // Pure attach/detach lifecycle test — no recording assertions,
             // just verify no crash on parameter changes after destruction.
             Harness h;
-            auto plugin = std::make_unique<waveedit::test::MockAudioProcessor>(3);
+            auto plugin = std::make_unique<sampleworks::test::MockAudioProcessor>(3);
 
             // Drive a value change *before* the dispatcher exists — should be
             // a no-op since no listeners are attached.
@@ -218,8 +218,8 @@ public:
             // mutation. Verifies the dispatcher is still attached to
             // its original plugin pointer afterwards.
             Harness h;
-            auto pluginA = std::make_unique<waveedit::test::MockAudioProcessor>(2);
-            auto pluginB = std::make_unique<waveedit::test::MockAudioProcessor>(2);
+            auto pluginA = std::make_unique<sampleworks::test::MockAudioProcessor>(2);
+            auto pluginB = std::make_unique<sampleworks::test::MockAudioProcessor>(2);
 
             AutomationRecorder::ParameterDispatcher dispA(h.recorder(), 0, pluginA.get());
             AutomationRecorder::ParameterDispatcher dispB(h.recorder(), 1, pluginB.get());

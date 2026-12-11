@@ -2,7 +2,7 @@
   ==============================================================================
 
     AudioEngine.h
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     This program is free software: you can redistribute it and/or modify
@@ -53,7 +53,7 @@ enum class PreviewMode
 };
 
 /**
- * Core audio engine for WaveEdit.
+ * Core audio engine for SampleWorks.
  *
  * Handles audio playback, transport control, and device management.
  * This class is thread-safe and designed for real-time audio processing.

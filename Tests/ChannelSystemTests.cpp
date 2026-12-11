@@ -47,20 +47,20 @@ public:
         beginTest("Channel count to layout type mapping");
         {
             // Standard channel counts should map to expected layouts
-            auto mono = waveedit::ChannelLayout::fromChannelCount(1);
-            expect(mono.getType() == waveedit::ChannelLayoutType::Mono,
+            auto mono = sampleworks::ChannelLayout::fromChannelCount(1);
+            expect(mono.getType() == sampleworks::ChannelLayoutType::Mono,
                    "1 channel should be Mono");
 
-            auto stereo = waveedit::ChannelLayout::fromChannelCount(2);
-            expect(stereo.getType() == waveedit::ChannelLayoutType::Stereo,
+            auto stereo = sampleworks::ChannelLayout::fromChannelCount(2);
+            expect(stereo.getType() == sampleworks::ChannelLayoutType::Stereo,
                    "2 channels should be Stereo");
 
-            auto surround51 = waveedit::ChannelLayout::fromChannelCount(6);
-            expect(surround51.getType() == waveedit::ChannelLayoutType::Surround_5_1,
+            auto surround51 = sampleworks::ChannelLayout::fromChannelCount(6);
+            expect(surround51.getType() == sampleworks::ChannelLayoutType::Surround_5_1,
                    "6 channels should be 5.1 Surround");
 
-            auto surround71 = waveedit::ChannelLayout::fromChannelCount(8);
-            expect(surround71.getType() == waveedit::ChannelLayoutType::Surround_7_1,
+            auto surround71 = sampleworks::ChannelLayout::fromChannelCount(8);
+            expect(surround71.getType() == sampleworks::ChannelLayoutType::Surround_7_1,
                    "8 channels should be 7.1 Surround");
         }
 
@@ -68,7 +68,7 @@ public:
         {
             for (int ch = 1; ch <= 8; ++ch)
             {
-                auto layout = waveedit::ChannelLayout::fromChannelCount(ch);
+                auto layout = sampleworks::ChannelLayout::fromChannelCount(ch);
                 expect(layout.getNumChannels() == ch,
                        "Layout for " + juce::String(ch) + " channels should preserve count");
             }
@@ -76,7 +76,7 @@ public:
 
         beginTest("Speaker position labels are non-empty");
         {
-            auto layout = waveedit::ChannelLayout::fromChannelCount(6); // 5.1
+            auto layout = sampleworks::ChannelLayout::fromChannelCount(6); // 5.1
             for (int ch = 0; ch < layout.getNumChannels(); ++ch)
             {
                 juce::String label = layout.getShortLabel(ch);
@@ -111,8 +111,8 @@ public:
                 stereo.setSample(1, i, 0.0f);  // Right = 0.0
             }
 
-            auto mono = waveedit::ChannelConverter::convert(
-                stereo, 1, waveedit::ChannelLayoutType::Mono);
+            auto mono = sampleworks::ChannelConverter::convert(
+                stereo, 1, sampleworks::ChannelLayoutType::Mono);
 
             expect(mono.getNumChannels() == 1, "Should produce mono");
 
@@ -135,8 +135,8 @@ public:
                 stereo.setSample(1, i, 1.0f);  // Right = 1.0
             }
 
-            auto mono = waveedit::ChannelConverter::convert(
-                stereo, 1, waveedit::ChannelLayoutType::Mono);
+            auto mono = sampleworks::ChannelConverter::convert(
+                stereo, 1, sampleworks::ChannelLayoutType::Mono);
 
             float expectedValue = ITU::kMinus3dB;
             float actualValue = mono.getSample(0, 500);
@@ -155,8 +155,8 @@ public:
                 stereo.setSample(1, i, 0.5f);  // Right = 0.5
             }
 
-            auto mono = waveedit::ChannelConverter::convert(
-                stereo, 1, waveedit::ChannelLayoutType::Mono);
+            auto mono = sampleworks::ChannelConverter::convert(
+                stereo, 1, sampleworks::ChannelLayoutType::Mono);
 
             // 0.5 * 0.707 + 0.5 * 0.707 = 0.707
             float expectedValue = 0.5f * ITU::kMinus3dB + 0.5f * ITU::kMinus3dB;
@@ -170,8 +170,8 @@ public:
         {
             auto stereo = TestAudio::createSineWave(440.0, 0.5, 44100.0, 1.0, 2);
 
-            auto mono = waveedit::ChannelConverter::convert(
-                stereo, 1, waveedit::ChannelLayoutType::Mono);
+            auto mono = sampleworks::ChannelConverter::convert(
+                stereo, 1, sampleworks::ChannelLayoutType::Mono);
 
             expect(mono.getNumSamples() == stereo.getNumSamples(),
                    "Sample count should be preserved");
@@ -204,10 +204,10 @@ public:
                 surround51.setSample(2, i, 1.0f);  // Center = 1.0
             }
 
-            auto stereo = waveedit::ChannelConverter::convert(
-                surround51, 2, waveedit::ChannelLayoutType::Stereo,
-                waveedit::DownmixPreset::ITU_Standard,
-                waveedit::LFEHandling::Exclude);
+            auto stereo = sampleworks::ChannelConverter::convert(
+                surround51, 2, sampleworks::ChannelLayoutType::Stereo,
+                sampleworks::DownmixPreset::ITU_Standard,
+                sampleworks::LFEHandling::Exclude);
 
             expect(stereo.getNumChannels() == 2, "Should produce stereo");
 
@@ -231,8 +231,8 @@ public:
                 surround51.setSample(0, i, 1.0f);  // Front Left = 1.0
             }
 
-            auto stereo = waveedit::ChannelConverter::convert(
-                surround51, 2, waveedit::ChannelLayoutType::Stereo);
+            auto stereo = sampleworks::ChannelConverter::convert(
+                surround51, 2, sampleworks::ChannelLayoutType::Stereo);
 
             float leftValue = stereo.getSample(0, 500);
             float rightValue = stereo.getSample(1, 500);
@@ -254,10 +254,10 @@ public:
                 surround51.setSample(3, i, 1.0f);  // LFE = 1.0
             }
 
-            auto stereo = waveedit::ChannelConverter::convert(
-                surround51, 2, waveedit::ChannelLayoutType::Stereo,
-                waveedit::DownmixPreset::ITU_Standard,
-                waveedit::LFEHandling::Exclude);
+            auto stereo = sampleworks::ChannelConverter::convert(
+                surround51, 2, sampleworks::ChannelLayoutType::Stereo,
+                sampleworks::DownmixPreset::ITU_Standard,
+                sampleworks::LFEHandling::Exclude);
 
             float leftValue = stereo.getSample(0, 500);
             float rightValue = stereo.getSample(1, 500);
@@ -278,10 +278,10 @@ public:
                 surround51.setSample(3, i, 1.0f);  // LFE = 1.0
             }
 
-            auto stereo = waveedit::ChannelConverter::convert(
-                surround51, 2, waveedit::ChannelLayoutType::Stereo,
-                waveedit::DownmixPreset::ITU_Standard,
-                waveedit::LFEHandling::IncludeMinus3dB);
+            auto stereo = sampleworks::ChannelConverter::convert(
+                surround51, 2, sampleworks::ChannelLayoutType::Stereo,
+                sampleworks::DownmixPreset::ITU_Standard,
+                sampleworks::LFEHandling::IncludeMinus3dB);
 
             float leftValue = stereo.getSample(0, 500);
 
@@ -300,10 +300,10 @@ public:
                 surround51.setSample(4, i, 1.0f);  // Left Surround = 1.0
             }
 
-            auto stereo = waveedit::ChannelConverter::convert(
-                surround51, 2, waveedit::ChannelLayoutType::Stereo,
-                waveedit::DownmixPreset::ITU_Standard,
-                waveedit::LFEHandling::Exclude);
+            auto stereo = sampleworks::ChannelConverter::convert(
+                surround51, 2, sampleworks::ChannelLayoutType::Stereo,
+                sampleworks::DownmixPreset::ITU_Standard,
+                sampleworks::LFEHandling::Exclude);
 
             float leftValue = stereo.getSample(0, 500);
             float rightValue = stereo.getSample(1, 500);
@@ -342,7 +342,7 @@ public:
 
             // Extract right channel only
             std::vector<int> channels = {1};
-            auto extracted = waveedit::ChannelConverter::extractChannels(stereo, channels);
+            auto extracted = sampleworks::ChannelConverter::extractChannels(stereo, channels);
 
             expect(extracted.getNumChannels() == 1, "Should extract 1 channel");
             expect(extracted.getNumSamples() == stereo.getNumSamples(),
@@ -370,7 +370,7 @@ public:
 
             // Extract channels 2 and 4 (Center and Left Surround)
             std::vector<int> channels = {2, 4};
-            auto extracted = waveedit::ChannelConverter::extractChannels(surround51, channels);
+            auto extracted = sampleworks::ChannelConverter::extractChannels(surround51, channels);
 
             expect(extracted.getNumChannels() == 2, "Should extract 2 channels");
 
@@ -399,7 +399,7 @@ public:
 
             // Extract channel 2 (1320 Hz)
             std::vector<int> channels = {2};
-            auto extracted = waveedit::ChannelConverter::extractChannels(quad, channels);
+            auto extracted = sampleworks::ChannelConverter::extractChannels(quad, channels);
 
             // Verify exact sample match
             expect(AudioAssertions::expectBuffersEqual(
@@ -436,11 +436,11 @@ public:
                 stereo.setSample(1, i, 0.6f);  // Right
             }
 
-            auto surround = waveedit::ChannelConverter::convert(
-                stereo, 6, waveedit::ChannelLayoutType::Surround_5_1,
-                waveedit::DownmixPreset::ITU_Standard,
-                waveedit::LFEHandling::Exclude,
-                waveedit::UpmixStrategy::FrontOnly);
+            auto surround = sampleworks::ChannelConverter::convert(
+                stereo, 6, sampleworks::ChannelLayoutType::Surround_5_1,
+                sampleworks::DownmixPreset::ITU_Standard,
+                sampleworks::LFEHandling::Exclude,
+                sampleworks::UpmixStrategy::FrontOnly);
 
             expect(surround.getNumChannels() == 6, "Should produce 6 channels");
 
@@ -470,11 +470,11 @@ public:
                 stereo.setSample(1, i, 1.0f);  // Right = 1.0
             }
 
-            auto surround = waveedit::ChannelConverter::convert(
-                stereo, 6, waveedit::ChannelLayoutType::Surround_5_1,
-                waveedit::DownmixPreset::ITU_Standard,
-                waveedit::LFEHandling::Exclude,
-                waveedit::UpmixStrategy::PhantomCenter);
+            auto surround = sampleworks::ChannelConverter::convert(
+                stereo, 6, sampleworks::ChannelLayoutType::Surround_5_1,
+                sampleworks::DownmixPreset::ITU_Standard,
+                sampleworks::LFEHandling::Exclude,
+                sampleworks::UpmixStrategy::PhantomCenter);
 
             // Center should be L*0.707 + R*0.707 = 1.414
             float centerValue = surround.getSample(2, 500);
@@ -493,11 +493,11 @@ public:
                 stereo.setSample(1, i, 0.0f);  // Right = 0.0
             }
 
-            auto surround = waveedit::ChannelConverter::convert(
-                stereo, 6, waveedit::ChannelLayoutType::Surround_5_1,
-                waveedit::DownmixPreset::ITU_Standard,
-                waveedit::LFEHandling::Exclude,
-                waveedit::UpmixStrategy::FullSurround);
+            auto surround = sampleworks::ChannelConverter::convert(
+                stereo, 6, sampleworks::ChannelLayoutType::Surround_5_1,
+                sampleworks::DownmixPreset::ITU_Standard,
+                sampleworks::LFEHandling::Exclude,
+                sampleworks::UpmixStrategy::FullSurround);
 
             // Left Surround should derive from Left at -6dB
             float lsValue = surround.getSample(4, 500);
@@ -518,8 +518,8 @@ public:
                 mono.setSample(0, i, 0.75f);
             }
 
-            auto stereo = waveedit::ChannelConverter::convert(
-                mono, 2, waveedit::ChannelLayoutType::Stereo);
+            auto stereo = sampleworks::ChannelConverter::convert(
+                mono, 2, sampleworks::ChannelLayoutType::Stereo);
 
             expect(stereo.getNumChannels() == 2, "Should produce stereo");
 
@@ -551,8 +551,8 @@ public:
         {
             auto stereo = TestAudio::createSineWave(440.0, 0.5, 44100.0, 0.1, 2);
 
-            auto result = waveedit::ChannelConverter::convert(
-                stereo, 2, waveedit::ChannelLayoutType::Stereo);
+            auto result = sampleworks::ChannelConverter::convert(
+                stereo, 2, sampleworks::ChannelLayoutType::Stereo);
 
             expect(result.getNumChannels() == 2, "Should remain stereo");
             expect(result.getNumSamples() == stereo.getNumSamples(),
@@ -564,7 +564,7 @@ public:
             juce::AudioBuffer<float> stereo(2, 1000);
             std::vector<int> noChannels;
 
-            auto extracted = waveedit::ChannelConverter::extractChannels(stereo, noChannels);
+            auto extracted = sampleworks::ChannelConverter::extractChannels(stereo, noChannels);
 
             expect(extracted.getNumChannels() == 0 || extracted.getNumSamples() == 0,
                    "Empty channel list should return empty buffer");
@@ -577,8 +577,8 @@ public:
             stereo.setSample(0, 0, 0.5f);   // L = 0.5
             stereo.setSample(1, 0, 0.5f);   // R = 0.5
 
-            auto mono = waveedit::ChannelConverter::convert(
-                stereo, 1, waveedit::ChannelLayoutType::Mono);
+            auto mono = sampleworks::ChannelConverter::convert(
+                stereo, 1, sampleworks::ChannelLayoutType::Mono);
 
             expect(mono.getNumChannels() == 1, "Should produce mono");
             expect(mono.getNumSamples() == 1, "Should have 1 sample");
@@ -599,8 +599,8 @@ public:
                 stereo.setSample(1, i, 1.0f);
             }
 
-            auto mono = waveedit::ChannelConverter::convert(
-                stereo, 1, waveedit::ChannelLayoutType::Mono);
+            auto mono = sampleworks::ChannelConverter::convert(
+                stereo, 1, sampleworks::ChannelLayoutType::Mono);
 
             // Result should be normalized to prevent clipping
             float peakValue = mono.getMagnitude(0, 0, mono.getNumSamples());
@@ -634,10 +634,10 @@ public:
                 surround51.setSample(4, i, 1.0f);  // Ls = 1.0
             }
 
-            auto stereo = waveedit::ChannelConverter::convert(
-                surround51, 2, waveedit::ChannelLayoutType::Stereo,
-                waveedit::DownmixPreset::Professional,  // Uses -6dB for surrounds
-                waveedit::LFEHandling::Exclude);
+            auto stereo = sampleworks::ChannelConverter::convert(
+                surround51, 2, sampleworks::ChannelLayoutType::Stereo,
+                sampleworks::DownmixPreset::Professional,  // Uses -6dB for surrounds
+                sampleworks::LFEHandling::Exclude);
 
             float leftValue = stereo.getSample(0, 500);
 
@@ -657,10 +657,10 @@ public:
                 surround51.setSample(3, i, 1.0f);  // LFE = 1.0
             }
 
-            auto stereo = waveedit::ChannelConverter::convert(
-                surround51, 2, waveedit::ChannelLayoutType::Stereo,
-                waveedit::DownmixPreset::FilmFoldDown,
-                waveedit::LFEHandling::Exclude);  // FilmFoldDown overrides this
+            auto stereo = sampleworks::ChannelConverter::convert(
+                surround51, 2, sampleworks::ChannelLayoutType::Stereo,
+                sampleworks::DownmixPreset::FilmFoldDown,
+                sampleworks::LFEHandling::Exclude);  // FilmFoldDown overrides this
 
             float leftValue = stereo.getSample(0, 500);
 

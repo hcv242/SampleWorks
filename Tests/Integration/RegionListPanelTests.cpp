@@ -2,7 +2,7 @@
   ==============================================================================
 
     RegionListPanelTests.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
 
     Integration tests for RegionListPanel: panel construction, region
     display, listener wiring, refresh stability, sample-rate updates,

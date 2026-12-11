@@ -46,7 +46,7 @@ private:
         ScopedEnv()
         {
             dir = juce::File::getSpecialLocation(juce::File::tempDirectory)
-                      .getChildFile("WaveEditKeymapTest_" + juce::Uuid().toString());
+                      .getChildFile("SampleWorksKeymapTest_" + juce::Uuid().toString());
             dir.createDirectory();
             settingsFile  = dir.getChildFile("settings.json");
             userTemplates = dir.getChildFile("Keymaps");
@@ -55,7 +55,7 @@ private:
         ~ScopedEnv() { dir.deleteRecursively(); }
     };
 
-    static juce::File bundledTemplates() { return juce::File(juce::String(WAVEEDIT_TEMPLATES_DIR)); }
+    static juce::File bundledTemplates() { return juce::File(juce::String(SAMPLEWORKS_TEMPLATES_DIR)); }
 
     static juce::File repoRoot()
     {

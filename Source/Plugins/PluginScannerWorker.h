@@ -2,7 +2,7 @@
   ==============================================================================
 
     PluginScannerWorker.h
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     This program is free software: you can redistribute it and/or modify
@@ -22,13 +22,13 @@
 /**
  * Plugin scanner worker that runs in a separate subprocess.
  *
- * This worker is spawned by the main WaveEdit application to scan plugins
+ * This worker is spawned by the main SampleWorks application to scan plugins
  * in isolation. If a plugin causes a crash (std::terminate, access violation,
  * etc.), only this worker process dies - the main application survives and
  * can detect which plugin caused the crash.
  *
  * Usage:
- * The main application spawns WaveEdit with --waveedit-plugin-scanner argument.
+ * The main application spawns SampleWorks with --sampleworks-plugin-scanner argument.
  * This class handles all communication and plugin scanning in that subprocess.
  *
  * IPC is handled via JUCE's ChildProcessWorker using pipes/sockets.
@@ -85,7 +85,7 @@ private:
 
 /**
  * Entry point for the worker process.
- * Called from main() when --waveedit-plugin-scanner is detected.
+ * Called from main() when --sampleworks-plugin-scanner is detected.
  *
  * IMPORTANT: This function is called BEFORE JUCE is initialized, so it cannot
  * use JUCEApplication methods. The command line must be passed from main().

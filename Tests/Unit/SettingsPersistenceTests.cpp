@@ -2,7 +2,7 @@
   ==============================================================================
 
     SettingsPersistenceTests.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     Regression tests for UX finding 1: Settings::save() used to serialize only
@@ -46,7 +46,7 @@ private:
         ScopedSettingsFile()
         {
             dir = juce::File::getSpecialLocation(juce::File::tempDirectory)
-                      .getChildFile("WaveEditSettingsTest_"
+                      .getChildFile("SampleWorksSettingsTest_"
                                     + juce::Uuid().toString());
             dir.createDirectory();
             file = dir.getChildFile("settings.json");

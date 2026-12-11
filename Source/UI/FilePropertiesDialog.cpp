@@ -2,7 +2,7 @@
   ==============================================================================
 
     FilePropertiesDialog.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     This program is free software: you can redistribute it and/or modify
@@ -110,7 +110,7 @@ FilePropertiesDialog::FilePropertiesDialog(Document& document)
     auto setupHeaderLabel = [this](juce::Label& label, const juce::String& text)
     {
         label.setText(text, juce::dontSendNotification);
-        label.setFont(waveedit::ui::sectionHeaderFont());
+        label.setFont(sampleworks::ui::sectionHeaderFont());
         label.setJustificationType(juce::Justification::centredLeft);
         addAndMakeVisible(label);
     };
@@ -189,21 +189,21 @@ FilePropertiesDialog::FilePropertiesDialog(Document& document)
 
     // M9: Apply theme colours at construction and register for theme changes.
     applyThemeColours();
-    waveedit::ThemeManager::getInstance().addChangeListener(this);
+    sampleworks::ThemeManager::getInstance().addChangeListener(this);
 
     setSize(DIALOG_WIDTH, DIALOG_HEIGHT);
 }
 
 FilePropertiesDialog::~FilePropertiesDialog()
 {
-    waveedit::ThemeManager::getInstance().removeChangeListener(this);
+    sampleworks::ThemeManager::getInstance().removeChangeListener(this);
 }
 
 //==============================================================================
 void FilePropertiesDialog::paint(juce::Graphics& g)
 {
     // M9: Use theme background instead of hardcoded 0xff2a2a2a.
-    g.fillAll(waveedit::ThemeManager::getInstance().getCurrent().panel);
+    g.fillAll(sampleworks::ThemeManager::getInstance().getCurrent().panel);
 }
 
 void FilePropertiesDialog::changeListenerCallback(juce::ChangeBroadcaster* /*source*/)
@@ -215,7 +215,7 @@ void FilePropertiesDialog::changeListenerCallback(juce::ChangeBroadcaster* /*sou
 
 void FilePropertiesDialog::applyThemeColours()
 {
-    const auto& theme = waveedit::ThemeManager::getInstance().getCurrent();
+    const auto& theme = sampleworks::ThemeManager::getInstance().getCurrent();
 
     // Property name labels (muted secondary text)
     auto applyLabelColour = [&](juce::Label& lbl)
@@ -466,7 +466,7 @@ void FilePropertiesDialog::loadProperties()
     m_bitDepthValue.setText(juce::String(bitDepth) + " bit", juce::dontSendNotification);
 
     // Format channels with proper layout name
-    waveedit::ChannelLayout layout = waveedit::ChannelLayout::fromChannelCount(numChannels);
+    sampleworks::ChannelLayout layout = sampleworks::ChannelLayout::fromChannelCount(numChannels);
     juce::String channelsStr = juce::String(numChannels) + " (" + layout.getLayoutName() + ")";
     m_channelsValue.setText(channelsStr, juce::dontSendNotification);
 
@@ -633,7 +633,7 @@ void FilePropertiesDialog::showDialog(juce::Component* parentComponent, Document
     juce::DialogWindow::LaunchOptions options;
     options.content.setOwned(propertiesDialog);
     options.dialogTitle = "File Properties";
-    options.dialogBackgroundColour = waveedit::ThemeManager::getInstance().getCurrent().panel;
+    options.dialogBackgroundColour = sampleworks::ThemeManager::getInstance().getCurrent().panel;
     options.escapeKeyTriggersCloseButton = true;
     options.useNativeTitleBar = true;
     options.resizable = false;

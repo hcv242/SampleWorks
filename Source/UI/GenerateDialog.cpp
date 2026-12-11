@@ -2,7 +2,7 @@
   ==============================================================================
 
     GenerateDialog.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2026 ZQ SFX
 
     This program is free software: you can redistribute it and/or modify
@@ -22,12 +22,12 @@
 namespace
 {
     constexpr int DIALOG_WIDTH = 440;
-    constexpr int PADDING = waveedit::ui::kDialogPadding;
+    constexpr int PADDING = sampleworks::ui::kDialogPadding;
     constexpr int ROW = 28;
     constexpr int SPACING = 10;
 
-    inline waveedit::Theme theme()
-        { return waveedit::ThemeManager::getInstance().getCurrent(); }
+    inline sampleworks::Theme theme()
+        { return sampleworks::ThemeManager::getInstance().getCurrent(); }
 
     void styleSlider(juce::Slider& s)
     {
@@ -68,14 +68,14 @@ GenerateDialog::GenerateDialog(Mode mode,
     setSize(DIALOG_WIDTH, isTone ? 330 : 300);
 
     m_titleLabel.setText(isTone ? "Generate Tone" : "Generate Noise", juce::dontSendNotification);
-    m_titleLabel.setFont(waveedit::ui::dialogTitleFont());
+    m_titleLabel.setFont(sampleworks::ui::dialogTitleFont());
     m_titleLabel.setColour(juce::Label::textColourId, theme().text);
     m_titleLabel.setJustificationType(juce::Justification::centred);
     addAndMakeVisible(m_titleLabel);
 
     // Type combo (waveform for Tone, noise colour for Noise).
     m_typeLabel.setText(isTone ? "Waveform:" : "Type:", juce::dontSendNotification);
-    m_typeLabel.setFont(waveedit::ui::bodyFont());
+    m_typeLabel.setFont(sampleworks::ui::bodyFont());
     m_typeLabel.setColour(juce::Label::textColourId, theme().text);
     addAndMakeVisible(m_typeLabel);
 
@@ -100,7 +100,7 @@ GenerateDialog::GenerateDialog(Mode mode,
 
     // Frequency (Tone only).
     m_freqLabel.setText("Frequency (Hz):", juce::dontSendNotification);
-    m_freqLabel.setFont(waveedit::ui::bodyFont());
+    m_freqLabel.setFont(sampleworks::ui::bodyFont());
     m_freqLabel.setColour(juce::Label::textColourId, theme().text);
     m_freqSlider.setRange(20.0, 20000.0, 1.0);
     m_freqSlider.setSkewFactorFromMidPoint(1000.0);   // log-ish feel
@@ -117,7 +117,7 @@ GenerateDialog::GenerateDialog(Mode mode,
 
     // Amplitude in dBFS.
     m_ampLabel.setText("Amplitude (dBFS):", juce::dontSendNotification);
-    m_ampLabel.setFont(waveedit::ui::bodyFont());
+    m_ampLabel.setFont(sampleworks::ui::bodyFont());
     m_ampLabel.setColour(juce::Label::textColourId, theme().text);
     m_ampSlider.setRange(-60.0, 0.0, 0.1);
     m_ampSlider.setValue(isTone ? -12.0 : -18.0, juce::dontSendNotification);
@@ -128,12 +128,12 @@ GenerateDialog::GenerateDialog(Mode mode,
 
     // Duration.
     m_durationLabel.setText("Duration (seconds):", juce::dontSendNotification);
-    m_durationLabel.setFont(waveedit::ui::bodyFont());
+    m_durationLabel.setFont(sampleworks::ui::bodyFont());
     m_durationLabel.setColour(juce::Label::textColourId, theme().text);
     addAndMakeVisible(m_durationLabel);
 
     m_durationEditor.setMultiLine(false);
-    m_durationEditor.setFont(waveedit::ui::bodyFont());
+    m_durationEditor.setFont(sampleworks::ui::bodyFont());
     m_durationEditor.setColour(juce::TextEditor::backgroundColourId, theme().panelAlternate);
     m_durationEditor.setColour(juce::TextEditor::textColourId, theme().text);
     m_durationEditor.setColour(juce::TextEditor::outlineColourId, theme().accent);
@@ -142,12 +142,12 @@ GenerateDialog::GenerateDialog(Mode mode,
     m_durationEditor.onTextChange = [this] { updateValidity(); };
     addAndMakeVisible(m_durationEditor);
 
-    m_validationLabel.setFont(waveedit::ui::smallFont());
+    m_validationLabel.setFont(sampleworks::ui::smallFont());
     m_validationLabel.setColour(juce::Label::textColourId, theme().error);
     m_validationLabel.setJustificationType(juce::Justification::centred);
     addAndMakeVisible(m_validationLabel);
 
-    m_noteLabel.setFont(waveedit::ui::smallFont());
+    m_noteLabel.setFont(sampleworks::ui::smallFont());
     m_noteLabel.setColour(juce::Label::textColourId, theme().textMuted);
     m_noteLabel.setText(m_hasSelection
                             ? "A selection is active - it will be overwritten (using selection length)."
@@ -235,11 +235,11 @@ void GenerateDialog::resized()
     m_noteLabel.setBounds(bounds.removeFromTop(ROW));
     m_validationLabel.setBounds(bounds.removeFromTop(ROW));
 
-    auto buttonRow = getLocalBounds().reduced(PADDING).removeFromBottom(waveedit::ui::kButtonHeight);
-    m_previewButton.setBounds(buttonRow.removeFromLeft(waveedit::ui::kButtonWidth));
-    m_generateButton.setBounds(buttonRow.removeFromRight(waveedit::ui::kButtonWidth));
+    auto buttonRow = getLocalBounds().reduced(PADDING).removeFromBottom(sampleworks::ui::kButtonHeight);
+    m_previewButton.setBounds(buttonRow.removeFromLeft(sampleworks::ui::kButtonWidth));
+    m_generateButton.setBounds(buttonRow.removeFromRight(sampleworks::ui::kButtonWidth));
     buttonRow.removeFromRight(SPACING);
-    m_cancelButton.setBounds(buttonRow.removeFromRight(waveedit::ui::kButtonWidth));
+    m_cancelButton.setBounds(buttonRow.removeFromRight(sampleworks::ui::kButtonWidth));
 }
 
 //==============================================================================
@@ -326,7 +326,7 @@ void GenerateDialog::startPreview()
     m_previewActive = true;
     m_previewButton.setButtonText("STOP");
     m_previewButton.setColour(juce::TextButton::buttonColourId,
-                              waveedit::ui::colour(waveedit::ui::kButtonPreviewActive));
+                              sampleworks::ui::colour(sampleworks::ui::kButtonPreviewActive));
 }
 
 void GenerateDialog::stopPreview()

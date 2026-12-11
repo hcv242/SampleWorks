@@ -2,7 +2,7 @@
   ==============================================================================
 
     ShortcutEditorPanel.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     This program is free software: you can redistribute it and/or modify
@@ -33,7 +33,7 @@ class KeyPressCaptureWindow : public juce::DialogWindow,
 public:
     KeyPressCaptureWindow(const juce::String& commandName)
         : juce::DialogWindow("Set Keyboard Shortcut",
-                             waveedit::ThemeManager::getInstance().getCurrent().panel, true)
+                             sampleworks::ThemeManager::getInstance().getCurrent().panel, true)
     {
         setUsingNativeTitleBar(true);
 
@@ -46,7 +46,7 @@ public:
             "\n\nPress ESC to cancel\nPress DELETE/BACKSPACE to clear shortcut",
             juce::dontSendNotification
         );
-        m_instructionLabel.setFont(waveedit::ui::sectionHeaderFont());
+        m_instructionLabel.setFont(sampleworks::ui::sectionHeaderFont());
         m_instructionLabel.setJustificationType(juce::Justification::centred);
         m_instructionLabel.setBounds(10, 10, 380, 130);
 
@@ -121,7 +121,7 @@ ShortcutEditorPanel::ShortcutEditorPanel(juce::ApplicationCommandManager& comman
 {
     // Title label
     m_titleLabel.setText("Keyboard Shortcuts", juce::dontSendNotification);
-    m_titleLabel.setFont(waveedit::ui::dialogTitleFont());
+    m_titleLabel.setFont(sampleworks::ui::dialogTitleFont());
     m_titleLabel.setJustificationType(juce::Justification::centredLeft);
     addAndMakeVisible(m_titleLabel);
 
@@ -132,14 +132,14 @@ ShortcutEditorPanel::ShortcutEditorPanel(juce::ApplicationCommandManager& comman
 
     m_searchBox.setTextToShowWhenEmpty(
         "Filter commands...",
-        waveedit::ThemeManager::getInstance().getCurrent().textMuted);
+        sampleworks::ThemeManager::getInstance().getCurrent().textMuted);
     m_searchBox.addListener(this);
     addAndMakeVisible(m_searchBox);
 
     // Empty-state message shown over the table when a search filters out all rows.
     m_noResultsLabel.setJustificationType(juce::Justification::centred);
     m_noResultsLabel.setColour(juce::Label::textColourId,
-                               waveedit::ThemeManager::getInstance().getCurrent().textMuted);
+                               sampleworks::ThemeManager::getInstance().getCurrent().textMuted);
     m_noResultsLabel.setInterceptsMouseClicks(false, false);
     m_noResultsLabel.setVisible(false);
     addAndMakeVisible(m_noResultsLabel);
@@ -147,7 +147,7 @@ ShortcutEditorPanel::ShortcutEditorPanel(juce::ApplicationCommandManager& comman
     // Table setup
     m_table.setModel(this);
     {
-        const auto& theme = waveedit::ThemeManager::getInstance().getCurrent();
+        const auto& theme = sampleworks::ThemeManager::getInstance().getCurrent();
         m_table.setColour(juce::ListBox::backgroundColourId, theme.panel);
         m_table.setColour(juce::ListBox::outlineColourId, theme.border);
     }
@@ -187,7 +187,7 @@ ShortcutEditorPanel::~ShortcutEditorPanel()
 
 void ShortcutEditorPanel::paint(juce::Graphics& g)
 {
-    const auto& theme = waveedit::ThemeManager::getInstance().getCurrent();
+    const auto& theme = sampleworks::ThemeManager::getInstance().getCurrent();
     g.fillAll(theme.panel);
 
     // Draw separator line below title
@@ -245,7 +245,7 @@ void ShortcutEditorPanel::paintRowBackground(juce::Graphics& g, int rowNumber,
         hasConflict = m_filteredCommands.getReference(rowNumber).hasConflict;
     }
 
-    const auto& theme = waveedit::ThemeManager::getInstance().getCurrent();
+    const auto& theme = sampleworks::ThemeManager::getInstance().getCurrent();
     if (rowIsSelected)
     {
         g.fillAll(theme.selection);
@@ -274,10 +274,10 @@ void ShortcutEditorPanel::paintCell(juce::Graphics& g, int rowNumber, int column
     const auto& cmd = m_filteredCommands.getReference(rowNumber);
 
     {
-        const auto& theme = waveedit::ThemeManager::getInstance().getCurrent();
+        const auto& theme = sampleworks::ThemeManager::getInstance().getCurrent();
         g.setColour(rowIsSelected ? theme.text : theme.textMuted);
     }
-    g.setFont(waveedit::ui::bodyFont());
+    g.setFont(sampleworks::ui::bodyFont());
 
     juce::String text;
     switch (columnId)

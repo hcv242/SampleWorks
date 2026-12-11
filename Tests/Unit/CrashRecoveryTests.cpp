@@ -2,7 +2,7 @@
   ==============================================================================
 
     CrashRecoveryTests.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
 
     Detection + supersede logic for the crash-recovery flow. The dialog
     itself is interactive (juce::AlertWindow::showAsync) so it isn't
@@ -47,7 +47,7 @@ public:
         beginTest("No auto-save → detection returns empty");
         {
             auto tempDir = juce::File::getSpecialLocation(juce::File::tempDirectory)
-                                .getChildFile("WaveEditTest_recovery_empty");
+                                .getChildFile("SampleWorksTest_recovery_empty");
             tempDir.deleteRecursively();
             tempDir.createDirectory();
 
@@ -63,7 +63,7 @@ public:
         beginTest("Auto-save older than original → detection ignores (stale)");
         {
             auto tempDir = juce::File::getSpecialLocation(juce::File::tempDirectory)
-                                .getChildFile("WaveEditTest_recovery_stale");
+                                .getChildFile("SampleWorksTest_recovery_stale");
             tempDir.deleteRecursively();
             tempDir.createDirectory();
 
@@ -87,7 +87,7 @@ public:
         beginTest("Auto-save newer than original → detection finds it");
         {
             auto tempDir = juce::File::getSpecialLocation(juce::File::tempDirectory)
-                                .getChildFile("WaveEditTest_recovery_fresh");
+                                .getChildFile("SampleWorksTest_recovery_fresh");
             tempDir.deleteRecursively();
             tempDir.createDirectory();
 
@@ -110,7 +110,7 @@ public:
         beginTest("Multiple auto-saves: all returned, newest first");
         {
             auto tempDir = juce::File::getSpecialLocation(juce::File::tempDirectory)
-                                .getChildFile("WaveEditTest_recovery_multi");
+                                .getChildFile("SampleWorksTest_recovery_multi");
             tempDir.deleteRecursively();
             tempDir.createDirectory();
 
@@ -146,7 +146,7 @@ public:
         beginTest("Auto-saves for a different file are ignored");
         {
             auto tempDir = juce::File::getSpecialLocation(juce::File::tempDirectory)
-                                .getChildFile("WaveEditTest_recovery_other");
+                                .getChildFile("SampleWorksTest_recovery_other");
             tempDir.deleteRecursively();
             tempDir.createDirectory();
 
@@ -168,7 +168,7 @@ public:
         beginTest("deleteAutoSavesFor removes only matching files");
         {
             auto tempDir = juce::File::getSpecialLocation(juce::File::tempDirectory)
-                                .getChildFile("WaveEditTest_recovery_evict");
+                                .getChildFile("SampleWorksTest_recovery_evict");
             tempDir.deleteRecursively();
             tempDir.createDirectory();
 
@@ -203,7 +203,7 @@ public:
             // findOrphanedAutoSaves with a name that won't match real
             // user data should return empty (or near-empty).
             auto fakeFile = juce::File::getSpecialLocation(juce::File::tempDirectory)
-                                .getChildFile("WaveEditTest_recovery_smoke.wav");
+                                .getChildFile("SampleWorksTest_recovery_smoke.wav");
             fakeFile.deleteFile();
             writeStub(fakeFile, "smoke");
 

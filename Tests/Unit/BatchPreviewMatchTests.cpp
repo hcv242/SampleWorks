@@ -2,7 +2,7 @@
   ==============================================================================
 
     BatchPreviewMatchTests.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2026 ZQ SFX
 
     Regression test for the Phase 1 finding "batch preview ignores curved
@@ -23,7 +23,7 @@
 #include "../../Source/Audio/AudioFileManager.h"
 #include "../../Source/DSP/EQPresetManager.h"
 
-using namespace waveedit;
+using namespace sampleworks;
 
 class BatchPreviewMatchTests : public juce::UnitTest
 {
@@ -45,7 +45,7 @@ private:
     static juce::File dir()
     {
         return juce::File::getSpecialLocation(juce::File::tempDirectory)
-            .getChildFile("WaveEditBatchPreviewMatch");
+            .getChildFile("SampleWorksBatchPreviewMatch");
     }
 
     static BatchDSPSettings op(BatchDSPOperation operation)

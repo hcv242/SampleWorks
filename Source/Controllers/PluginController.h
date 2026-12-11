@@ -2,7 +2,7 @@
   ==============================================================================
 
     PluginController.h - Plugin browser/chain window controller
-    Part of WaveEdit - Professional Audio Editor
+    Part of SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     Per CLAUDE.md §8.1: plugin chain window management belongs out of

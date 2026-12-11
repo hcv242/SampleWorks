@@ -1,5 +1,5 @@
 # ============================================================================
-# WaveEdit Git Attributes - Cross-Platform Line Ending Normalization
+# SampleWorks Git Attributes - Cross-Platform Line Ending Normalization
 # ============================================================================
 # Ensures consistent line endings across macOS, Windows, and Linux development
 # All text files use LF endings in the repository, converted to native on checkout

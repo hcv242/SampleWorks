@@ -1,7 +1,7 @@
 /*
   ==============================================================================
 
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     This program is free software: you can redistribute it and/or modify
@@ -256,7 +256,7 @@ bool Document::loadFile(const juce::File& file)
     else
     {
         DBG("No BWF metadata found in: " + file.getFullPathName());
-        // Not an error - create default metadata for WaveEdit files
+        // Not an error - create default metadata for SampleWorks files
         m_bwfMetadata = BWFMetadata::createDefault(file.getFileNameWithoutExtension());
     }
 
@@ -547,7 +547,7 @@ void Document::loadRegionsAndMarkers(const juce::File& file)
     // duplicates); one from before sampler-loop support gains them here.
     SamplerLoops::applyToRegions(m_regionManager, m_embeddedSamplerLoops);
 
-    // If the audio changed outside WaveEdit since the sidecar was written AND
+    // If the audio changed outside SampleWorks since the sidecar was written AND
     // the file actually carries its own cues, flag a conflict. The sidecar is
     // kept for now; the UI asks the user which to trust.
     const bool stale =

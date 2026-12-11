@@ -2,14 +2,14 @@
   ==============================================================================
 
     UndoMemoryBudgetTests.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2026 ZQ SFX
 
     Unit tests for the v0.9.1 undo memory-budget fix
     (Source/Utils/UndoActions/UndoMemoryBudget.h).
 
     Before this fix, Document::m_undoManager was configured with
-    setMaxNumberOfStoredUnits(100, 90), but every WaveEdit UndoableAction
+    setMaxNumberOfStoredUnits(100, 90), but every SampleWorks UndoableAction
     reported an inconsistent, disconnected-from-reality size: some
     returned a hardcoded 100, some never overrode getSizeInUnits() (JUCE's
     default of 10), and some truncated a raw byte count into an int (an

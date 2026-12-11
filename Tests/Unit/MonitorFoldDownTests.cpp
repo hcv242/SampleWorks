@@ -29,8 +29,8 @@
 // here only as test tolerances/expectations).
 namespace FoldRef
 {
-    constexpr float kUnity    = waveedit::ITUCoefficients::kUnityGain;   // 0 dB
-    constexpr float kMinus3dB = waveedit::ITUCoefficients::kMinus3dB;    // 1/sqrt(2)
+    constexpr float kUnity    = sampleworks::ITUCoefficients::kUnityGain;   // 0 dB
+    constexpr float kMinus3dB = sampleworks::ITUCoefficients::kMinus3dB;    // 1/sqrt(2)
     constexpr float kTol      = 1.0e-5f;
 }
 

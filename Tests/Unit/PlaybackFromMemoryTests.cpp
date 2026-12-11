@@ -2,7 +2,7 @@
   ==============================================================================
 
     PlaybackFromMemoryTests.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2026 ZQ SFX
 
     Regression test for the Phase 1 finding "file reads/decoding happen on
@@ -80,7 +80,7 @@ public:
     void runTest() override
     {
         const auto file = juce::File::getSpecialLocation(juce::File::tempDirectory)
-                              .getChildFile("WaveEditPlaybackFromMemory.wav");
+                              .getChildFile("SampleWorksPlaybackFromMemory.wav");
         auto source = TestAudio::createSineWave(997.0, 0.6f, kRate, 0.5, 2);
         AudioFileManager fm;
         expect(fm.saveAsWav(file, source, kRate, 24), "fixture written");

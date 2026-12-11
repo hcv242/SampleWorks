@@ -2,7 +2,7 @@
   ==============================================================================
 
     SharedAudioDeviceTests.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2026 ZQ SFX
 
     Regression test for the v0.9.1 follow-up "each tab opens its own audio

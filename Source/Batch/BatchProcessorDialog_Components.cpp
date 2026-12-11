@@ -2,7 +2,7 @@
   ==============================================================================
 
     BatchProcessorDialog_Components.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     Split out from BatchProcessorDialog.cpp under CLAUDE.md §7.5
@@ -19,7 +19,7 @@
 #include "../UI/UIConstants.h"
 #include "../UI/ThemeManager.h"
 
-namespace waveedit
+namespace sampleworks
 {
 
 // =============================================================================
@@ -258,7 +258,7 @@ void DSPOperationComponent::showDetailsPopup()
 
 void DSPOperationComponent::paint(juce::Graphics& g)
 {
-    const auto& theme = waveedit::ThemeManager::getInstance().getCurrent();
+    const auto& theme = sampleworks::ThemeManager::getInstance().getCurrent();
 
     // Fill background - brighter if drag highlighted
     if (m_dragHighlight)
@@ -441,7 +441,7 @@ DSPChainPanel::DSPChainPanel()
     : m_titleLabel("titleLabel", "DSP Processing Chain")
     , m_addButton("+ Add Operation")
 {
-    m_titleLabel.setFont(waveedit::ui::boldValueFont());
+    m_titleLabel.setFont(sampleworks::ui::boldValueFont());
     addAndMakeVisible(m_titleLabel);
 
     m_addButton.onClick = [this]() { addOperation(); };
@@ -455,7 +455,7 @@ DSPChainPanel::DSPChainPanel()
 
 void DSPChainPanel::paint(juce::Graphics& g)
 {
-    const auto& theme = waveedit::ThemeManager::getInstance().getCurrent();
+    const auto& theme = sampleworks::ThemeManager::getInstance().getCurrent();
     g.fillAll(theme.panel);
     g.setColour(theme.border);
     g.drawRect(getLocalBounds(), 1);
@@ -468,7 +468,7 @@ void DSPChainPanel::paint(juce::Graphics& g)
     if (m_operations.isEmpty())
     {
         g.setColour(theme.textMuted);
-        g.setFont(waveedit::ui::bodyFont());
+        g.setFont(sampleworks::ui::bodyFont());
         g.drawFittedText("No DSP operations yet - click \"+ Add Operation\" to build a processing chain",
                           m_viewport.getBounds().reduced(10),
                           juce::Justification::centred, 3);
@@ -725,7 +725,7 @@ void BatchProcessorDialog::FileListModel::paintListBoxItem(int rowNumber, juce::
         return;
 
     const auto& info = m_files[static_cast<size_t>(rowNumber)];
-    const auto& theme = waveedit::ThemeManager::getInstance().getCurrent();
+    const auto& theme = sampleworks::ThemeManager::getInstance().getCurrent();
 
     // Background
     if (rowIsSelected)
@@ -843,13 +843,13 @@ juce::String BatchProcessorDialog::FileListModel::getTooltipForRow(int row)
     return tooltip;
 }
 
-} // namespace waveedit
+} // namespace sampleworks
 
 //==============================================================================
 // UX26: pre-run guard -- a batch whose output pattern resolves onto one of its
 // own SOURCE files silently destroys inputs. Name the collision count and make
 // the user opt in explicitly (the per-job guard in BatchJob still backstops).
-bool waveedit::BatchProcessorDialog::confirmSourceOverwrites(BatchProcessorSettings& settings)
+bool sampleworks::BatchProcessorDialog::confirmSourceOverwrites(BatchProcessorSettings& settings)
 {
     const auto collisions = settings.findSourceOverwriteCollisions();
     if (collisions.isEmpty())

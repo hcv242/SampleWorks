@@ -72,7 +72,7 @@ void MarkerDisplay::paint(juce::Graphics& g)
         // is the selected item" reads consistently across the editor)
         if (isSelected)
         {
-            g.setColour(waveedit::ThemeManager::getInstance().getCurrent().selection.withAlpha(1.0f));
+            g.setColour(sampleworks::ThemeManager::getInstance().getCurrent().selection.withAlpha(1.0f));
             g.drawRect(labelBounds, 1);
         }
 

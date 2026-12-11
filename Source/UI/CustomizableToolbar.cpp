@@ -2,7 +2,7 @@
   ==============================================================================
 
     CustomizableToolbar.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     This program is free software: you can redistribute it and/or modify
@@ -33,7 +33,7 @@ CustomizableToolbar::CustomizableToolbar(juce::ApplicationCommandManager& comman
     m_toolbarManager.addListener(this);
 
     // Re-skin when the active theme changes
-    waveedit::ThemeManager::getInstance().addChangeListener(this);
+    sampleworks::ThemeManager::getInstance().addChangeListener(this);
 
     // Load current layout
     loadLayout(m_toolbarManager.getCurrentLayout());
@@ -44,13 +44,13 @@ CustomizableToolbar::CustomizableToolbar(juce::ApplicationCommandManager& comman
 CustomizableToolbar::~CustomizableToolbar()
 {
     m_toolbarManager.removeListener(this);
-    waveedit::ThemeManager::getInstance().removeChangeListener(this);
+    sampleworks::ThemeManager::getInstance().removeChangeListener(this);
 }
 
 //==============================================================================
 void CustomizableToolbar::paint(juce::Graphics& g)
 {
-    const auto& theme = waveedit::ThemeManager::getInstance().getCurrent();
+    const auto& theme = sampleworks::ThemeManager::getInstance().getCurrent();
 
     // Draw toolbar background
     g.fillAll(theme.panel);
@@ -179,7 +179,7 @@ void CustomizableToolbar::toolbarLayoutChanged(const ToolbarLayout& newLayout)
 //==============================================================================
 void CustomizableToolbar::changeListenerCallback(juce::ChangeBroadcaster* source)
 {
-    if (source == &waveedit::ThemeManager::getInstance())
+    if (source == &sampleworks::ThemeManager::getInstance())
         repaint();
 }
 

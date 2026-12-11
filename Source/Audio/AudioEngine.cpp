@@ -2,7 +2,7 @@
   ==============================================================================
 
     AudioEngine.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     This program is free software: you can redistribute it and/or modify
@@ -1258,7 +1258,7 @@ bool AudioEngine::validateAudioFormat(juce::AudioFormatReader* reader)
 AudioEngine::FoldDownMatrix AudioEngine::buildFoldDownMatrix(int sourceChannels,
                                                              int outputChannels) noexcept
 {
-    using namespace waveedit;
+    using namespace sampleworks;
 
     constexpr int maxCh = 8;  // 7.1 is the highest supported layout
     FoldDownMatrix result;

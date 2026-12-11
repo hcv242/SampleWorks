@@ -2,7 +2,7 @@
   ==============================================================================
 
     KeyboardCheatSheetDialog.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     This program is free software: you can redistribute it and/or modify
@@ -17,7 +17,7 @@
 #include "ThemeManager.h"
 #include "UIConstants.h"
 
-namespace ui = waveedit::ui;
+namespace ui = sampleworks::ui;
 
 //==============================================================================
 // Constructor / Destructor
@@ -41,7 +41,7 @@ KeyboardCheatSheetDialog::KeyboardCheatSheetDialog(KeymapManager& keymapManager,
     m_infoLabel.setFont(ui::smallFont());
     m_infoLabel.setJustificationType(juce::Justification::centred);
     m_infoLabel.setColour(juce::Label::textColourId,
-                          waveedit::ThemeManager::getInstance().getCurrent().textMuted);
+                          sampleworks::ThemeManager::getInstance().getCurrent().textMuted);
     addAndMakeVisible(m_infoLabel);
 
     // Search label
@@ -51,14 +51,14 @@ KeyboardCheatSheetDialog::KeyboardCheatSheetDialog(KeymapManager& keymapManager,
 
     // Search editor
     m_searchEditor.setTextToShowWhenEmpty("Type to filter shortcuts...",
-                                          waveedit::ThemeManager::getInstance().getCurrent().textMuted);
+                                          sampleworks::ThemeManager::getInstance().getCurrent().textMuted);
     m_searchEditor.addListener(this);
     addAndMakeVisible(m_searchEditor);
 
     // Shortcuts table
     m_shortcutsTable.setModel(this);
     m_shortcutsTable.setColour(juce::ListBox::outlineColourId,
-                               waveedit::ThemeManager::getInstance().getCurrent().border);
+                               sampleworks::ThemeManager::getInstance().getCurrent().border);
     m_shortcutsTable.setOutlineThickness(1);
     m_shortcutsTable.setMultipleSelectionEnabled(false);
     m_shortcutsTable.setRowHeight(24);
@@ -99,7 +99,7 @@ KeyboardCheatSheetDialog::~KeyboardCheatSheetDialog()
 
 void KeyboardCheatSheetDialog::paint(juce::Graphics& g)
 {
-    g.fillAll(waveedit::ThemeManager::getInstance().getCurrent().panel);
+    g.fillAll(sampleworks::ThemeManager::getInstance().getCurrent().panel);
 }
 
 void KeyboardCheatSheetDialog::visibilityChanged()
@@ -151,7 +151,7 @@ int KeyboardCheatSheetDialog::getNumRows()
 void KeyboardCheatSheetDialog::paintRowBackground(juce::Graphics& g, int rowNumber,
                                                     int /*width*/, int /*height*/, bool rowIsSelected)
 {
-    const auto& theme = waveedit::ThemeManager::getInstance().getCurrent();
+    const auto& theme = sampleworks::ThemeManager::getInstance().getCurrent();
     if (rowIsSelected)
         g.fillAll(theme.selection);
     else if (rowNumber % 2 == 0)
@@ -169,7 +169,7 @@ void KeyboardCheatSheetDialog::paintCell(juce::Graphics& g, int rowNumber, int c
     const auto& entry = m_filteredShortcuts.getReference(rowNumber);
 
     {
-        const auto& theme = waveedit::ThemeManager::getInstance().getCurrent();
+        const auto& theme = sampleworks::ThemeManager::getInstance().getCurrent();
         g.setColour(rowIsSelected ? theme.text : theme.textMuted);
     }
     g.setFont(ui::smallFont());
@@ -267,7 +267,7 @@ void KeyboardCheatSheetDialog::showDialog(juce::Component* parentComponent,
     options.content.setOwned(dialog);
     options.dialogTitle = "Keyboard Shortcuts";
     options.componentToCentreAround = parentComponent;
-    options.dialogBackgroundColour = waveedit::ThemeManager::getInstance().getCurrent().panel;
+    options.dialogBackgroundColour = sampleworks::ThemeManager::getInstance().getCurrent().panel;
     options.escapeKeyTriggersCloseButton = true;
     options.useNativeTitleBar = true;
     options.resizable = true;

@@ -2,7 +2,7 @@
   ==============================================================================
 
     SettingsPanel.h
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     This program is free software: you can redistribute it and/or modify
@@ -22,7 +22,7 @@
 #include "ShortcutEditorPanel.h"
 
 /**
- * Settings/Preferences panel for WaveEdit.
+ * Settings/Preferences panel for SampleWorks.
  *
  * Provides GUI for configuring:
  * - Audio settings (device, buffer size, sample rate)

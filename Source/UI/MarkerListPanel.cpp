@@ -2,7 +2,7 @@
   ==============================================================================
 
     MarkerListPanel.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     This program is free software: you can redistribute it and/or modify
@@ -113,13 +113,13 @@ MarkerListPanel::MarkerListPanel(MarkerManager* markerManager, double sampleRate
     // Start timer for periodic refresh (in case markers change externally)
     startTimer(500);
 
-    waveedit::ThemeManager::getInstance().addChangeListener(this);
+    sampleworks::ThemeManager::getInstance().addChangeListener(this);
 }
 
 MarkerListPanel::~MarkerListPanel()
 {
     stopTimer();
-    waveedit::ThemeManager::getInstance().removeChangeListener(this);
+    sampleworks::ThemeManager::getInstance().removeChangeListener(this);
 }
 
 //==============================================================================
@@ -128,27 +128,27 @@ MarkerListPanel::~MarkerListPanel()
 
 juce::Colour MarkerListPanel::backgroundColour() const
 {
-    return waveedit::ThemeManager::getInstance().getCurrent().background;
+    return sampleworks::ThemeManager::getInstance().getCurrent().background;
 }
 
 juce::Colour MarkerListPanel::alternateRowColour() const
 {
-    return waveedit::ThemeManager::getInstance().getCurrent().panelAlternate;
+    return sampleworks::ThemeManager::getInstance().getCurrent().panelAlternate;
 }
 
 juce::Colour MarkerListPanel::selectedRowColour() const
 {
-    return waveedit::ThemeManager::getInstance().getCurrent().selection;
+    return sampleworks::ThemeManager::getInstance().getCurrent().selection;
 }
 
 juce::Colour MarkerListPanel::textColour() const
 {
-    return waveedit::ThemeManager::getInstance().getCurrent().text;
+    return sampleworks::ThemeManager::getInstance().getCurrent().text;
 }
 
 void MarkerListPanel::applyThemeColours()
 {
-    const auto& theme = waveedit::ThemeManager::getInstance().getCurrent();
+    const auto& theme = sampleworks::ThemeManager::getInstance().getCurrent();
 
     // Search box
     m_searchLabel.setColour(juce::Label::textColourId, theme.text);
@@ -174,7 +174,7 @@ void MarkerListPanel::applyThemeColours()
 
 void MarkerListPanel::changeListenerCallback(juce::ChangeBroadcaster* source)
 {
-    if (source == &waveedit::ThemeManager::getInstance())
+    if (source == &sampleworks::ThemeManager::getInstance())
         applyThemeColours();
 }
 
@@ -237,7 +237,7 @@ juce::DocumentWindow* MarkerListPanel::showInWindow(bool modal)
     public:
         MarkerListWindow(MarkerListPanel* panel, juce::ApplicationCommandManager* cm)
             : juce::DocumentWindow("Marker List",
-                                  waveedit::ThemeManager::getInstance().getCurrent().background,
+                                  sampleworks::ThemeManager::getInstance().getCurrent().background,
                                   juce::DocumentWindow::allButtons)
             , commandManager(cm)
         {
@@ -364,7 +364,7 @@ void MarkerListPanel::paintCell(juce::Graphics& g, int rowNumber, int columnId,
             g.fillRoundedRectangle(swatchBounds.toFloat(), 2.0f);
 
             // Draw border
-            g.setColour(waveedit::ThemeManager::getInstance().getCurrent().border);
+            g.setColour(sampleworks::ThemeManager::getInstance().getCurrent().border);
             g.drawRoundedRectangle(swatchBounds.toFloat(), 2.0f, 1.0f);
             break;
         }

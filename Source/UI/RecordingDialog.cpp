@@ -2,7 +2,7 @@
   ==============================================================================
 
     RecordingDialog.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     This program is free software: you can redistribute it and/or modify
@@ -48,7 +48,7 @@ void RecordingDialog::LevelMeter::paint(juce::Graphics& g)
     auto bounds = getLocalBounds().toFloat();
 
     // Chrome (background + border) from the active theme (§6.11 / M5).
-    const auto& theme = waveedit::ThemeManager::getInstance().getCurrent();
+    const auto& theme = sampleworks::ThemeManager::getInstance().getCurrent();
     g.setColour(theme.panelAlternate);
     g.fillRect(bounds);
 
@@ -141,7 +141,7 @@ RecordingDialog::RecordingDialog(juce::AudioDeviceManager& deviceManager)
     m_recordButton.setButtonText("Record");
     m_recordButton.addListener(this);
     m_recordButton.setColour(juce::TextButton::buttonColourId,
-        waveedit::ThemeManager::getInstance().getCurrent().error);
+        sampleworks::ThemeManager::getInstance().getCurrent().error);
     addAndMakeVisible(m_recordButton);
 
     m_stopButton.setButtonText("Stop");
@@ -155,12 +155,12 @@ RecordingDialog::RecordingDialog(juce::AudioDeviceManager& deviceManager)
 
     // Status display
     m_statusLabel.setText("Ready to record", juce::dontSendNotification);
-    m_statusLabel.setFont(waveedit::ui::legacyFont(16.0f, juce::Font::bold));
+    m_statusLabel.setFont(sampleworks::ui::legacyFont(16.0f, juce::Font::bold));
     m_statusLabel.setJustificationType(juce::Justification::centred);
     addAndMakeVisible(m_statusLabel);
 
     m_elapsedTimeLabel.setText("00:00.000", juce::dontSendNotification);
-    m_elapsedTimeLabel.setFont(waveedit::ui::legacyFont(24.0f, juce::Font::bold));
+    m_elapsedTimeLabel.setFont(sampleworks::ui::legacyFont(24.0f, juce::Font::bold));
     m_elapsedTimeLabel.setJustificationType(juce::Justification::centred);
     addAndMakeVisible(m_elapsedTimeLabel);
 
@@ -186,7 +186,7 @@ RecordingDialog::RecordingDialog(juce::AudioDeviceManager& deviceManager)
     // This dialog can stay open for the duration of a recording session
     // (up to the 1-hour buffer cap), so cached colours below need to be
     // re-applied on a live theme switch, not just read once at construction.
-    waveedit::ThemeManager::getInstance().addChangeListener(this);
+    sampleworks::ThemeManager::getInstance().addChangeListener(this);
 
     // Add audio callback for input monitoring IMMEDIATELY
     // This allows level meters to show input before recording starts
@@ -203,7 +203,7 @@ RecordingDialog::~RecordingDialog()
 {
     stopTimer();
     m_recordingEngine->removeChangeListener(this);
-    waveedit::ThemeManager::getInstance().removeChangeListener(this);
+    sampleworks::ThemeManager::getInstance().removeChangeListener(this);
 
     // Ensure recording is stopped
     if (m_recordingEngine->isRecording())
@@ -418,7 +418,7 @@ void RecordingDialog::showStatusError(const juce::String& message)
 {
     m_statusLabel.setText(message, juce::dontSendNotification);
     m_statusLabel.setColour(juce::Label::textColourId,
-        waveedit::ThemeManager::getInstance().getCurrent().error);
+        sampleworks::ThemeManager::getInstance().getCurrent().error);
 }
 
 //==============================================================================
@@ -430,7 +430,7 @@ void RecordingDialog::changeListenerCallback(juce::ChangeBroadcaster* source)
     {
         updateUIState();
     }
-    else if (source == &waveedit::ThemeManager::getInstance())
+    else if (source == &sampleworks::ThemeManager::getInstance())
     {
         // Re-apply themed colours cached on child components (§6.11).
         // Deliberately does NOT call updateUIState(): that method also
@@ -438,7 +438,7 @@ void RecordingDialog::changeListenerCallback(juce::ChangeBroadcaster* source)
         // would clobber the "No audio input device available" message
         // (set once in populateInputDevices() and not otherwise tracked
         // in state). Only colours are touched here, text is left alone.
-        const auto& theme = waveedit::ThemeManager::getInstance().getCurrent();
+        const auto& theme = sampleworks::ThemeManager::getInstance().getCurrent();
 
         m_recordButton.setColour(juce::TextButton::buttonColourId, theme.error);
 
@@ -588,7 +588,7 @@ void RecordingDialog::populateInputDevices()
         m_channelConfigSelector.setEnabled(false);
         m_statusLabel.setText("No audio input device available", juce::dontSendNotification);
         m_statusLabel.setColour(juce::Label::textColourId,
-            waveedit::ThemeManager::getInstance().getCurrent().error);
+            sampleworks::ThemeManager::getInstance().getCurrent().error);
     }
     else
     {
@@ -728,7 +728,7 @@ void RecordingDialog::updateUIState()
     m_sampleRateSelector.setEnabled(configEnabled && m_sampleRateSelector.getNumItems() > 0);
     m_channelConfigSelector.setEnabled(configEnabled);
 
-    const auto& theme = waveedit::ThemeManager::getInstance().getCurrent();
+    const auto& theme = sampleworks::ThemeManager::getInstance().getCurrent();
     if (isRecording)
     {
         m_statusLabel.setText("Recording...", juce::dontSendNotification);

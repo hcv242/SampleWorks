@@ -2,7 +2,7 @@
   ==============================================================================
 
     AudioUndoActions.h
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     This program is free software: you can redistribute it and/or modify
@@ -12,7 +12,7 @@
 
     Umbrella header for audio-buffer undo actions.
 
-    This file used to contain every audio undo action in WaveEdit (~1000
+    This file used to contain every audio undo action in SampleWorks (~1000
     lines). Per CLAUDE.md §7.5 it has been split per sub-domain:
 
       - LevelUndoActions.h     — Gain, Normalize, DC offset removal

@@ -2,7 +2,7 @@
   ==============================================================================
 
     EditRegionBoundariesDialog.h
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     This program is free software: you can redistribute it and/or modify
@@ -20,7 +20,7 @@
 #include "../Utils/Region.h"
 
 /**
- * Edit Region Boundaries dialog for WaveEdit.
+ * Edit Region Boundaries dialog for SampleWorks.
  *
  * Allows users to precisely edit region start/end positions by entering:
  * - Sample numbers (e.g., "44100")

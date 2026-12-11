@@ -2,7 +2,7 @@
   ==============================================================================
 
     RegionMarkerJsonValidationTests.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     Pass-2 regression tests for H22: region/marker JSON deserialization must
@@ -103,7 +103,7 @@ private:
     void testLoadFromFileValidation()
     {
         auto dir = juce::File::getSpecialLocation(juce::File::tempDirectory);
-        auto audioFile = dir.getNonexistentChildFile("WaveEdit_JsonValidate", ".wav", false);
+        auto audioFile = dir.getNonexistentChildFile("SampleWorks_JsonValidate", ".wav", false);
         audioFile.create();
         auto sidecar = RegionManager::getRegionFilePath(audioFile);
 

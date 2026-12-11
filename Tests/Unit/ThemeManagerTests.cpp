@@ -2,7 +2,7 @@
   ==============================================================================
 
     ThemeManagerTests.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
 
     Tests for the Phase 1 colour theme infrastructure: the built-in
     Dark and Light themes, theme switching, settings persistence, and
@@ -19,7 +19,7 @@
 #include <juce_core/juce_core.h>
 
 #include "UI/ThemeManager.h"
-#include "UI/WaveEditTheme.h"
+#include "UI/SampleWorksTheme.h"
 #include "Utils/Settings.h"
 
 namespace
@@ -30,10 +30,10 @@ namespace
     {
     public:
         ThemeRestorer()
-            : m_savedId(waveedit::ThemeManager::getInstance().getCurrent().id) {}
+            : m_savedId(sampleworks::ThemeManager::getInstance().getCurrent().id) {}
         ~ThemeRestorer()
         {
-            waveedit::ThemeManager::getInstance().setActiveById(m_savedId);
+            sampleworks::ThemeManager::getInstance().setActiveById(m_savedId);
         }
     private:
         juce::String m_savedId;
@@ -57,8 +57,8 @@ public:
     {
         beginTest("Built-in themes have all tokens populated");
         {
-            const auto dark  = waveedit::BuiltInThemes::dark();
-            const auto light = waveedit::BuiltInThemes::light();
+            const auto dark  = sampleworks::BuiltInThemes::dark();
+            const auto light = sampleworks::BuiltInThemes::light();
 
             for (const auto* t : { &dark, &light })
             {
@@ -80,7 +80,7 @@ public:
 
         beginTest("getAvailableIds includes dark and light");
         {
-            const auto ids = waveedit::ThemeManager::getInstance().getAvailableIds();
+            const auto ids = sampleworks::ThemeManager::getInstance().getAvailableIds();
             expect(ids.contains("dark"),  "available ids include dark");
             expect(ids.contains("light"), "available ids include light");
         }
@@ -88,7 +88,7 @@ public:
         beginTest("setActiveById switches theme + persists to settings");
         {
             ThemeRestorer guard;
-            auto& tm = waveedit::ThemeManager::getInstance();
+            auto& tm = sampleworks::ThemeManager::getInstance();
 
             tm.setActiveById("dark");
             expect(tm.getCurrent().id == "dark");
@@ -108,7 +108,7 @@ public:
         beginTest("setActiveById is a no-op when theme already active");
         {
             ThemeRestorer guard;
-            auto& tm = waveedit::ThemeManager::getInstance();
+            auto& tm = sampleworks::ThemeManager::getInstance();
 
             tm.setActiveById("dark");
 
@@ -123,7 +123,7 @@ public:
         beginTest("setActiveById ignores unknown theme ids");
         {
             ThemeRestorer guard;
-            auto& tm = waveedit::ThemeManager::getInstance();
+            auto& tm = sampleworks::ThemeManager::getInstance();
             tm.setActiveById("dark");
             const auto before = tm.getCurrent().id;
 
@@ -135,7 +135,7 @@ public:
         beginTest("Listeners receive a notification on theme switch");
         {
             ThemeRestorer guard;
-            auto& tm = waveedit::ThemeManager::getInstance();
+            auto& tm = sampleworks::ThemeManager::getInstance();
 
             tm.setActiveById("dark");
 
@@ -155,7 +155,7 @@ public:
         beginTest("reloadFromSettings respects persisted theme id");
         {
             ThemeRestorer guard;
-            auto& tm = waveedit::ThemeManager::getInstance();
+            auto& tm = sampleworks::ThemeManager::getInstance();
 
             Settings::getInstance().setSetting("display.theme", "light");
             tm.reloadFromSettings();
@@ -171,8 +171,8 @@ public:
         {
             ThemeRestorer guard;
             Settings::getInstance().setSetting("display.theme", "potato");
-            waveedit::ThemeManager::getInstance().reloadFromSettings();
-            expect(waveedit::ThemeManager::getInstance().getCurrent().id == "dark",
+            sampleworks::ThemeManager::getInstance().reloadFromSettings();
+            expect(sampleworks::ThemeManager::getInstance().getCurrent().id == "dark",
                    "garbage settings value → dark fallback");
             // Restore the known good state.
             Settings::getInstance().setSetting("display.theme", "dark");

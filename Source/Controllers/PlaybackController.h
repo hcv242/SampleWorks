@@ -2,7 +2,7 @@
   ==============================================================================
 
     PlaybackController.h - Playback transport controller
-    Part of WaveEdit - Professional Audio Editor
+    Part of SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     Per CLAUDE.md §8.1: playback transport logic does not belong in

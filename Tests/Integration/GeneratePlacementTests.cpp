@@ -2,7 +2,7 @@
   ==============================================================================
 
     GeneratePlacementTests.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2026 ZQ SFX
 
     Integration tests for DSPController's Generate placement (the seam behind

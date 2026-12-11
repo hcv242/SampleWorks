@@ -1,19 +1,19 @@
 /*
   ==============================================================================
 
-    WaveEditLookAndFeel.cpp
+    SampleWorksLookAndFeel.cpp
     Created: 2026-01-12
     Author:  ZQ SFX
 
   ==============================================================================
 */
 
-#include "WaveEditLookAndFeel.h"
+#include "SampleWorksLookAndFeel.h"
 
-namespace waveedit
+namespace sampleworks
 {
 
-WaveEditLookAndFeel::WaveEditLookAndFeel()
+SampleWorksLookAndFeel::SampleWorksLookAndFeel()
 {
     applyThemeColours();
 
@@ -21,12 +21,12 @@ WaveEditLookAndFeel::WaveEditLookAndFeel()
     ThemeManager::getInstance().addChangeListener(this);
 }
 
-WaveEditLookAndFeel::~WaveEditLookAndFeel()
+SampleWorksLookAndFeel::~SampleWorksLookAndFeel()
 {
     ThemeManager::getInstance().removeChangeListener(this);
 }
 
-void WaveEditLookAndFeel::applyThemeColours()
+void SampleWorksLookAndFeel::applyThemeColours()
 {
     const auto& t = theme();
 
@@ -70,7 +70,7 @@ void WaveEditLookAndFeel::applyThemeColours()
     setColour(juce::PopupMenu::highlightedTextColourId, t.background);
 }
 
-void WaveEditLookAndFeel::changeListenerCallback(juce::ChangeBroadcaster* /*source*/)
+void SampleWorksLookAndFeel::changeListenerCallback(juce::ChangeBroadcaster* /*source*/)
 {
     applyThemeColours();
 
@@ -83,7 +83,7 @@ void WaveEditLookAndFeel::changeListenerCallback(juce::ChangeBroadcaster* /*sour
     }
 }
 
-void WaveEditLookAndFeel::drawButtonBackground(juce::Graphics& g,
+void SampleWorksLookAndFeel::drawButtonBackground(juce::Graphics& g,
                                                 juce::Button& button,
                                                 const juce::Colour& backgroundColour,
                                                 bool shouldDrawButtonAsHighlighted,
@@ -116,7 +116,7 @@ void WaveEditLookAndFeel::drawButtonBackground(juce::Graphics& g,
     }
 }
 
-void WaveEditLookAndFeel::drawButtonText(juce::Graphics& g,
+void SampleWorksLookAndFeel::drawButtonText(juce::Graphics& g,
                                           juce::TextButton& button,
                                           bool /*shouldDrawButtonAsHighlighted*/,
                                           bool /*shouldDrawButtonAsDown*/)
@@ -137,7 +137,7 @@ void WaveEditLookAndFeel::drawButtonText(juce::Graphics& g,
     g.drawText(button.getButtonText(), bounds, juce::Justification::centred, true);
 }
 
-void WaveEditLookAndFeel::drawToggleButton(juce::Graphics& g,
+void SampleWorksLookAndFeel::drawToggleButton(juce::Graphics& g,
                                             juce::ToggleButton& button,
                                             bool /*shouldDrawButtonAsHighlighted*/,
                                             bool /*shouldDrawButtonAsDown*/)
@@ -186,7 +186,7 @@ void WaveEditLookAndFeel::drawToggleButton(juce::Graphics& g,
     }
 }
 
-void WaveEditLookAndFeel::drawComboBox(juce::Graphics& g,
+void SampleWorksLookAndFeel::drawComboBox(juce::Graphics& g,
                                         int width,
                                         int height,
                                         bool /*isButtonDown*/,
@@ -228,7 +228,7 @@ void WaveEditLookAndFeel::drawComboBox(juce::Graphics& g,
     }
 }
 
-void WaveEditLookAndFeel::drawLinearSlider(juce::Graphics& g,
+void SampleWorksLookAndFeel::drawLinearSlider(juce::Graphics& g,
                                             int x, int y, int width, int height,
                                             float sliderPos,
                                             float minSliderPos,
@@ -247,7 +247,7 @@ void WaveEditLookAndFeel::drawLinearSlider(juce::Graphics& g,
     }
 }
 
-void WaveEditLookAndFeel::fillTextEditorBackground(juce::Graphics& g,
+void SampleWorksLookAndFeel::fillTextEditorBackground(juce::Graphics& g,
                                                     int width,
                                                     int height,
                                                     juce::TextEditor& textEditor)
@@ -258,7 +258,7 @@ void WaveEditLookAndFeel::fillTextEditorBackground(juce::Graphics& g,
     g.fillRoundedRectangle(bounds, 4.0f);
 }
 
-void WaveEditLookAndFeel::drawTextEditorOutline(juce::Graphics& g,
+void SampleWorksLookAndFeel::drawTextEditorOutline(juce::Graphics& g,
                                                  int width,
                                                  int height,
                                                  juce::TextEditor& textEditor)
@@ -278,16 +278,16 @@ void WaveEditLookAndFeel::drawTextEditorOutline(juce::Graphics& g,
     }
 }
 
-void WaveEditLookAndFeel::drawFocusRing(juce::Graphics& g, juce::Rectangle<int> bounds)
+void SampleWorksLookAndFeel::drawFocusRing(juce::Graphics& g, juce::Rectangle<int> bounds)
 {
     g.setColour(theme().focus);
     g.drawRoundedRectangle(bounds.toFloat().reduced(1.0f), 4.0f,
                            static_cast<float>(ui::kFocusRingWidth));
 }
 
-bool WaveEditLookAndFeel::hasFocus(juce::Component& component)
+bool SampleWorksLookAndFeel::hasFocus(juce::Component& component)
 {
     return component.hasKeyboardFocus(false);
 }
 
-} // namespace waveedit
+} // namespace sampleworks

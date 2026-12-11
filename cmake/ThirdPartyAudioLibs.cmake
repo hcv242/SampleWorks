@@ -19,7 +19,7 @@
 #   LAME_INCLUDE_DIR
 # target_link_libraries()/target_include_directories() accept a target name
 # exactly like a library path or an include path, so the rest of
-# CMakeLists.txt (and the WaveEditCore test target) needs no further changes.
+# CMakeLists.txt (and the SampleWorksCore test target) needs no further changes.
 
 include_guard(GLOBAL)
 include(FetchContent)

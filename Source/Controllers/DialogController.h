@@ -2,7 +2,7 @@
   ==============================================================================
 
     DialogController.h - Application-level dialog launcher
-    Part of WaveEdit - Professional Audio Editor
+    Part of SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     Per CLAUDE.md §8.1: dialog creation/result handling does not belong in

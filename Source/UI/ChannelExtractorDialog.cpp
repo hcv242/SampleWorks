@@ -2,7 +2,7 @@
   ==============================================================================
 
     ChannelExtractorDialog.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     This program is free software: you can redistribute it and/or modify
@@ -37,11 +37,11 @@ ChannelExtractorDialog::ChannelExtractorDialog(int currentChannels, const juce::
     // showDialog(), destroyed when the modal loop returns), so a live
     // ThemeManager ChangeListener isn't needed -- colours are correct
     // for whatever theme is active when the dialog is opened.
-    const auto& theme = waveedit::ThemeManager::getInstance().getCurrent();
+    const auto& theme = sampleworks::ThemeManager::getInstance().getCurrent();
 
     // Title
     m_titleLabel.setText("Channel Extractor", juce::dontSendNotification);
-    m_titleLabel.setFont(waveedit::ui::legacyFont(18.0f, juce::Font::bold));
+    m_titleLabel.setFont(sampleworks::ui::legacyFont(18.0f, juce::Font::bold));
     m_titleLabel.setJustificationType(juce::Justification::centred);
     addAndMakeVisible(m_titleLabel);
 
@@ -52,7 +52,7 @@ ChannelExtractorDialog::ChannelExtractorDialog(int currentChannels, const juce::
 
     m_sourceValueLabel.setText(sourceFileName + " (" + juce::String(currentChannels) + " channels)",
                                 juce::dontSendNotification);
-    m_sourceValueLabel.setFont(waveedit::ui::legacyFont(13.0f, juce::Font::bold));
+    m_sourceValueLabel.setFont(sampleworks::ui::legacyFont(13.0f, juce::Font::bold));
     addAndMakeVisible(m_sourceValueLabel);
 
     // Channel selection group
@@ -63,7 +63,7 @@ ChannelExtractorDialog::ChannelExtractorDialog(int currentChannels, const juce::
 
     // Selection count
     m_selectionCountLabel.setText("0 channels selected", juce::dontSendNotification);
-    m_selectionCountLabel.setFont(waveedit::ui::legacyFont(12.0f, juce::Font::bold));
+    m_selectionCountLabel.setFont(sampleworks::ui::legacyFont(12.0f, juce::Font::bold));
     addAndMakeVisible(m_selectionCountLabel);
 
     // Select All / Select None buttons
@@ -152,7 +152,7 @@ ChannelExtractorDialog::ChannelExtractorDialog(int currentChannels, const juce::
 
 void ChannelExtractorDialog::populateChannelCheckboxes()
 {
-    waveedit::ChannelLayout layout = waveedit::ChannelLayout::fromChannelCount(m_currentChannels);
+    sampleworks::ChannelLayout layout = sampleworks::ChannelLayout::fromChannelCount(m_currentChannels);
 
     for (int ch = 0; ch < m_currentChannels; ++ch)
     {
@@ -201,7 +201,7 @@ void ChannelExtractorDialog::onChooseOutputDirectory()
                 m_outputDirectory = result;
                 m_outputDirLabel.setText(result.getFileName(), juce::dontSendNotification);
                 m_outputDirLabel.setColour(juce::Label::textColourId,
-                    waveedit::ThemeManager::getInstance().getCurrent().text);
+                    sampleworks::ThemeManager::getInstance().getCurrent().text);
                 m_outputDirLabel.setTooltip(result.getFullPathName());
                 updateFilenamePreview();
             }
@@ -240,7 +240,7 @@ void ChannelExtractorDialog::updateFilenamePreview()
     if (baseName.contains("."))
         baseName = baseName.upToLastOccurrenceOf(".", false, false);
 
-    waveedit::ChannelLayout layout = waveedit::ChannelLayout::fromChannelCount(m_currentChannels);
+    sampleworks::ChannelLayout layout = sampleworks::ChannelLayout::fromChannelCount(m_currentChannels);
     juce::String preview;
 
     // Get file extension based on selected format
@@ -326,7 +326,7 @@ void ChannelExtractorDialog::onCancelClicked()
 
 void ChannelExtractorDialog::paint(juce::Graphics& g)
 {
-    g.fillAll(juce::Colour(waveedit::ui::kBackgroundPrimary));
+    g.fillAll(juce::Colour(sampleworks::ui::kBackgroundPrimary));
 }
 
 void ChannelExtractorDialog::resized()
@@ -439,7 +439,7 @@ std::optional<ChannelExtractorDialog::Result> ChannelExtractorDialog::showDialog
 
     juce::DialogWindow::LaunchOptions options;
     options.dialogTitle = "Channel Extractor";
-    options.dialogBackgroundColour = juce::Colour(waveedit::ui::kBackgroundPrimary);
+    options.dialogBackgroundColour = juce::Colour(sampleworks::ui::kBackgroundPrimary);
     options.content.setNonOwned(&dialog);  // Use setNonOwned for stack object
     options.escapeKeyTriggersCloseButton = true;
     options.useNativeTitleBar = true;

@@ -2,7 +2,7 @@
   ==============================================================================
 
     RecordingEngineTests.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
 
     Pass-2 defect coverage for RecordingEngine:
       - M18: the (large) recording buffer is allocated lazily on

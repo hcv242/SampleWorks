@@ -2,7 +2,7 @@
   ==============================================================================
 
     AudioFileManager_Cues.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     This program is free software: you can redistribute it and/or modify
@@ -377,7 +377,7 @@ bool AudioFileManager::readCueChunks(const juce::File& file, WavCueData& outData
     std::map<juce::uint32, juce::String> labels;
     std::map<juce::uint32, juce::int64> regionLen;
     // Fallback name source: a foreign WAV may store a region's name as
-    // inline text inside "ltxt" instead of a separate "labl" (WaveEdit's own
+    // inline text inside "ltxt" instead of a separate "labl" (SampleWorks's own
     // writer always emits "labl", so this is only exercised on import).
     std::map<juce::uint32, juce::String> ltxtInlineText;
 
@@ -414,7 +414,7 @@ bool AudioFileManager::readCueChunks(const juce::File& file, WavCueData& outData
 
                 // dwSampleOffset is only a direct, file-relative sample position
                 // when fccChunk names the single "data" chunk and dwChunkStart
-                // is 0 (per the WAV cue-chunk spec). WaveEdit's own writer
+                // is 0 (per the WAV cue-chunk spec). SampleWorks's own writer
                 // always emits exactly that; a foreign file whose cue points at
                 // a different/offset chunk cannot be interpreted as an absolute
                 // sample without also resolving that chunk, which this reader

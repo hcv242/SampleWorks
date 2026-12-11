@@ -10,7 +10,7 @@
 
 #include "BatchPresetManager.h"
 
-namespace waveedit
+namespace sampleworks
 {
 
 // =============================================================================
@@ -70,7 +70,7 @@ juce::File BatchPresetManager::getPresetDirectory()
 #elif JUCE_WINDOWS
     return appData.getChildFile("SampleWorks/Presets/Batch");
 #else
-    return appData.getChildFile(".waveedit/presets/batch");
+    return appData.getChildFile(".sampleworks/presets/batch");
 #endif
 }
 
@@ -556,4 +556,4 @@ void BatchPresetManager::createFactoryPreset(const juce::String& name,
     DBG("BatchPresetManager: Created factory preset: " + name);
 }
 
-} // namespace waveedit
+} // namespace sampleworks

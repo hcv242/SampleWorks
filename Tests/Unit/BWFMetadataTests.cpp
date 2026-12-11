@@ -2,7 +2,7 @@
   ==============================================================================
 
     BWFMetadataTests.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     Automated tests for BWF (Broadcast Wave Format) metadata system.
@@ -57,7 +57,7 @@ private:
 
         // Test setters/getters
         metadata.setDescription("Test audio file");
-        metadata.setOriginator("ZQ SFX WaveEdit");
+        metadata.setOriginator("ZQ SFX SampleWorks");
         metadata.setOriginatorRef("REF123456");
         metadata.setOriginationDate("2025-01-15");
         metadata.setOriginationTime("14:30:00");
@@ -66,7 +66,7 @@ private:
 
         expect(metadata.getDescription() == "Test audio file",
                "Description should be set correctly");
-        expect(metadata.getOriginator() == "ZQ SFX WaveEdit",
+        expect(metadata.getOriginator() == "ZQ SFX SampleWorks",
                "Originator should be set correctly");
         expect(metadata.getOriginatorRef() == "REF123456",
                "Originator reference should be set correctly");
@@ -161,7 +161,7 @@ private:
         // Create JUCE metadata
         juce::StringPairArray juceMetadata;
         juceMetadata.set(juce::WavAudioFormat::bwavDescription, "Podcast episode");
-        juceMetadata.set(juce::WavAudioFormat::bwavOriginator, "ZQ SFX WaveEdit");
+        juceMetadata.set(juce::WavAudioFormat::bwavOriginator, "ZQ SFX SampleWorks");
         juceMetadata.set(juce::WavAudioFormat::bwavOriginatorRef, "POD001");
         juceMetadata.set(juce::WavAudioFormat::bwavOriginationDate, "2025-02-01");
         juceMetadata.set(juce::WavAudioFormat::bwavOriginationTime, "09:15:30");
@@ -175,7 +175,7 @@ private:
         // Verify all fields loaded correctly
         expect(metadata.getDescription() == "Podcast episode",
                "Description should be loaded");
-        expect(metadata.getOriginator() == "ZQ SFX WaveEdit",
+        expect(metadata.getOriginator() == "ZQ SFX SampleWorks",
                "Originator should be loaded");
         expect(metadata.getOriginatorRef() == "POD001",
                "Originator ref should be loaded");
@@ -221,12 +221,12 @@ private:
         // Create metadata
         BWFMetadata originalMetadata;
         originalMetadata.setDescription("Round-trip test file");
-        originalMetadata.setOriginator("ZQ SFX WaveEdit");
+        originalMetadata.setOriginator("ZQ SFX SampleWorks");
         originalMetadata.setOriginatorRef("RT001");
         originalMetadata.setOriginationDate("2025-01-20");
         originalMetadata.setOriginationTime("16:45:00");
         originalMetadata.setTimeReference(44100 * 60); // 1 minute offset
-        originalMetadata.setCodingHistory("A=PCM,F=44100,W=16,M=stereo,T=WaveEdit");
+        originalMetadata.setCodingHistory("A=PCM,F=44100,W=16,M=stereo,T=SampleWorks");
 
         // Save file with metadata
         juce::File testFile = juce::File::getSpecialLocation(juce::File::tempDirectory)

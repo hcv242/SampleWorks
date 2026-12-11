@@ -2,7 +2,7 @@
   ==============================================================================
 
     MarkerManagerTests.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
 
     Coverage for the marker subsystem (TODO acknowledged this gap).
     Exercises Marker basic operations, JSON round-trip, and
@@ -207,7 +207,7 @@ public:
             // Use a unique temp file so concurrent tests don't collide.
             juce::File tempDir = juce::File::getSpecialLocation(juce::File::tempDirectory);
             juce::File audioFile = tempDir.getNonexistentChildFile(
-                "WaveEdit_MarkerTest", ".wav", false);
+                "SampleWorks_MarkerTest", ".wav", false);
 
             // Touch the audio file so getMarkerFilePath produces a stable sidecar path.
             audioFile.create();

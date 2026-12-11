@@ -2,7 +2,7 @@
   ==============================================================================
 
     AudioProcessor.h
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     This program is free software: you can redistribute it and/or modify
@@ -37,7 +37,7 @@ enum class FadeCurveType
 };
 
 /**
- * Audio processing utilities for WaveEdit.
+ * Audio processing utilities for SampleWorks.
  *
  * This class provides static methods for common DSP operations:
  * - Gain adjustment

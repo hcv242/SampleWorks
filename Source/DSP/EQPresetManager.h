@@ -2,7 +2,7 @@
   ==============================================================================
 
     EQPresetManager.h
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     This program is free software: you can redistribute it and/or modify
@@ -26,8 +26,8 @@
  * - Output gain
  * - Preset metadata (name, creation date, version)
  *
- * Default preset location: ~/Library/Application Support/WaveEdit/Presets/EQ/
- * File extension: .weeq (WaveEdit EQ)
+ * Default preset location: ~/Library/Application Support/SampleWorks/Presets/EQ/
+ * File extension: .weeq (SampleWorks EQ)
  */
 class EQPresetManager
 {

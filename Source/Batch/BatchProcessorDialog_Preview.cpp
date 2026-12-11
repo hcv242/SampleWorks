@@ -2,7 +2,7 @@
   ==============================================================================
 
     BatchProcessorDialog_Preview.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     Split out from BatchProcessorDialog.cpp under CLAUDE.md §7.5
@@ -16,7 +16,7 @@
 #include "BatchProcessorDialog.h"
 #include "BatchDSPOps.h"
 
-namespace waveedit
+namespace sampleworks
 {
 
 // =============================================================================
@@ -131,4 +131,4 @@ void BatchProcessorDialog::cleanupPreview()
     m_previewBuffer.reset();
 }
 
-} // namespace waveedit
+} // namespace sampleworks

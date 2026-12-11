@@ -2,7 +2,7 @@
   ==============================================================================
 
     GoToPositionDialog.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     This program is free software: you can redistribute it and/or modify
@@ -25,7 +25,7 @@ namespace
     // UI Constants
     constexpr int DIALOG_WIDTH = 400;
     constexpr int DIALOG_HEIGHT = 280;
-    constexpr int PADDING = waveedit::ui::kDialogPadding;
+    constexpr int PADDING = sampleworks::ui::kDialogPadding;
     constexpr int LABEL_HEIGHT = 24;
     constexpr int BUTTON_HEIGHT = 32;
     constexpr int BUTTON_WIDTH = 100;
@@ -35,15 +35,15 @@ namespace
     // Theme-driven colour accessors (resolved at construction time;
     // dialog is short-lived so live re-skin isn't needed).
     inline juce::Colour bgFn()
-        { return waveedit::ThemeManager::getInstance().getCurrent().panel; }
+        { return sampleworks::ThemeManager::getInstance().getCurrent().panel; }
     inline juce::Colour textFn()
-        { return waveedit::ThemeManager::getInstance().getCurrent().text; }
+        { return sampleworks::ThemeManager::getInstance().getCurrent().text; }
     inline juce::Colour accentFn()
-        { return waveedit::ThemeManager::getInstance().getCurrent().accent; }
+        { return sampleworks::ThemeManager::getInstance().getCurrent().accent; }
     inline juce::Colour errorFn()
-        { return waveedit::ThemeManager::getInstance().getCurrent().error; }
+        { return sampleworks::ThemeManager::getInstance().getCurrent().error; }
     inline juce::Colour successFn()
-        { return waveedit::ThemeManager::getInstance().getCurrent().success; }
+        { return sampleworks::ThemeManager::getInstance().getCurrent().success; }
 }
 
 //==============================================================================
@@ -64,20 +64,20 @@ GoToPositionDialog::GoToPositionDialog(AudioUnits::TimeFormat currentFormat,
 
     // Title label
     m_titleLabel.setText("Go To Position", juce::dontSendNotification);
-    m_titleLabel.setFont(waveedit::ui::dialogTitleFont());
+    m_titleLabel.setFont(sampleworks::ui::dialogTitleFont());
     m_titleLabel.setColour(juce::Label::textColourId, textFn());
     m_titleLabel.setJustificationType(juce::Justification::centred);
     addAndMakeVisible(m_titleLabel);
 
     // Instruction label
     m_instructionLabel.setText("Enter position to jump to:", juce::dontSendNotification);
-    m_instructionLabel.setFont(waveedit::ui::bodyFont());
+    m_instructionLabel.setFont(sampleworks::ui::bodyFont());
     m_instructionLabel.setColour(juce::Label::textColourId, textFn());
     addAndMakeVisible(m_instructionLabel);
 
     // Format label ("Format:")
     m_formatLabel.setText("Format:", juce::dontSendNotification);
-    m_formatLabel.setFont(waveedit::ui::bodyFont());
+    m_formatLabel.setFont(sampleworks::ui::bodyFont());
     m_formatLabel.setColour(juce::Label::textColourId, textFn());
     addAndMakeVisible(m_formatLabel);
 
@@ -89,16 +89,16 @@ GoToPositionDialog::GoToPositionDialog(AudioUnits::TimeFormat currentFormat,
     m_formatComboBox.setSelectedId(static_cast<int>(m_timeFormat) + 1, juce::dontSendNotification);
     m_formatComboBox.addListener(this);
     m_formatComboBox.setColour(juce::ComboBox::backgroundColourId,
-                               waveedit::ThemeManager::getInstance().getCurrent().panelAlternate);
+                               sampleworks::ThemeManager::getInstance().getCurrent().panelAlternate);
     m_formatComboBox.setColour(juce::ComboBox::textColourId, textFn());
     m_formatComboBox.setColour(juce::ComboBox::outlineColourId, accentFn());
     addAndMakeVisible(m_formatComboBox);
 
     // Example label
     m_exampleLabel.setText(getFormatExample(), juce::dontSendNotification);
-    m_exampleLabel.setFont(waveedit::ui::smallFont());
+    m_exampleLabel.setFont(sampleworks::ui::smallFont());
     m_exampleLabel.setColour(juce::Label::textColourId,
-                             waveedit::ThemeManager::getInstance().getCurrent().textMuted);
+                             sampleworks::ThemeManager::getInstance().getCurrent().textMuted);
     addAndMakeVisible(m_exampleLabel);
 
     // Position text editor
@@ -107,9 +107,9 @@ GoToPositionDialog::GoToPositionDialog(AudioUnits::TimeFormat currentFormat,
     m_positionEditor.setScrollbarsShown(false);
     m_positionEditor.setCaretVisible(true);
     m_positionEditor.setPopupMenuEnabled(true);
-    m_positionEditor.setFont(waveedit::ui::bodyFont());
+    m_positionEditor.setFont(sampleworks::ui::bodyFont());
     m_positionEditor.setColour(juce::TextEditor::backgroundColourId,
-                               waveedit::ThemeManager::getInstance().getCurrent().panelAlternate);
+                               sampleworks::ThemeManager::getInstance().getCurrent().panelAlternate);
     m_positionEditor.setColour(juce::TextEditor::textColourId, textFn());
     m_positionEditor.setColour(juce::TextEditor::outlineColourId, accentFn());
     m_positionEditor.setColour(juce::TextEditor::focusedOutlineColourId, accentFn().brighter());
@@ -118,7 +118,7 @@ GoToPositionDialog::GoToPositionDialog(AudioUnits::TimeFormat currentFormat,
 
     // Validation label (error/success messages)
     m_validationLabel.setText("", juce::dontSendNotification);
-    m_validationLabel.setFont(waveedit::ui::smallFont());
+    m_validationLabel.setFont(sampleworks::ui::smallFont());
     m_validationLabel.setJustificationType(juce::Justification::centred);
     addAndMakeVisible(m_validationLabel);
 

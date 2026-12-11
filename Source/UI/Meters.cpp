@@ -2,7 +2,7 @@
   ==============================================================================
 
     Meters.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     This program is free software: you can redistribute it and/or modify
@@ -36,7 +36,7 @@ Meters::Meters()
         m_clippingTime[ch] = 0;
     }
 
-    waveedit::ThemeManager::getInstance().addChangeListener(this);
+    sampleworks::ThemeManager::getInstance().addChangeListener(this);
 
     // Start timer for UI updates (30fps for smooth meter animation)
     startTimer(1000 / UPDATE_RATE_HZ);
@@ -45,7 +45,7 @@ Meters::Meters()
 Meters::~Meters()
 {
     stopTimer();
-    waveedit::ThemeManager::getInstance().removeChangeListener(this);
+    sampleworks::ThemeManager::getInstance().removeChangeListener(this);
 }
 
 void Meters::setNumChannels(int numChannels)
@@ -193,7 +193,7 @@ void Meters::timerCallback()
 
 void Meters::paint(juce::Graphics& g)
 {
-    const auto& theme = waveedit::ThemeManager::getInstance().getCurrent();
+    const auto& theme = sampleworks::ThemeManager::getInstance().getCurrent();
 
     g.fillAll(theme.background); // Recessed background surface
 
@@ -247,7 +247,7 @@ float Meters::levelToDecibels(float level) const
 
 juce::Colour Meters::getMeterColor(float level, bool isClipping) const
 {
-    const auto& theme = waveedit::ThemeManager::getInstance().getCurrent();
+    const auto& theme = sampleworks::ThemeManager::getInstance().getCurrent();
 
     if (isClipping)
     {
@@ -275,7 +275,7 @@ juce::Colour Meters::getMeterColor(float level, bool isClipping) const
 void Meters::drawMeterBar(juce::Graphics& g, juce::Rectangle<float> bounds,
                           int channel, const juce::String& channelName)
 {
-    const auto& theme = waveedit::ThemeManager::getInstance().getCurrent();
+    const auto& theme = sampleworks::ThemeManager::getInstance().getCurrent();
     const bool active = isMeteringActive();
 
     // Draw bar background. When metering is inactive (no engine/file), use a
@@ -286,7 +286,7 @@ void Meters::drawMeterBar(juce::Graphics& g, juce::Rectangle<float> bounds,
 
     // Draw channel label at bottom
     g.setColour(active ? theme.text : theme.textMuted);
-    g.setFont(waveedit::ui::monospaceFont());
+    g.setFont(sampleworks::ui::monospaceFont());
     auto labelBounds = bounds.removeFromBottom(15.0f);
     g.drawText(channelName, labelBounds, juce::Justification::centred, false);
 
@@ -298,7 +298,7 @@ void Meters::drawMeterBar(juce::Graphics& g, juce::Rectangle<float> bounds,
     if (!active)
     {
         g.setColour(theme.textMuted.withAlpha(0.6f));
-        g.setFont(waveedit::ui::monospaceFont().withHeight(8.0f));
+        g.setFont(sampleworks::ui::monospaceFont().withHeight(8.0f));
         g.drawText("--", bounds, juce::Justification::centred, false);
         return;
     }
@@ -358,9 +358,9 @@ void Meters::drawMeterBar(juce::Graphics& g, juce::Rectangle<float> bounds,
 
 void Meters::drawScale(juce::Graphics& g, juce::Rectangle<float> bounds)
 {
-    const auto& theme = waveedit::ThemeManager::getInstance().getCurrent();
+    const auto& theme = sampleworks::ThemeManager::getInstance().getCurrent();
     g.setColour(theme.textMuted);
-    g.setFont(waveedit::ui::monospaceFont().withHeight(9.0f));
+    g.setFont(sampleworks::ui::monospaceFont().withHeight(9.0f));
 
     // Draw dB scale markings at key points
     const float dBMarkings[] = { 0.0f, -3.0f, -6.0f, -12.0f, -24.0f, -48.0f };
@@ -405,6 +405,6 @@ juce::String Meters::channelLabel(int channel) const
 
 void Meters::changeListenerCallback(juce::ChangeBroadcaster* source)
 {
-    if (source == &waveedit::ThemeManager::getInstance())
+    if (source == &sampleworks::ThemeManager::getInstance())
         repaint();
 }

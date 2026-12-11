@@ -2,7 +2,7 @@
   ==============================================================================
 
     PluginPresetManager.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     This program is free software: you can redistribute it and/or modify
@@ -17,7 +17,7 @@
 
 #include "../Automation/AutomationManager.h"
 
-static const juce::String kPresetExtension = ".wepchain";  // WaveEdit Plugin Chain
+static const juce::String kPresetExtension = ".wepchain";  // SampleWorks Plugin Chain
 static const juce::String kAutomationKey   = "automation";
 
 //==============================================================================
@@ -42,7 +42,7 @@ juce::File PluginPresetManager::getPresetDirectory()
     return appData.getChildFile("SampleWorks/Presets/PluginChains");
 #else
     auto home = juce::File::getSpecialLocation(juce::File::userHomeDirectory);
-    return home.getChildFile(".waveedit/presets/plugin_chains");
+    return home.getChildFile(".sampleworks/presets/plugin_chains");
 #endif
 }
 

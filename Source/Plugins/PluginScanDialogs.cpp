@@ -2,7 +2,7 @@
   ==============================================================================
 
     PluginScanDialogs.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     This program is free software: you can redistribute it and/or modify
@@ -28,7 +28,7 @@ PluginScanErrorDialog::PluginScanErrorDialog(const juce::String& pluginName,
       m_isCrash(isCrash)
 {
     // Title
-    const auto& theme = waveedit::ThemeManager::getInstance().getCurrent();
+    const auto& theme = sampleworks::ThemeManager::getInstance().getCurrent();
 
     if (isCrash)
     {
@@ -100,7 +100,7 @@ PluginScanErrorDialog::~PluginScanErrorDialog() = default;
 
 void PluginScanErrorDialog::paint(juce::Graphics& g)
 {
-    const auto& theme = waveedit::ThemeManager::getInstance().getCurrent();
+    const auto& theme = sampleworks::ThemeManager::getInstance().getCurrent();
     g.fillAll(theme.panel);
 
     // Warning icon area
@@ -173,7 +173,7 @@ PluginScanErrorDialog::Result PluginScanErrorDialog::showDialog(
 
     // Create the dialog window
     juce::DialogWindow dlg(isCrash ? "Plugin Crashed" : "Plugin Scan Error",
-                           waveedit::ThemeManager::getInstance().getCurrent().panel, true, false);
+                           sampleworks::ThemeManager::getInstance().getCurrent().panel, true, false);
     dlg.setContentOwned(dialog.release(), true);
     dlg.centreWithSize(450, 220);
     dlg.setResizable(false, false);
@@ -251,7 +251,7 @@ PluginScanSummaryDialog::PluginScanSummaryDialog(const PluginScanSummary& summar
         // Failed plugins table
         m_failedTable.setModel(this);
         m_failedTable.setColour(juce::ListBox::backgroundColourId,
-            waveedit::ThemeManager::getInstance().getCurrent().background);
+            sampleworks::ThemeManager::getInstance().getCurrent().background);
         m_failedTable.setRowHeight(24);
         m_failedTable.getHeader().addColumn("Status", StatusColumn, 60, 50, 80);
         m_failedTable.getHeader().addColumn("Plugin", NameColumn, 200, 100, 400);
@@ -278,7 +278,7 @@ PluginScanSummaryDialog::~PluginScanSummaryDialog() = default;
 
 void PluginScanSummaryDialog::paint(juce::Graphics& g)
 {
-    const auto& theme = waveedit::ThemeManager::getInstance().getCurrent();
+    const auto& theme = sampleworks::ThemeManager::getInstance().getCurrent();
     g.fillAll(theme.panel);
 
     // Success/warning icon
@@ -338,7 +338,7 @@ void PluginScanSummaryDialog::paintRowBackground(juce::Graphics& g, int rowNumbe
                                                    int /*width*/, int /*height*/,
                                                    bool rowIsSelected)
 {
-    const auto& theme = waveedit::ThemeManager::getInstance().getCurrent();
+    const auto& theme = sampleworks::ThemeManager::getInstance().getCurrent();
 
     if (rowIsSelected)
         g.fillAll(theme.selection);
@@ -354,7 +354,7 @@ void PluginScanSummaryDialog::paintCell(juce::Graphics& g, int rowNumber, int co
     if (rowNumber < 0 || rowNumber >= m_failedResults.size())
         return;
 
-    const auto& theme = waveedit::ThemeManager::getInstance().getCurrent();
+    const auto& theme = sampleworks::ThemeManager::getInstance().getCurrent();
     const auto& result = m_failedResults[rowNumber];
 
     g.setFont(juce::FontOptions(12.0f));
@@ -506,7 +506,7 @@ void PluginScanSummaryDialog::showDialog(const PluginScanSummary& summary)
 
     // Create the dialog window
     juce::DialogWindow dlg("Scan Summary",
-                           waveedit::ThemeManager::getInstance().getCurrent().panel, true, false);
+                           sampleworks::ThemeManager::getInstance().getCurrent().panel, true, false);
     dlg.setContentOwned(dialog.release(), true);
     dlg.centreWithSize(500, 450);
     dlg.setResizable(true, true);
@@ -534,7 +534,7 @@ PluginTimeoutDialog::PluginTimeoutDialog(const juce::String& pluginName, int tim
     : m_pluginName(pluginName)
 {
     // Title
-    const auto& theme = waveedit::ThemeManager::getInstance().getCurrent();
+    const auto& theme = sampleworks::ThemeManager::getInstance().getCurrent();
     m_titleLabel.setText("Plugin Taking Longer Than Expected", juce::dontSendNotification);
     m_titleLabel.setColour(juce::Label::textColourId, theme.warning);
     m_titleLabel.setFont(juce::FontOptions(18.0f).withStyle("Bold"));
@@ -593,7 +593,7 @@ PluginTimeoutDialog::~PluginTimeoutDialog() = default;
 
 void PluginTimeoutDialog::paint(juce::Graphics& g)
 {
-    const auto& theme = waveedit::ThemeManager::getInstance().getCurrent();
+    const auto& theme = sampleworks::ThemeManager::getInstance().getCurrent();
     g.fillAll(theme.panel);
 
     // Clock/timer icon area
@@ -665,7 +665,7 @@ PluginTimeoutDialog::Result PluginTimeoutDialog::showDialog(
 
     // Create the dialog window
     juce::DialogWindow dlg("Plugin Timeout",
-                           waveedit::ThemeManager::getInstance().getCurrent().panel, true, false);
+                           sampleworks::ThemeManager::getInstance().getCurrent().panel, true, false);
     dlg.setContentOwned(dialog.release(), true);
     dlg.centreWithSize(500, 260);
     dlg.setResizable(false, false);
@@ -720,7 +720,7 @@ PluginScanProgressDialog::PluginScanProgressDialog(CancelCallback onCancel)
     addAndMakeVisible(m_statusLabel);
 
     // Current plugin
-    const auto& theme = waveedit::ThemeManager::getInstance().getCurrent();
+    const auto& theme = sampleworks::ThemeManager::getInstance().getCurrent();
     m_currentPluginLabel.setText("", juce::dontSendNotification);
     m_currentPluginLabel.setFont(juce::FontOptions(11.0f));
     m_currentPluginLabel.setColour(juce::Label::textColourId, theme.text);
@@ -833,7 +833,7 @@ void PluginScanProgressDialog::setComplete()
 
 void PluginScanProgressDialog::paint(juce::Graphics& g)
 {
-    g.fillAll(waveedit::ThemeManager::getInstance().getCurrent().panel);
+    g.fillAll(sampleworks::ThemeManager::getInstance().getCurrent().panel);
 }
 
 void PluginScanProgressDialog::resized()
@@ -895,7 +895,7 @@ juce::DialogWindow* PluginScanProgressDialog::showInWindow()
 {
     juce::DialogWindow::LaunchOptions options;
     options.dialogTitle = "Plugin Scan";
-    options.dialogBackgroundColour = waveedit::ThemeManager::getInstance().getCurrent().panel;
+    options.dialogBackgroundColour = sampleworks::ThemeManager::getInstance().getCurrent().panel;
     options.escapeKeyTriggersCloseButton = false;
     options.useNativeTitleBar = true;
     options.resizable = false;

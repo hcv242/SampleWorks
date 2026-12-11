@@ -2,7 +2,7 @@
   ==============================================================================
 
     SettingsPanel.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     This program is free software: you can redistribute it and/or modify
@@ -39,7 +39,7 @@ SettingsPanel::SettingsPanel(juce::AudioDeviceManager& deviceManager,
                                 juce::ColourSelector::showSliders |
                                 juce::ColourSelector::showColourspace)
 {
-    const auto tabColour = waveedit::ThemeManager::getInstance().getCurrent().panelAlternate;
+    const auto tabColour = sampleworks::ThemeManager::getInstance().getCurrent().panelAlternate;
 
     // Create audio settings tab
     auto* audioTab = createAudioSettingsTab();
@@ -85,7 +85,7 @@ SettingsPanel::~SettingsPanel()
 //==============================================================================
 void SettingsPanel::paint(juce::Graphics& g)
 {
-    g.fillAll(waveedit::ThemeManager::getInstance().getCurrent().panel);
+    g.fillAll(sampleworks::ThemeManager::getInstance().getCurrent().panel);
 }
 
 void SettingsPanel::resized()
@@ -461,10 +461,10 @@ juce::Component* SettingsPanel::createDisplaySettingsTab()
 
     m_themeCombo.onChange = [this]()
     {
-        const auto ids = waveedit::ThemeManager::getInstance().getAvailableIds();
+        const auto ids = sampleworks::ThemeManager::getInstance().getAvailableIds();
         const int selected = m_themeCombo.getSelectedId() - 1;
         if (selected >= 0 && selected < ids.size())
-            waveedit::ThemeManager::getInstance().setActiveById(ids[selected]);
+            sampleworks::ThemeManager::getInstance().setActiveById(ids[selected]);
     };
 
     m_themeNoteLabel.setText("Theme applies across waveform, panels, dialogs, and the "
@@ -472,11 +472,11 @@ juce::Component* SettingsPanel::createDisplaySettingsTab()
                              juce::dontSendNotification);
     m_themeNoteLabel.setFont(juce::FontOptions(11.0f).withStyle("Italic"));
     m_themeNoteLabel.setColour(juce::Label::textColourId,
-                               waveedit::ThemeManager::getInstance().getCurrent().textMuted);
+                               sampleworks::ThemeManager::getInstance().getCurrent().textMuted);
 
     auto refreshThemeCombo = [this]()
     {
-        const auto& tm     = waveedit::ThemeManager::getInstance();
+        const auto& tm     = sampleworks::ThemeManager::getInstance();
         const auto  ids    = tm.getAvailableIds();
         const auto  active = tm.getCurrent().id;
 
@@ -506,7 +506,7 @@ juce::Component* SettingsPanel::createDisplaySettingsTab()
                 if (! file.existsAsFile())
                     return;
                 juce::String err;
-                if (! waveedit::ThemeManager::getInstance().importCustomTheme(file, err))
+                if (! sampleworks::ThemeManager::getInstance().importCustomTheme(file, err))
                 {
                     juce::AlertWindow::showMessageBoxAsync(juce::AlertWindow::WarningIcon,
                         "Theme import failed", err);
@@ -519,7 +519,7 @@ juce::Component* SettingsPanel::createDisplaySettingsTab()
     m_themeExportButton.setButtonText("Export...");
     m_themeExportButton.onClick = []()
     {
-        const auto& tm = waveedit::ThemeManager::getInstance();
+        const auto& tm = sampleworks::ThemeManager::getInstance();
         auto suggested = juce::File::getSpecialLocation(juce::File::userDocumentsDirectory)
                              .getChildFile(tm.getCurrent().id + "-theme.json");
         auto chooser = std::make_shared<juce::FileChooser>(
@@ -532,7 +532,7 @@ juce::Component* SettingsPanel::createDisplaySettingsTab()
                 if (file == juce::File())
                     return;
                 juce::String err;
-                if (! waveedit::ThemeManager::getInstance().exportCurrentTheme(file, err))
+                if (! sampleworks::ThemeManager::getInstance().exportCurrentTheme(file, err))
                     juce::AlertWindow::showMessageBoxAsync(juce::AlertWindow::WarningIcon,
                         "Theme export failed", err);
             });
@@ -746,7 +746,7 @@ juce::Component* SettingsPanel::createKeyboardShortcutsTab()
         auto* errorLabel = new juce::Label();
         errorLabel->setText("Error loading keyboard shortcuts tab: " + juce::String(e.what()), juce::dontSendNotification);
         errorLabel->setColour(juce::Label::textColourId,
-                              waveedit::ThemeManager::getInstance().getCurrent().error);
+                              sampleworks::ThemeManager::getInstance().getCurrent().error);
         errorLabel->setSize(650, 400);
         return errorLabel;
     }
@@ -758,7 +758,7 @@ juce::Component* SettingsPanel::createKeyboardShortcutsTab()
         auto* errorLabel = new juce::Label();
         errorLabel->setText("Unknown error loading keyboard shortcuts tab", juce::dontSendNotification);
         errorLabel->setColour(juce::Label::textColourId,
-                              waveedit::ThemeManager::getInstance().getCurrent().error);
+                              sampleworks::ThemeManager::getInstance().getCurrent().error);
         errorLabel->setSize(650, 400);
         return errorLabel;
     }
@@ -775,7 +775,7 @@ void SettingsPanel::showDialog(juce::Component* parentComponent,
     juce::DialogWindow::LaunchOptions options;
     options.content.setOwned(settingsPanel);
     options.dialogTitle = "Preferences";
-    options.dialogBackgroundColour = waveedit::ThemeManager::getInstance().getCurrent().panel;
+    options.dialogBackgroundColour = sampleworks::ThemeManager::getInstance().getCurrent().panel;
     options.escapeKeyTriggersCloseButton = true;
     options.useNativeTitleBar = true;
     options.resizable = false;

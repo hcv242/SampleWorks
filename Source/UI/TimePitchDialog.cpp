@@ -2,7 +2,7 @@
   ==============================================================================
 
     TimePitchDialog.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2026 ZQ SFX
 
     This program is free software: you can redistribute it and/or modify
@@ -22,7 +22,7 @@
 
 #include <cmath>
 
-namespace ui = waveedit::ui;
+namespace ui = sampleworks::ui;
 
 //==============================================================================
 // Construction
@@ -93,13 +93,13 @@ TimePitchDialog::TimePitchDialog(Mode mode,
         juce::dontSendNotification);
     m_helpLabel.setJustificationType(juce::Justification::topLeft);
     m_helpLabel.setColour(juce::Label::textColourId,
-                          waveedit::ThemeManager::getInstance().getCurrent().textMuted);
+                          sampleworks::ThemeManager::getInstance().getCurrent().textMuted);
     m_helpLabel.setFont(ui::smallFont());
     addAndMakeVisible(m_helpLabel);
 
     // The help label caches a theme token, so re-apply it on theme switches
     // (Sec 6.11) for the case where the theme changes while the dialog is open.
-    waveedit::ThemeManager::getInstance().addChangeListener(this);
+    sampleworks::ThemeManager::getInstance().addChangeListener(this);
 
     //--------------------------------------------------------------------------
     // Parameter row.
@@ -182,7 +182,7 @@ TimePitchDialog::TimePitchDialog(Mode mode,
     m_scopeLabel.setJustificationType(juce::Justification::centredLeft);
     m_scopeLabel.setFont(ui::smallFont());
     m_scopeLabel.setColour(juce::Label::textColourId,
-                           waveedit::ThemeManager::getInstance().getCurrent().textMuted);
+                           sampleworks::ThemeManager::getInstance().getCurrent().textMuted);
     addAndMakeVisible(m_scopeLabel);
     updateScopeLabel();
 
@@ -222,7 +222,7 @@ TimePitchDialog::TimePitchDialog(Mode mode,
         {
             // Themed warning surface with brightness-computed text (Sec 6.11),
             // mirroring PluginChainPanel::updateBypassButtonAppearance().
-            const auto& theme = waveedit::ThemeManager::getInstance().getCurrent();
+            const auto& theme = sampleworks::ThemeManager::getInstance().getCurrent();
             const auto textColour = theme.warning.getPerceivedBrightness() > 0.5f
                                         ? juce::Colours::black
                                         : juce::Colours::white;
@@ -292,7 +292,7 @@ TimePitchDialog::TimePitchDialog(Mode mode,
 
 TimePitchDialog::~TimePitchDialog()
 {
-    waveedit::ThemeManager::getInstance().removeChangeListener(this);
+    sampleworks::ThemeManager::getInstance().removeChangeListener(this);
 
     // Safety net for every close path: never leave the engine in preview mode.
     stopTimer();
@@ -301,9 +301,9 @@ TimePitchDialog::~TimePitchDialog()
 
 void TimePitchDialog::changeListenerCallback(juce::ChangeBroadcaster* source)
 {
-    if (source == &waveedit::ThemeManager::getInstance())
+    if (source == &sampleworks::ThemeManager::getInstance())
     {
-        const auto& theme = waveedit::ThemeManager::getInstance().getCurrent();
+        const auto& theme = sampleworks::ThemeManager::getInstance().getCurrent();
         m_helpLabel.setColour(juce::Label::textColourId, theme.textMuted);
         m_scopeLabel.setColour(juce::Label::textColourId, theme.textMuted);
 
@@ -640,7 +640,7 @@ bool TimePitchDialog::keyPressed(const juce::KeyPress& key)
 
 void TimePitchDialog::paint(juce::Graphics& g)
 {
-    const auto& theme = waveedit::ThemeManager::getInstance().getCurrent();
+    const auto& theme = sampleworks::ThemeManager::getInstance().getCurrent();
     g.fillAll(theme.panel);
 
     // Title: redundant when the native OS title bar already shows "Time Stretch"/

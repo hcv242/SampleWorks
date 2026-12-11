@@ -10,7 +10,7 @@
 
 #include "BatchProcessorEngine.h"
 
-namespace waveedit
+namespace sampleworks
 {
 
 BatchProcessorEngine::BatchProcessorEngine()
@@ -273,4 +273,4 @@ void BatchProcessorEngine::notifyBatchCompleted()
     });
 }
 
-} // namespace waveedit
+} // namespace sampleworks

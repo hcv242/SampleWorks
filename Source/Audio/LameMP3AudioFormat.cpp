@@ -2,7 +2,7 @@
   ==============================================================================
 
     LameMP3AudioFormat.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     This program is free software: you can redistribute it and/or modify
@@ -16,11 +16,11 @@
 #include "LameMP3AudioFormat.h"
 
 // Entire implementation is a no-op when LAME is unavailable (see header).
-#if WAVEEDIT_HAVE_LAME
+#if SAMPLEWORKS_HAVE_LAME
 
 #include <lame/lame.h>
 
-namespace waveedit
+namespace sampleworks
 {
 
 namespace
@@ -264,6 +264,6 @@ int LameMP3AudioFormat::bitrateForQuality(int qualityOptionIndex)
     return table[q];
 }
 
-} // namespace waveedit
+} // namespace sampleworks
 
-#endif // WAVEEDIT_HAVE_LAME
+#endif // SAMPLEWORKS_HAVE_LAME

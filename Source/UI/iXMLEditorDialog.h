@@ -2,7 +2,7 @@
   ==============================================================================
 
     iXMLEditorDialog.h
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     This program is free software: you can redistribute it and/or modify
@@ -20,7 +20,7 @@
 #include <functional>
 
 /**
- * iXML Metadata Editor Dialog for WaveEdit.
+ * iXML Metadata Editor Dialog for SampleWorks.
  *
  * Provides a UI for editing all SoundMiner-compatible iXML metadata fields:
  * - Category / Subcategory (UCS fields)

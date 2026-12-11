@@ -21,7 +21,7 @@ project(SampleWorks VERSION 0.1.0 LANGUAGES C CXX)
 
 # One version string for every target (app, core library, tests): the About box,
 # --version and crash reports read it, so they cannot drift from the bundle version.
-add_compile_definitions(WAVEEDIT_VERSION_STRING="${PROJECT_VERSION}")
+add_compile_definitions(SAMPLEWORKS_VERSION_STRING="${PROJECT_VERSION}")
 
 # Enable CTest for test registration
 enable_testing()
@@ -36,9 +36,9 @@ add_subdirectory(JUCE)
 
 # Formats SampleWorks can open, registered with the OS below. m4a decoding is
 # CoreAudio-only (open-only, no encoder), so it is advertised on macOS only.
-set(WAVEEDIT_DOCUMENT_EXTENSIONS wav flac ogg mp3 aif aiff)
+set(SAMPLEWORKS_DOCUMENT_EXTENSIONS wav flac ogg mp3 aif aiff)
 if(APPLE)
-    list(APPEND WAVEEDIT_DOCUMENT_EXTENSIONS m4a)
+    list(APPEND SAMPLEWORKS_DOCUMENT_EXTENSIONS m4a)
 endif()
 
 # If you want to use JUCE's bundled modules
@@ -52,7 +52,7 @@ juce_add_gui_app(SampleWorks
     # Register the audio formats SampleWorks can open so the OS offers it for
     # "Open With" / double-click and passes the file path to the app
     # (macOS CFBundleDocumentTypes, Windows file associations).
-    DOCUMENT_EXTENSIONS ${WAVEEDIT_DOCUMENT_EXTENSIONS}
+    DOCUMENT_EXTENSIONS ${SAMPLEWORKS_DOCUMENT_EXTENSIONS}
 
     # App icon (Resources/Icon: make_icon.py draws both SVGs). JUCE builds the
     # macOS .icns and the Windows .ico from these; the small one, with heavier
@@ -297,10 +297,10 @@ target_sources(SampleWorks
         Source/UI/OfflinePluginDialog.cpp
         Source/UI/OfflinePluginDialog.h
         Source/UI/UIConstants.h
-        Source/UI/WaveEditLookAndFeel.cpp
-        Source/UI/WaveEditLookAndFeel.h
-        Source/UI/WaveEditTheme.cpp
-        Source/UI/WaveEditTheme.h
+        Source/UI/SampleWorksLookAndFeel.cpp
+        Source/UI/SampleWorksLookAndFeel.h
+        Source/UI/SampleWorksTheme.cpp
+        Source/UI/SampleWorksTheme.h
         Source/UI/ThemeManager.cpp
         Source/UI/ThemeManager.h
         Source/Plugins/PluginManager.cpp
@@ -453,7 +453,7 @@ if(APPLE)
     )
     # macOS 10.13+ required
     set_target_properties(SampleWorks PROPERTIES
-        MACOSX_BUNDLE_GUI_IDENTIFIER "com.zqsfx.waveedit"
+        MACOSX_BUNDLE_GUI_IDENTIFIER "com.hcv242.sampleworks"
         MACOSX_BUNDLE_BUNDLE_NAME "SampleWorks"
         MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}"
         MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}"
@@ -573,7 +573,7 @@ endif()
 # On macOS, LAME_INCLUDE_DIR/LAME_LIBRARY are already set by
 # cmake/ThirdPartyAudioLibs.cmake (built from source, statically linked) --
 # skip re-finding them there. On Windows/Linux this finds the header, and
-# below we add the encoder source and link+define WAVEEDIT_HAVE_LAME when
+# below we add the encoder source and link+define SAMPLEWORKS_HAVE_LAME when
 # lib AND header are present. Without LAME the encoder TU compiles empty and
 # MP3 export reports unavailable at runtime (the build still succeeds).
 # ----------------------------------------------------------------------------
@@ -603,12 +603,12 @@ target_sources(SampleWorks PRIVATE
 if(LAME_LIBRARY AND LAME_INCLUDE_DIR)
     target_include_directories(SampleWorks PRIVATE ${LAME_INCLUDE_DIR})
     target_link_libraries(SampleWorks PRIVATE ${LAME_LIBRARY})
-    target_compile_definitions(SampleWorks PRIVATE WAVEEDIT_HAVE_LAME=1)
+    target_compile_definitions(SampleWorks PRIVATE SAMPLEWORKS_HAVE_LAME=1)
     message(STATUS "LAME MP3 encoder: ENABLED (${LAME_LIBRARY})")
-    set(WAVEEDIT_MP3_ENABLED TRUE CACHE INTERNAL "")
+    set(SAMPLEWORKS_MP3_ENABLED TRUE CACHE INTERNAL "")
 else()
     message(WARNING "LAME MP3 encoder: DISABLED - lib/header not found; MP3 export unavailable at runtime")
-    set(WAVEEDIT_MP3_ENABLED FALSE CACHE INTERNAL "")
+    set(SAMPLEWORKS_MP3_ENABLED FALSE CACHE INTERNAL "")
 endif()
 
 # ============================================================================
@@ -760,14 +760,14 @@ install(TARGETS SampleWorks
 # ============================================================================
 
 # Option to enable/disable test building
-option(WAVEEDIT_BUILD_TESTS "Build SampleWorks automated tests" ON)
+option(SAMPLEWORKS_BUILD_TESTS "Build SampleWorks automated tests" ON)
 
-if(WAVEEDIT_BUILD_TESTS)
+if(SAMPLEWORKS_BUILD_TESTS)
     message(STATUS "Building SampleWorks automated tests")
 
     # Create a static library from Source/ files for test linking
     # This avoids having Main.cpp's main() function conflict with test runner
-    add_library(WaveEditCore STATIC
+    add_library(SampleWorksCore STATIC
         Source/Controllers/FileController.cpp
         Source/Controllers/FileController.h
         Source/Controllers/DSPController.cpp
@@ -961,10 +961,10 @@ if(WAVEEDIT_BUILD_TESTS)
         Source/UI/OfflinePluginDialog.cpp
         Source/UI/OfflinePluginDialog.h
         Source/UI/UIConstants.h
-        Source/UI/WaveEditLookAndFeel.cpp
-        Source/UI/WaveEditLookAndFeel.h
-        Source/UI/WaveEditTheme.cpp
-        Source/UI/WaveEditTheme.h
+        Source/UI/SampleWorksLookAndFeel.cpp
+        Source/UI/SampleWorksLookAndFeel.h
+        Source/UI/SampleWorksTheme.cpp
+        Source/UI/SampleWorksTheme.h
         Source/UI/ThemeManager.cpp
         Source/UI/ThemeManager.h
         Source/Plugins/PluginManager.cpp
@@ -1003,7 +1003,7 @@ if(WAVEEDIT_BUILD_TESTS)
         Source/Batch/BatchProcessorEngine.h
         Source/Batch/BatchPresetManager.cpp
         Source/Batch/BatchPresetManager.h
-        # QA Pass 2: make WaveEditCore link-complete (= app minus Main.cpp) so the
+        # QA Pass 2: make SampleWorksCore link-complete (= app minus Main.cpp) so the
         # test target can exercise controllers/exporters/recording. These were
         # previously app-only, leaving latent unresolved refs (e.g. FileController
         # -> SaveAsOptionsPanel) that only surfaced once a test pulled the object.
@@ -1034,8 +1034,8 @@ if(WAVEEDIT_BUILD_TESTS)
         Source/Batch/BatchProcessorDialog_Help.cpp
     )
 
-    # Link WaveEditCore to JUCE modules
-    target_link_libraries(WaveEditCore
+    # Link SampleWorksCore to JUCE modules
+    target_link_libraries(SampleWorksCore
         PUBLIC
             juce::juce_audio_basics
             juce::juce_audio_devices
@@ -1053,8 +1053,8 @@ if(WAVEEDIT_BUILD_TESTS)
             juce::juce_recommended_warning_flags
     )
 
-    # Include directories for WaveEditCore
-    target_include_directories(WaveEditCore
+    # Include directories for SampleWorksCore
+    target_include_directories(SampleWorksCore
         PUBLIC
             ${CMAKE_CURRENT_SOURCE_DIR}/Source
             ${CMAKE_CURRENT_SOURCE_DIR}/Tests/TestUtils
@@ -1062,20 +1062,20 @@ if(WAVEEDIT_BUILD_TESTS)
     )
 
     # Link SoundTouch (LGPL-2.1) — same library used by the SampleWorks binary.
-    target_link_libraries(WaveEditCore PUBLIC ${SOUNDTOUCH_LIBRARY})
+    target_link_libraries(SampleWorksCore PUBLIC ${SOUNDTOUCH_LIBRARY})
 
     # LAME encoder for the core lib / test target (mirrors the app target).
-    target_sources(WaveEditCore PRIVATE
+    target_sources(SampleWorksCore PRIVATE
         Source/Audio/LameMP3AudioFormat.cpp
         Source/Audio/LameMP3AudioFormat.h)
     if(LAME_LIBRARY AND LAME_INCLUDE_DIR)
-        target_include_directories(WaveEditCore PUBLIC ${LAME_INCLUDE_DIR})
-        target_link_libraries(WaveEditCore PUBLIC ${LAME_LIBRARY})
-        target_compile_definitions(WaveEditCore PUBLIC WAVEEDIT_HAVE_LAME=1)
+        target_include_directories(SampleWorksCore PUBLIC ${LAME_INCLUDE_DIR})
+        target_link_libraries(SampleWorksCore PUBLIC ${LAME_LIBRARY})
+        target_compile_definitions(SampleWorksCore PUBLIC SAMPLEWORKS_HAVE_LAME=1)
     endif()
 
-    # Preprocessor definitions for WaveEditCore
-    target_compile_definitions(WaveEditCore
+    # Preprocessor definitions for SampleWorksCore
+    target_compile_definitions(SampleWorksCore
         PUBLIC
             JUCE_WEB_BROWSER=0
             JUCE_USE_CURL=0
@@ -1090,18 +1090,18 @@ if(WAVEEDIT_BUILD_TESTS)
             JUCE_PLUGINHOST_AU=1
     )
 
-    # Platform-specific settings for WaveEditCore
+    # Platform-specific settings for SampleWorksCore
     if(APPLE)
-        target_compile_definitions(WaveEditCore PUBLIC
+        target_compile_definitions(SampleWorksCore PUBLIC
             JUCE_COREAUDIO_ENABLED=1
         )
     elseif(WIN32)
-        target_compile_definitions(WaveEditCore PUBLIC
+        target_compile_definitions(SampleWorksCore PUBLIC
             JUCE_WASAPI_ENABLED=1
             JUCE_DIRECTSOUND_ENABLED=0
         )
     elseif(UNIX)
-        target_compile_definitions(WaveEditCore PUBLIC
+        target_compile_definitions(SampleWorksCore PUBLIC
             JUCE_ALSA_ENABLED=1
             JUCE_JACK_ENABLED=1
         )
@@ -1114,7 +1114,7 @@ if(WAVEEDIT_BUILD_TESTS)
         message(STATUS "Building SampleWorks automated tests")
 
         # Create test console application using JUCE's console app macro
-        juce_add_console_app(WaveEditTests
+        juce_add_console_app(SampleWorksTests
         COMPANY_NAME "hcv242"
         PRODUCT_NAME "SampleWorks Tests"
         BUNDLE_ID "com.hcv242.sampleworkstests"
@@ -1122,7 +1122,7 @@ if(WAVEEDIT_BUILD_TESTS)
 
     # Test source files
     # Note: Add test files as they are created
-    target_sources(WaveEditTests
+    target_sources(SampleWorksTests
         PRIVATE
             Tests/TestRunner.cpp                                # Main test runner
             Tests/TestUtils/TestAudioFiles.h
@@ -1221,35 +1221,35 @@ if(WAVEEDIT_BUILD_TESTS)
     )
 
     # Templates directory path for tests that need to load keymap JSON
-    target_compile_definitions(WaveEditTests
+    target_compile_definitions(SampleWorksTests
         PRIVATE
-            WAVEEDIT_TEMPLATES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/Templates/Keymaps"
+            SAMPLEWORKS_TEMPLATES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/Templates/Keymaps"
     )
 
-    # Link test executable to WaveEditCore and JUCE test utilities
-    target_link_libraries(WaveEditTests
+    # Link test executable to SampleWorksCore and JUCE test utilities
+    target_link_libraries(SampleWorksTests
         PRIVATE
-            WaveEditCore
+            SampleWorksCore
             juce::juce_recommended_config_flags
             juce::juce_recommended_warning_flags
     )
 
     # Include test utilities
-    target_include_directories(WaveEditTests
+    target_include_directories(SampleWorksTests
         PRIVATE
             ${CMAKE_CURRENT_SOURCE_DIR}/Tests/TestUtils
     )
 
         # Register with CTest
-        add_test(NAME WaveEditTests COMMAND WaveEditTests)
+        add_test(NAME SampleWorksTests COMMAND SampleWorksTests)
 
         message(STATUS "SampleWorks automated tests configured successfully")
-        message(STATUS "Build tests with: cmake --build . --target WaveEditTests")
-        message(STATUS "Run tests with: ./SampleWorks_artefacts/Debug/WaveEditTests (or Release)")
+        message(STATUS "Build tests with: cmake --build . --target SampleWorksTests")
+        message(STATUS "Run tests with: ./SampleWorks_artefacts/Debug/SampleWorksTests (or Release)")
         message(STATUS "CTest: ctest --test-dir build-review -V")
     else()
         message(STATUS "Tests/ directory not found - skipping test build")
         message(STATUS "Tests are excluded from repository per .gitignore")
     endif()
 
-endif() # WAVEEDIT_BUILD_TESTS
+endif() # SAMPLEWORKS_BUILD_TESTS

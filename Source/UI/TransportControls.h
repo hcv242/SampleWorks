@@ -2,7 +2,7 @@
   ==============================================================================
 
     TransportControls.h
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     This program is free software: you can redistribute it and/or modify
@@ -19,7 +19,7 @@
 #include "../Audio/AudioEngine.h"
 
 /**
- * Transport Controls component for WaveEdit.
+ * Transport Controls component for SampleWorks.
  *
  * Provides playback control UI with the following features:
  * - Play button (Space or F12)

@@ -2,7 +2,7 @@
   ==============================================================================
 
     TransportControls.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     This program is free software: you can redistribute it and/or modify
@@ -111,7 +111,7 @@ TransportControls::TransportControls(AudioEngine& audioEngine, WaveformDisplay& 
       m_lastState(PlaybackState::STOPPED),
       m_lastPosition(-1.0)
 {
-    const auto& theme = waveedit::ThemeManager::getInstance().getCurrent();
+    const auto& theme = sampleworks::ThemeManager::getInstance().getCurrent();
 
     // Create Play button with icon
     m_playButton = std::make_unique<juce::DrawableButton>("Play", juce::DrawableButton::ImageFitted);
@@ -151,12 +151,12 @@ TransportControls::TransportControls(AudioEngine& audioEngine, WaveformDisplay& 
     // jitter horizontally as it updates ~20x/sec (REVIEW-DESIGN H12).
     m_timeLabel = std::make_unique<juce::Label>("Time", "00:00:00.000");
     m_timeLabel->setJustificationType(juce::Justification::centred);
-    m_timeLabel->setFont(waveedit::ui::legacyFont(juce::Font::getDefaultMonospacedFontName(), 16.0f, juce::Font::bold));
+    m_timeLabel->setFont(sampleworks::ui::legacyFont(juce::Font::getDefaultMonospacedFontName(), 16.0f, juce::Font::bold));
     addAndMakeVisible(m_timeLabel.get());
 
     // Apply theme colours (icons + time label) and reflect initial loop state.
     applyThemeColours();
-    waveedit::ThemeManager::getInstance().addChangeListener(this);
+    sampleworks::ThemeManager::getInstance().addChangeListener(this);
 
     // Start timer for position updates (20 times per second = 50ms)
     startTimer(50);
@@ -168,7 +168,7 @@ TransportControls::TransportControls(AudioEngine& audioEngine, WaveformDisplay& 
 TransportControls::~TransportControls()
 {
     stopTimer();
-    waveedit::ThemeManager::getInstance().removeChangeListener(this);
+    sampleworks::ThemeManager::getInstance().removeChangeListener(this);
 }
 
 //==============================================================================
@@ -176,7 +176,7 @@ TransportControls::~TransportControls()
 
 void TransportControls::paint(juce::Graphics& g)
 {
-    const auto& theme = waveedit::ThemeManager::getInstance().getCurrent();
+    const auto& theme = sampleworks::ThemeManager::getInstance().getCurrent();
 
     // Background
     g.fillAll(theme.panel);
@@ -316,7 +316,7 @@ void TransportControls::updateButtonStates()
 
 void TransportControls::applyThemeColours()
 {
-    const auto& theme = waveedit::ThemeManager::getInstance().getCurrent();
+    const auto& theme = sampleworks::ThemeManager::getInstance().getCurrent();
 
     // Re-tint static icons to the current theme's text colour.
     m_playButton->setImages(createPlayIcon(theme.text).get());
@@ -334,7 +334,7 @@ void TransportControls::applyThemeColours()
 
 void TransportControls::updateLoopButtonAppearance()
 {
-    const auto& theme = waveedit::ThemeManager::getInstance().getCurrent();
+    const auto& theme = sampleworks::ThemeManager::getInstance().getCurrent();
 
     // Accent when looping is ON, plain text colour when OFF.
     const juce::Colour iconColour = m_loopEnabled ? theme.accent : theme.text;
@@ -343,7 +343,7 @@ void TransportControls::updateLoopButtonAppearance()
 
 void TransportControls::changeListenerCallback(juce::ChangeBroadcaster* source)
 {
-    if (source == &waveedit::ThemeManager::getInstance())
+    if (source == &sampleworks::ThemeManager::getInstance())
         applyThemeColours();
 }
 

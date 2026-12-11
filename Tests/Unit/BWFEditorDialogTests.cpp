@@ -2,7 +2,7 @@
   ==============================================================================
 
     BWFEditorDialogTests.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     Automated tests for BWF metadata editor dialog functionality.
@@ -78,12 +78,12 @@ private:
         // Create metadata with all fields populated
         BWFMetadata metadata;
         metadata.setDescription("Test audio file description");
-        metadata.setOriginator("ZQ SFX WaveEdit");
+        metadata.setOriginator("ZQ SFX SampleWorks");
         metadata.setOriginatorRef("TEST-REF-001");
         metadata.setOriginationDate("2025-11-03");
         metadata.setOriginationTime("14:30:00");
         metadata.setTimeReference(123456);
-        metadata.setCodingHistory("A=PCM,F=44100,W=16,M=stereo,T=WaveEdit");
+        metadata.setCodingHistory("A=PCM,F=44100,W=16,M=stereo,T=SampleWorks");
 
         // Create dialog with populated metadata
         auto dialog = std::make_unique<BWFEditorDialog>(metadata, nullptr);
@@ -94,7 +94,7 @@ private:
         // Verify metadata object retains values (dialog loads from it)
         expect(metadata.getDescription() == "Test audio file description",
                "Description should be preserved");
-        expect(metadata.getOriginator() == "ZQ SFX WaveEdit",
+        expect(metadata.getOriginator() == "ZQ SFX SampleWorks",
                "Originator should be preserved");
         expect(metadata.getOriginatorRef() == "TEST-REF-001",
                "Originator reference should be preserved");

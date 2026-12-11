@@ -2,7 +2,7 @@
   ==============================================================================
 
     PluginScannerProtocol.h
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     This program is free software: you can redistribute it and/or modify
@@ -52,7 +52,7 @@ namespace PluginScannerProtocol
     //==============================================================================
 
     /** Command line argument to identify worker process */
-    static const char* const kWorkerProcessArg = "--waveedit-plugin-scanner";
+    static const char* const kWorkerProcessArg = "--sampleworks-plugin-scanner";
 
     /** Timeout for worker process to respond (milliseconds) */
     static constexpr int kWorkerTimeoutMs = 30000;  // 30 seconds per plugin

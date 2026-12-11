@@ -2,7 +2,7 @@
   ==============================================================================
 
     AudioFileManagerPass2Tests.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     Regression tests for Pass 2 latent-defect fixes in the file I/O path:
@@ -59,7 +59,7 @@ private:
         // BWF metadata.
         BWFMetadata bwf;
         bwf.setDescription("Pass2 BWF description");
-        bwf.setOriginator("ZQ SFX WaveEdit");
+        bwf.setOriginator("ZQ SFX SampleWorks");
         bwf.setOriginatorRef("REF42");
         bwf.setOriginationDate("2025-05-29");
         bwf.setOriginationTime("12:00:00");

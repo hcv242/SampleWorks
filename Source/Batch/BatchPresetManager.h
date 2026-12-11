@@ -16,7 +16,7 @@
 #include <juce_core/juce_core.h>
 #include "BatchProcessorSettings.h"
 
-namespace waveedit
+namespace sampleworks
 {
 
 /**
@@ -193,4 +193,4 @@ private:
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(BatchPresetManager)
 };
 
-} // namespace waveedit
+} // namespace sampleworks

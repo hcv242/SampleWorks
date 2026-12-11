@@ -1,7 +1,7 @@
 /*
   ==============================================================================
 
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     This program is free software: you can redistribute it and/or modify
@@ -291,7 +291,7 @@ public:
 
     /**
      * True when this document was opened with a markers/regions sidecar that is
-     * stale relative to the audio file (the WAV changed outside WaveEdit since
+     * stale relative to the audio file (the WAV changed outside SampleWorks since
      * the sidecar was written) AND the WAV carries its own embedded cues. The
      * UI should prompt the user which to trust. The sidecar was kept by default
      * (Cancel behavior); call adoptEmbeddedMarkersAndRegions() to switch.

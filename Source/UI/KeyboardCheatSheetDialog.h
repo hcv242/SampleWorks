@@ -2,7 +2,7 @@
   ==============================================================================
 
     KeyboardCheatSheetDialog.h
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     This program is free software: you can redistribute it and/or modify
@@ -21,7 +21,7 @@
 #include "../Utils/KeymapManager.h"
 
 /**
- * Keyboard shortcut cheat sheet dialog for WaveEdit.
+ * Keyboard shortcut cheat sheet dialog for SampleWorks.
  *
  * Features:
  * - Dynamically loads shortcuts from KeymapManager (shows current template)

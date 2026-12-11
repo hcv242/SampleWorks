@@ -2,7 +2,7 @@
   ==============================================================================
 
     SamplerLoops.h
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     This program is free software: you can redistribute it and/or modify
@@ -14,7 +14,7 @@
     root note and key range), via the metadata keys juce::WavAudioFormat
     uses: "MidiUnityNote", "NumSampleLoops", "Loop0Start", ...
 
-    In WaveEdit a sampler loop is a Region with isSamplerLoop() set, so it
+    In SampleWorks a sampler loop is a Region with isSamplerLoop() set, so it
     is shown, edited, exported, undone and moved by edits like any region.
     The rest of the chunk (root note, tuning, key range, manufacturer...)
     is carried through a save unchanged.
@@ -31,7 +31,7 @@ class RegionManager;
 
 namespace SamplerLoops
 {
-    /** One loop, as WaveEdit holds it: end is EXCLUSIVE (smpl's End + 1). */
+    /** One loop, as SampleWorks holds it: end is EXCLUSIVE (smpl's End + 1). */
     struct Loop
     {
         juce::int64 start = 0;

@@ -2,7 +2,7 @@
   ==============================================================================
 
     GraphicalEQEditor_Presets.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     Split out from GraphicalEQEditor.cpp under CLAUDE.md §7.5 (file-size

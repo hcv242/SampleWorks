@@ -388,11 +388,11 @@ in statically, so the app binary has no bundled third-party libraries at all.
 To build and run the automated tests (from the `build` directory):
 
 ```
-cmake --build . --config Release --target WaveEditTests
-WAVEEDIT_CI=1 ./WaveEditTests_artefacts/Release/WaveEditTests
+cmake --build . --config Release --target SampleWorksTests
+SAMPLEWORKS_CI=1 ./SampleWorksTests_artefacts/Release/SampleWorksTests
 ```
 
-`WAVEEDIT_CI=1` skips the tests that need an audio device; leave it unset to run them all.
+`SAMPLEWORKS_CI=1` skips the tests that need an audio device; leave it unset to run them all.
 The runner exits non-zero if any test fails.
 
 ## Licence

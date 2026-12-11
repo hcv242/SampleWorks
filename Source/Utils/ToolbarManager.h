@@ -2,7 +2,7 @@
   ==============================================================================
 
     ToolbarManager.h
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     This program is free software: you can redistribute it and/or modify
@@ -19,7 +19,7 @@
 #include "ToolbarConfig.h"
 
 /**
- * Manages toolbar layout templates for WaveEdit.
+ * Manages toolbar layout templates for SampleWorks.
  *
  * Features:
  * - Load/save toolbar layouts from JSON files

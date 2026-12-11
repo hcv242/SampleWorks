@@ -19,7 +19,7 @@
 #include "TestAudioFiles.h"
 #include "AudioAssertions.h"
 
-using namespace waveedit;
+using namespace sampleworks;
 
 // ============================================================================
 // BatchJob DSP Chain Tests

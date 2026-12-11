@@ -1,8 +1,8 @@
 /*
   ==============================================================================
 
-    WaveEditTheme.h
-    WaveEdit - Professional Audio Editor
+    SampleWorksTheme.h
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     This program is free software: you can redistribute it and/or modify
@@ -58,7 +58,7 @@
 
 #include <juce_graphics/juce_graphics.h>
 
-namespace waveedit
+namespace sampleworks
 {
 
 struct Theme
@@ -106,4 +106,4 @@ namespace BuiltInThemes
     Theme highContrast();
 }
 
-}  // namespace waveedit
+}  // namespace sampleworks

@@ -2,7 +2,7 @@
   ==============================================================================
 
     AudioFileManager.h
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     This program is free software: you can redistribute it and/or modify
@@ -46,7 +46,7 @@ struct AudioFileInfo
 
 /**
  * A single-point cue destined for (or read from) a WAV RIFF "cue " point with
- * a matching "labl". Corresponds to a WaveEdit Marker. Name is ASCII/Latin-1
+ * a matching "labl". Corresponds to a SampleWorks Marker. Name is ASCII/Latin-1
  * (labl is not Unicode); callers transliterate before writing.
  */
 struct WavCueMarker
@@ -57,7 +57,7 @@ struct WavCueMarker
 
 /**
  * A ranged cue destined for (or read from) a WAV "cue " point plus an "ltxt"
- * of purpose 'rgn '. Corresponds to a WaveEdit Region.
+ * of purpose 'rgn '. Corresponds to a SampleWorks Region.
  */
 struct WavCueRegion
 {
@@ -79,7 +79,7 @@ struct WavCueData
 };
 
 /**
- * Manages audio file I/O operations for WaveEdit.
+ * Manages audio file I/O operations for SampleWorks.
  *
  * Handles:
  * - Loading audio files with validation
@@ -120,7 +120,7 @@ public:
     bool isValidAudioFile(const juce::File& file);
 
     /**
-     * Wildcard filter of formats WaveEdit can OPEN (decode).
+     * Wildcard filter of formats SampleWorks can OPEN (decode).
      * Platform-dependent: includes *.m4a on macOS (CoreAudio decode, read-only).
      * Single source of truth for the Open dialog, drag-and-drop, and batch input.
      *
@@ -130,7 +130,7 @@ public:
     static juce::String getSupportedExtensions();
 
     /**
-     * Checks whether a file's extension is one WaveEdit can open.
+     * Checks whether a file's extension is one SampleWorks can open.
      * Case-insensitive; matches the same list as getSupportedExtensions().
      *
      * @param file The file to check (need not exist)
@@ -139,7 +139,7 @@ public:
     static bool isSupportedAudioFile(const juce::File& file);
 
     /**
-     * Checks whether WaveEdit can ENCODE (write) the given format.
+     * Checks whether SampleWorks can ENCODE (write) the given format.
      * Accepts ".wav" or "wav" spellings. Mirrors saveAudioFile():
      * wav/flac/ogg/aif/aiff always; mp3 only when built with LAME; m4a never
      * (decode-only).

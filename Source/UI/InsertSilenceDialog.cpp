@@ -2,7 +2,7 @@
   ==============================================================================
 
     InsertSilenceDialog.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2026 ZQ SFX
 
     This program is free software: you can redistribute it and/or modify
@@ -21,12 +21,12 @@ namespace
 {
     constexpr int DIALOG_WIDTH = 400;
     constexpr int DIALOG_HEIGHT = 230;
-    constexpr int PADDING = waveedit::ui::kDialogPadding;
+    constexpr int PADDING = sampleworks::ui::kDialogPadding;
     constexpr int ROW = 28;
     constexpr int SPACING = 10;
 
-    inline waveedit::Theme theme()
-        { return waveedit::ThemeManager::getInstance().getCurrent(); }
+    inline sampleworks::Theme theme()
+        { return sampleworks::ThemeManager::getInstance().getCurrent(); }
 }
 
 //==============================================================================
@@ -37,20 +37,20 @@ InsertSilenceDialog::InsertSilenceDialog(double defaultSeconds, bool hasSelectio
     setSize(DIALOG_WIDTH, DIALOG_HEIGHT);
 
     m_titleLabel.setText("Insert Silence", juce::dontSendNotification);
-    m_titleLabel.setFont(waveedit::ui::dialogTitleFont());
+    m_titleLabel.setFont(sampleworks::ui::dialogTitleFont());
     m_titleLabel.setColour(juce::Label::textColourId, theme().text);
     m_titleLabel.setJustificationType(juce::Justification::centred);
     addAndMakeVisible(m_titleLabel);
 
     m_durationLabel.setText("Duration (seconds):", juce::dontSendNotification);
-    m_durationLabel.setFont(waveedit::ui::bodyFont());
+    m_durationLabel.setFont(sampleworks::ui::bodyFont());
     m_durationLabel.setColour(juce::Label::textColourId, theme().text);
     addAndMakeVisible(m_durationLabel);
 
     m_durationEditor.setMultiLine(false);
     m_durationEditor.setReturnKeyStartsNewLine(false);
     m_durationEditor.setScrollbarsShown(false);
-    m_durationEditor.setFont(waveedit::ui::bodyFont());
+    m_durationEditor.setFont(sampleworks::ui::bodyFont());
     m_durationEditor.setColour(juce::TextEditor::backgroundColourId, theme().panelAlternate);
     m_durationEditor.setColour(juce::TextEditor::textColourId, theme().text);
     m_durationEditor.setColour(juce::TextEditor::outlineColourId, theme().accent);
@@ -59,7 +59,7 @@ InsertSilenceDialog::InsertSilenceDialog(double defaultSeconds, bool hasSelectio
     m_durationEditor.addListener(this);
     addAndMakeVisible(m_durationEditor);
 
-    m_noteLabel.setFont(waveedit::ui::smallFont());
+    m_noteLabel.setFont(sampleworks::ui::smallFont());
     m_noteLabel.setColour(juce::Label::textColourId, theme().textMuted);
     m_noteLabel.setText(m_hasSelection
                             ? "A selection is active - it will be silenced (duration ignored)."
@@ -67,7 +67,7 @@ InsertSilenceDialog::InsertSilenceDialog(double defaultSeconds, bool hasSelectio
                         juce::dontSendNotification);
     addAndMakeVisible(m_noteLabel);
 
-    m_validationLabel.setFont(waveedit::ui::smallFont());
+    m_validationLabel.setFont(sampleworks::ui::smallFont());
     m_validationLabel.setJustificationType(juce::Justification::centred);
     addAndMakeVisible(m_validationLabel);
 
@@ -115,10 +115,10 @@ void InsertSilenceDialog::resized()
     bounds.removeFromTop(SPACING / 2);
     m_validationLabel.setBounds(bounds.removeFromTop(ROW));
 
-    auto buttonRow = getLocalBounds().reduced(PADDING).removeFromBottom(waveedit::ui::kButtonHeight);
-    m_insertButton.setBounds(buttonRow.removeFromRight(waveedit::ui::kButtonWidth));
+    auto buttonRow = getLocalBounds().reduced(PADDING).removeFromBottom(sampleworks::ui::kButtonHeight);
+    m_insertButton.setBounds(buttonRow.removeFromRight(sampleworks::ui::kButtonWidth));
     buttonRow.removeFromRight(SPACING);
-    m_cancelButton.setBounds(buttonRow.removeFromRight(waveedit::ui::kButtonWidth));
+    m_cancelButton.setBounds(buttonRow.removeFromRight(sampleworks::ui::kButtonWidth));
 }
 
 void InsertSilenceDialog::buttonClicked(juce::Button* button)

@@ -2,7 +2,7 @@
   ==============================================================================
 
     ThemeManager.h
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     This program is free software: you can redistribute it and/or modify
@@ -10,7 +10,7 @@
     the Free Software Foundation, either version 3 of the License, or
     (at your option) any later version.
 
-    Process-wide carrier for the active `waveedit::Theme`. Loads the
+    Process-wide carrier for the active `sampleworks::Theme`. Loads the
     user's chosen theme id from Settings on first access; broadcasts a
     juce::ChangeMessage when the theme switches so listeners can
     re-render themselves.
@@ -25,9 +25,9 @@
 
 #include <map>
 
-#include "WaveEditTheme.h"
+#include "SampleWorksTheme.h"
 
-namespace waveedit
+namespace sampleworks
 {
 
 class ThemeManager : public juce::ChangeBroadcaster
@@ -84,4 +84,4 @@ private:
     std::map<juce::String, Theme> m_customThemes;
 };
 
-}  // namespace waveedit
+}  // namespace sampleworks

@@ -2,7 +2,7 @@
   ==============================================================================
 
     KeyboardShortcutConflictTests.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
 
     Loads each keymap template under Templates/Keymaps/ and verifies that
       (1) no two commands share the same key+modifier combination, and
@@ -12,7 +12,7 @@
     Operates on the JSON directly so it does not depend on a
     fully-instantiated ApplicationCommandManager.
 
-    Test file location is provided via the WAVEEDIT_TEMPLATES_DIR compile
+    Test file location is provided via the SAMPLEWORKS_TEMPLATES_DIR compile
     definition set by CMakeLists.txt.
 
   ==============================================================================
@@ -23,8 +23,8 @@
 #include <map>
 #include <set>
 
-#ifndef WAVEEDIT_TEMPLATES_DIR
-    #define WAVEEDIT_TEMPLATES_DIR ""
+#ifndef SAMPLEWORKS_TEMPLATES_DIR
+    #define SAMPLEWORKS_TEMPLATES_DIR ""
 #endif
 
 namespace
@@ -72,9 +72,9 @@ public:
     void runTest() override
     {
         beginTest("Templates directory is configured");
-        const juce::String templatesPath = WAVEEDIT_TEMPLATES_DIR;
+        const juce::String templatesPath = SAMPLEWORKS_TEMPLATES_DIR;
         expect(templatesPath.isNotEmpty(),
-               "WAVEEDIT_TEMPLATES_DIR compile definition not set");
+               "SAMPLEWORKS_TEMPLATES_DIR compile definition not set");
 
         const juce::File templatesDir(templatesPath);
         expect(templatesDir.isDirectory(),

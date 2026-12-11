@@ -2,7 +2,7 @@
   ==============================================================================
 
     BWFEditorDialog.h
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     This program is free software: you can redistribute it and/or modify
@@ -19,7 +19,7 @@
 #include "../Utils/BWFMetadata.h"
 
 /**
- * BWF Metadata Editor dialog for WaveEdit.
+ * BWF Metadata Editor dialog for SampleWorks.
  *
  * Provides editable form for all BWF (Broadcast Wave Format) metadata fields:
  * - Description: Free text description (max 256 chars)

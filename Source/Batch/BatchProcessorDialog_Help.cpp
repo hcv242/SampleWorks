@@ -2,7 +2,7 @@
   ==============================================================================
 
     BatchProcessorDialog_Help.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     Split out from BatchProcessorDialog.cpp under CLAUDE.md Sec 7.5
@@ -14,7 +14,7 @@
 
 #include "BatchProcessorDialog.h"
 
-namespace waveedit
+namespace sampleworks
 {
 
 void BatchProcessorDialog::onPatternHelpClicked()
@@ -58,4 +58,4 @@ void BatchProcessorDialog::onPatternHelpClicked()
     );
 }
 
-} // namespace waveedit
+} // namespace sampleworks

@@ -2,7 +2,7 @@
   ==============================================================================
 
     AutomationCurveRealtimeReadTests.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
 
     Coverage for H-H2: AutomationCurve::getValueAtRealtime() is the audio-thread
     read path. It must:

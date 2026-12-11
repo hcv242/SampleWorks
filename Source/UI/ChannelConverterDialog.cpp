@@ -2,7 +2,7 @@
   ==============================================================================
 
     ChannelConverterDialog.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     This program is free software: you can redistribute it and/or modify
@@ -17,7 +17,7 @@
 #include "UIConstants.h"
 #include "ThemeManager.h"
 
-namespace ui = waveedit::ui;
+namespace ui = sampleworks::ui;
 
 namespace
 {
@@ -47,7 +47,7 @@ ChannelConverterDialog::ChannelConverterDialog(int currentChannels)
     m_currentLabel.setJustificationType(juce::Justification::centredRight);
     addAndMakeVisible(m_currentLabel);
 
-    waveedit::ChannelLayout currentLayout = waveedit::ChannelLayout::fromChannelCount(currentChannels);
+    sampleworks::ChannelLayout currentLayout = sampleworks::ChannelLayout::fromChannelCount(currentChannels);
     m_currentValueLabel.setText(juce::String(currentChannels) + " channels (" +
                                  currentLayout.getLayoutName() + ")", juce::dontSendNotification);
     m_currentValueLabel.setFont(ui::boldValueFont());
@@ -160,7 +160,7 @@ ChannelConverterDialog::ChannelConverterDialog(int currentChannels)
     m_formulaPreview.setMultiLine(true, true);
     m_formulaPreview.setReadOnly(true);
     m_formulaPreview.setScrollbarsShown(true);
-    const auto& theme = waveedit::ThemeManager::getInstance().getCurrent();
+    const auto& theme = sampleworks::ThemeManager::getInstance().getCurrent();
     m_formulaPreview.setFont(juce::FontOptions(ui::kFontSmall));
     m_formulaPreview.setColour(juce::TextEditor::backgroundColourId, theme.panelAlternate);
     m_formulaPreview.setColour(juce::TextEditor::textColourId, theme.text);
@@ -195,14 +195,14 @@ void ChannelConverterDialog::populatePresets()
     m_presets.clear();
 
     // Add standard presets
-    m_presets.push_back({"Mono", 1, waveedit::ChannelLayoutType::Mono});
-    m_presets.push_back({"Stereo", 2, waveedit::ChannelLayoutType::Stereo});
-    m_presets.push_back({"3.0 (L-C-R)", 3, waveedit::ChannelLayoutType::LCR});
-    m_presets.push_back({"4.0 Quad", 4, waveedit::ChannelLayoutType::Quad});
-    m_presets.push_back({"5.0 Surround", 5, waveedit::ChannelLayoutType::Surround_5_0});
-    m_presets.push_back({"5.1 Surround", 6, waveedit::ChannelLayoutType::Surround_5_1});
-    m_presets.push_back({"6.1 Surround", 7, waveedit::ChannelLayoutType::Surround_6_1});
-    m_presets.push_back({"7.1 Surround", 8, waveedit::ChannelLayoutType::Surround_7_1});
+    m_presets.push_back({"Mono", 1, sampleworks::ChannelLayoutType::Mono});
+    m_presets.push_back({"Stereo", 2, sampleworks::ChannelLayoutType::Stereo});
+    m_presets.push_back({"3.0 (L-C-R)", 3, sampleworks::ChannelLayoutType::LCR});
+    m_presets.push_back({"4.0 Quad", 4, sampleworks::ChannelLayoutType::Quad});
+    m_presets.push_back({"5.0 Surround", 5, sampleworks::ChannelLayoutType::Surround_5_0});
+    m_presets.push_back({"5.1 Surround", 6, sampleworks::ChannelLayoutType::Surround_5_1});
+    m_presets.push_back({"6.1 Surround", 7, sampleworks::ChannelLayoutType::Surround_6_1});
+    m_presets.push_back({"7.1 Surround", 8, sampleworks::ChannelLayoutType::Surround_7_1});
 
     // Populate combo box
     m_targetCombo.clear();
@@ -375,7 +375,7 @@ void ChannelConverterDialog::updateFormulaPreview()
     else if (m_customPresetButton.getToggleState())
         lfeDesc = "Included at -6dB";
 
-    waveedit::ChannelLayout srcLayout = waveedit::ChannelLayout::fromChannelCount(m_currentChannels);
+    sampleworks::ChannelLayout srcLayout = sampleworks::ChannelLayout::fromChannelCount(m_currentChannels);
     juce::String description;
 
     if (targetChannels == 2)
@@ -388,30 +388,30 @@ void ChannelConverterDialog::updateFormulaPreview()
             const auto& info = srcLayout.getChannelInfo(ch);
             juce::String channelName = info.fullName.isEmpty() ? info.shortLabel : info.fullName;
 
-            if (info.speakerPosition == waveedit::SpeakerPosition::FRONT_LEFT)
+            if (info.speakerPosition == sampleworks::SpeakerPosition::FRONT_LEFT)
             {
                 leftDesc += "  " + bullet + " " + channelName + " at full volume\n";
             }
-            else if (info.speakerPosition == waveedit::SpeakerPosition::FRONT_RIGHT)
+            else if (info.speakerPosition == sampleworks::SpeakerPosition::FRONT_RIGHT)
             {
                 rightDesc += "  " + bullet + " " + channelName + " at full volume\n";
             }
-            else if (info.speakerPosition == waveedit::SpeakerPosition::FRONT_CENTER)
+            else if (info.speakerPosition == sampleworks::SpeakerPosition::FRONT_CENTER)
             {
                 leftDesc += "  " + bullet + " " + channelName + " at -3dB\n";
                 rightDesc += "  " + bullet + " " + channelName + " at -3dB\n";
             }
-            else if (info.speakerPosition == waveedit::SpeakerPosition::BACK_LEFT ||
-                     info.speakerPosition == waveedit::SpeakerPosition::SIDE_LEFT)
+            else if (info.speakerPosition == sampleworks::SpeakerPosition::BACK_LEFT ||
+                     info.speakerPosition == sampleworks::SpeakerPosition::SIDE_LEFT)
             {
                 leftDesc += "  " + bullet + " " + channelName + " at " + surroundLevel + "\n";
             }
-            else if (info.speakerPosition == waveedit::SpeakerPosition::BACK_RIGHT ||
-                     info.speakerPosition == waveedit::SpeakerPosition::SIDE_RIGHT)
+            else if (info.speakerPosition == sampleworks::SpeakerPosition::BACK_RIGHT ||
+                     info.speakerPosition == sampleworks::SpeakerPosition::SIDE_RIGHT)
             {
                 rightDesc += "  " + bullet + " " + channelName + " at " + surroundLevel + "\n";
             }
-            else if (info.speakerPosition == waveedit::SpeakerPosition::LOW_FREQUENCY)
+            else if (info.speakerPosition == sampleworks::SpeakerPosition::LOW_FREQUENCY)
             {
                 if (!m_lfeExcludeButton.getToggleState())
                 {
@@ -434,23 +434,23 @@ void ChannelConverterDialog::updateFormulaPreview()
             const auto& info = srcLayout.getChannelInfo(ch);
             juce::String channelName = info.fullName.isEmpty() ? info.shortLabel : info.fullName;
 
-            if (info.speakerPosition == waveedit::SpeakerPosition::FRONT_LEFT ||
-                info.speakerPosition == waveedit::SpeakerPosition::FRONT_RIGHT)
+            if (info.speakerPosition == sampleworks::SpeakerPosition::FRONT_LEFT ||
+                info.speakerPosition == sampleworks::SpeakerPosition::FRONT_RIGHT)
             {
                 description += "  " + bullet + " " + channelName + " at -3dB\n";
             }
-            else if (info.speakerPosition == waveedit::SpeakerPosition::FRONT_CENTER)
+            else if (info.speakerPosition == sampleworks::SpeakerPosition::FRONT_CENTER)
             {
                 description += "  " + bullet + " " + channelName + " at full volume\n";
             }
-            else if (info.speakerPosition == waveedit::SpeakerPosition::BACK_LEFT ||
-                     info.speakerPosition == waveedit::SpeakerPosition::BACK_RIGHT ||
-                     info.speakerPosition == waveedit::SpeakerPosition::SIDE_LEFT ||
-                     info.speakerPosition == waveedit::SpeakerPosition::SIDE_RIGHT)
+            else if (info.speakerPosition == sampleworks::SpeakerPosition::BACK_LEFT ||
+                     info.speakerPosition == sampleworks::SpeakerPosition::BACK_RIGHT ||
+                     info.speakerPosition == sampleworks::SpeakerPosition::SIDE_LEFT ||
+                     info.speakerPosition == sampleworks::SpeakerPosition::SIDE_RIGHT)
             {
                 description += "  " + bullet + " " + channelName + " at -6dB\n";
             }
-            else if (info.speakerPosition == waveedit::SpeakerPosition::LOW_FREQUENCY)
+            else if (info.speakerPosition == sampleworks::SpeakerPosition::LOW_FREQUENCY)
             {
                 if (!m_lfeExcludeButton.getToggleState())
                 {
@@ -474,27 +474,27 @@ void ChannelConverterDialog::onApplyClicked()
         const auto& preset = m_presets[static_cast<size_t>(selectedIndex)];
 
         // Determine downmix preset
-        waveedit::DownmixPreset downmixPreset = waveedit::DownmixPreset::ITU_Standard;
+        sampleworks::DownmixPreset downmixPreset = sampleworks::DownmixPreset::ITU_Standard;
         if (m_professionalPresetButton.getToggleState())
-            downmixPreset = waveedit::DownmixPreset::Professional;
+            downmixPreset = sampleworks::DownmixPreset::Professional;
         else if (m_customPresetButton.getToggleState())
-            downmixPreset = waveedit::DownmixPreset::FilmFoldDown;
+            downmixPreset = sampleworks::DownmixPreset::FilmFoldDown;
 
         // Determine LFE handling
-        waveedit::LFEHandling lfeHandling = waveedit::LFEHandling::Exclude;
+        sampleworks::LFEHandling lfeHandling = sampleworks::LFEHandling::Exclude;
         if (m_lfeMinus3dBButton.getToggleState())
-            lfeHandling = waveedit::LFEHandling::IncludeMinus3dB;
+            lfeHandling = sampleworks::LFEHandling::IncludeMinus3dB;
         else if (m_lfeMinus6dBButton.getToggleState())
-            lfeHandling = waveedit::LFEHandling::IncludeMinus6dB;
+            lfeHandling = sampleworks::LFEHandling::IncludeMinus6dB;
 
         // Determine upmix strategy
-        waveedit::UpmixStrategy upmixStrategy = waveedit::UpmixStrategy::FrontOnly;
+        sampleworks::UpmixStrategy upmixStrategy = sampleworks::UpmixStrategy::FrontOnly;
         if (m_phantomCenterButton.getToggleState())
-            upmixStrategy = waveedit::UpmixStrategy::PhantomCenter;
+            upmixStrategy = sampleworks::UpmixStrategy::PhantomCenter;
         else if (m_fullSurroundButton.getToggleState())
-            upmixStrategy = waveedit::UpmixStrategy::FullSurround;
+            upmixStrategy = sampleworks::UpmixStrategy::FullSurround;
         else if (m_duplicateButton.getToggleState())
-            upmixStrategy = waveedit::UpmixStrategy::Duplicate;
+            upmixStrategy = sampleworks::UpmixStrategy::Duplicate;
 
         m_result = Result{
             preset.channels,
@@ -536,7 +536,7 @@ void ChannelConverterDialog::onCancelClicked()
 
 void ChannelConverterDialog::paint(juce::Graphics& g)
 {
-    g.fillAll(waveedit::ThemeManager::getInstance().getCurrent().background);
+    g.fillAll(sampleworks::ThemeManager::getInstance().getCurrent().background);
 }
 
 void ChannelConverterDialog::resized()
@@ -660,7 +660,7 @@ std::optional<ChannelConverterDialog::Result> ChannelConverterDialog::showDialog
 
     juce::DialogWindow::LaunchOptions options;
     options.dialogTitle = "Channel Converter";
-    options.dialogBackgroundColour = waveedit::ThemeManager::getInstance().getCurrent().background;
+    options.dialogBackgroundColour = sampleworks::ThemeManager::getInstance().getCurrent().background;
     options.content.setNonOwned(&dialog);  // Use setNonOwned for stack object
     options.escapeKeyTriggersCloseButton = true;
     options.useNativeTitleBar = true;

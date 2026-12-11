@@ -31,7 +31,7 @@ namespace
     // re-skins all surfaces on the next paint. Workflow-specific
     // accents (selected point, drag overlay) are derived from theme
     // tokens so they stay distinguishable in both Dark and Light.
-    inline const waveedit::Theme& theme() { return waveedit::ThemeManager::getInstance().getCurrent(); }
+    inline const sampleworks::Theme& theme() { return sampleworks::ThemeManager::getInstance().getCurrent(); }
 
     inline juce::Colour themeBackground()      { return theme().background; }
     inline juce::Colour themeRowBackground()   { return theme().panel; }
@@ -919,7 +919,7 @@ void AutomationLanesPanel::AutomationCurveView::showContextMenu(int pointIndex,
 AutomationLanesPanel::AutomationLaneRow::AutomationLaneRow(AutomationLanesPanel& owner, int laneIndex)
     : m_owner(owner), m_laneIndex(laneIndex)
 {
-    m_titleLabel.setFont(waveedit::ui::boldValueFont());
+    m_titleLabel.setFont(sampleworks::ui::boldValueFont());
     m_titleLabel.setColour(juce::Label::textColourId, themeTextColour());
     m_titleLabel.setInterceptsMouseClicks(false, false);
     addAndMakeVisible(m_titleLabel);
@@ -1064,7 +1064,7 @@ AutomationLanesPanel::AutomationLanesPanel(AutomationManager* manager,
     if (m_manager != nullptr)
         m_manager->addListener(this);
 
-    waveedit::ThemeManager::getInstance().addChangeListener(this);
+    sampleworks::ThemeManager::getInstance().addChangeListener(this);
 
     rebuildRows();
     setSize(kPanelWidth, kPanelHeight);
@@ -1074,14 +1074,14 @@ AutomationLanesPanel::AutomationLanesPanel(AutomationManager* manager,
 AutomationLanesPanel::~AutomationLanesPanel()
 {
     stopTimer();
-    waveedit::ThemeManager::getInstance().removeChangeListener(this);
+    sampleworks::ThemeManager::getInstance().removeChangeListener(this);
     if (m_manager != nullptr)
         m_manager->removeListener(this);
 }
 
 void AutomationLanesPanel::changeListenerCallback(juce::ChangeBroadcaster* source)
 {
-    if (source == &waveedit::ThemeManager::getInstance())
+    if (source == &sampleworks::ThemeManager::getInstance())
     {
         // Theme switched: repaint everything.
         for (auto* row : m_rows)

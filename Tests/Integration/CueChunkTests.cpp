@@ -2,7 +2,7 @@
   ==============================================================================
 
     CueChunkTests.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     Integration tests for WAV cue/adtl embedding of markers + regions and the

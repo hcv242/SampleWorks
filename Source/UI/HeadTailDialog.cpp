@@ -2,7 +2,7 @@
   ==============================================================================
 
     HeadTailDialog.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     This program is free software: you can redistribute it and/or modify
@@ -19,7 +19,7 @@
 #include "ThemeManager.h"
 #include "UIConstants.h"
 
-namespace ui = waveedit::ui;
+namespace ui = sampleworks::ui;
 
 //==============================================================================
 // WaveformPreview implementation
@@ -34,7 +34,7 @@ void HeadTailDialog::WaveformPreview::paint(juce::Graphics& g)
 {
     auto bounds = getLocalBounds();
 
-    const auto& theme = waveedit::ThemeManager::getInstance().getCurrent();
+    const auto& theme = sampleworks::ThemeManager::getInstance().getCurrent();
     g.fillAll(theme.waveformBackground);
 
     g.setColour(theme.waveformBorder);
@@ -99,7 +99,7 @@ void HeadTailDialog::WaveformPreview::drawWaveform(juce::Graphics& g,
         const int    channelY   = bounds.getY() + channel * channelHeight;
         const int    centerY    = channelY + channelHeight / 2;
 
-        g.setColour(waveedit::ThemeManager::getInstance().getCurrent().waveformLine.withAlpha(0.85f));
+        g.setColour(sampleworks::ThemeManager::getInstance().getCurrent().waveformLine.withAlpha(0.85f));
 
         juce::Path path;
         bool firstPoint = true;
@@ -155,7 +155,7 @@ void HeadTailDialog::WaveformPreview::drawTrimOverlay(juce::Graphics& g,
     // Derive the trim dimming overlay from the theme background so it reads
     // correctly on light themes too (a fixed near-black 0x660a0a0a only dims
     // on dark surfaces).
-    const auto& overlayTheme = waveedit::ThemeManager::getInstance().getCurrent();
+    const auto& overlayTheme = sampleworks::ThemeManager::getInstance().getCurrent();
     const juce::Colour overlay = overlayTheme.background.withAlpha(0.4f);
 
     // Head trim region (left of keepStart)
@@ -191,7 +191,7 @@ void HeadTailDialog::WaveformPreview::drawBoundaryLines(juce::Graphics& g,
         return bounds.getX() + (int)((double)sample / (double)totalSamples * width);
     };
 
-    g.setColour(waveedit::ThemeManager::getInstance().getCurrent().accent);
+    g.setColour(sampleworks::ThemeManager::getInstance().getCurrent().accent);
 
     if (m_boundaryStart >= 0)
     {
@@ -386,7 +386,7 @@ HeadTailDialog::HeadTailDialog(const juce::AudioBuffer<float>& audioBuffer,
         {
             // Themed warning surface with brightness-computed text (Sec 6.11),
             // mirroring PluginChainPanel::updateBypassButtonAppearance().
-            const auto& theme = waveedit::ThemeManager::getInstance().getCurrent();
+            const auto& theme = sampleworks::ThemeManager::getInstance().getCurrent();
             const auto textColour = theme.warning.getPerceivedBrightness() > 0.5f
                                         ? juce::Colours::black
                                         : juce::Colours::white;
@@ -641,7 +641,7 @@ bool HeadTailDialog::keyPressed(const juce::KeyPress& key)
 
 void HeadTailDialog::paint(juce::Graphics& g)
 {
-    const auto& theme = waveedit::ThemeManager::getInstance().getCurrent();
+    const auto& theme = sampleworks::ThemeManager::getInstance().getCurrent();
     g.fillAll(theme.panel);
 
     // Title: redundant when the native OS title bar already shows "Head & Tail

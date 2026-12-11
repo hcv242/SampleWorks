@@ -2,7 +2,7 @@
   ==============================================================================
 
     RegionExporter.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     This program is free software: you can redistribute it and/or modify
@@ -246,15 +246,15 @@ juce::String RegionExporter::generateFilename(const juce::File& sourceFile,
     if (customTemplate.isNotEmpty())
     {
         // Use template system with placeholder replacement
-        std::vector<waveedit::NamingTokens::Token> tokens = {
+        std::vector<sampleworks::NamingTokens::Token> tokens = {
             { "{basename}", baseName },
             { "{region}", regionName },
             { "{index}", indexStr },
             { "{N}", paddedIndexStr },
         };
-        waveedit::NamingTokens::addAudioFormatTokens(tokens,
+        sampleworks::NamingTokens::addAudioFormatTokens(tokens,
             static_cast<int>(std::lround(sourceSampleRate)), settings.bitDepth, numChannels);
-        filename = waveedit::NamingTokens::substitute(customTemplate, tokens);
+        filename = sampleworks::NamingTokens::substitute(customTemplate, tokens);
     }
     else
     {
@@ -483,7 +483,7 @@ std::unique_ptr<juce::AudioFormatWriter> RegionExporter::createWriter(
         .withQualityOptionIndex(0);
 
     // H1: match sample format to the requested bit depth. 8-bit is unsigned
-    // integer PCM; 32-bit is IEEE float (WaveEdit's only 32-bit WAV option is
+    // integer PCM; 32-bit is IEEE float (SampleWorks's only 32-bit WAV option is
     // "32-bit Float"). 16/24-bit stay on JUCE's default (integer PCM). The old
     // unconditional integral wrote 32-bit INTEGER PCM for a float request.
     if (bitsPerSample == 8)

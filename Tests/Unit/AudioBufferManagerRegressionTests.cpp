@@ -2,7 +2,7 @@
   ==============================================================================
 
     AudioBufferManagerRegressionTests.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
 
     Regression tests for QA Pass 2 defects in AudioBufferManager and the
     Trim-to-Selection call path:

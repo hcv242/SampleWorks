@@ -1,7 +1,7 @@
 /*
   ==============================================================================
 
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     This program is free software: you can redistribute it and/or modify
@@ -27,7 +27,7 @@
 //==============================================================================
 // Crash handler — installed via juce::SystemStats::setApplicationCrashHandler.
 // On a fatal signal/SEH exception JUCE invokes this with a platform-specific
-// payload. We append a single record to ~/Library/Logs/WaveEdit/crashes/ so
+// payload. We append a single record to ~/Library/Logs/SampleWorks/crashes/ so
 // the user has something concrete to attach when filing an issue.
 //
 // Caveat: a crash handler runs in a constrained signal context. JUCE's own
@@ -35,7 +35,7 @@
 // allocate; in practice the OS still produces its own crash report if our
 // handler itself fails, so this is best-effort logging on top of the system
 // crash dialog.
-static void waveeditCrashHandler(void* /*platformData*/) noexcept
+static void sampleworksCrashHandler(void* /*platformData*/) noexcept
 {
     auto crashesDir = juce::FileLogger::getSystemLogFileFolder()
                          .getChildFile("SampleWorks")
@@ -49,7 +49,7 @@ static void waveeditCrashHandler(void* /*platformData*/) noexcept
     body << "SampleWorks crash report\n";
     body << "=====================\n";
     body << "Time:        " << juce::Time::getCurrentTime().toString(true, true, true) << "\n";
-    body << "Version:     " << WAVEEDIT_VERSION_STRING << "\n";
+    body << "Version:     " << SAMPLEWORKS_VERSION_STRING << "\n";
     body << "OS:          " << juce::SystemStats::getOperatingSystemName() << "\n";
     body << "CPU:         " << juce::SystemStats::getCpuVendor() << " ("
          << juce::SystemStats::getNumCpus() << " cores)\n";
@@ -65,10 +65,10 @@ static void waveeditCrashHandler(void* /*platformData*/) noexcept
  * Main application class.
  * Handles application lifecycle and main window creation.
  */
-class WaveEditApplication : public juce::JUCEApplication
+class SampleWorksApplication : public juce::JUCEApplication
 {
 public:
-    WaveEditApplication() {}
+    SampleWorksApplication() {}
 
     const juce::String getApplicationName() override
     {
@@ -77,7 +77,7 @@ public:
 
     const juce::String getApplicationVersion() override
     {
-        return WAVEEDIT_VERSION_STRING;
+        return SAMPLEWORKS_VERSION_STRING;
     }
 
     /** Commands reach the main window from anywhere in the app.
@@ -86,7 +86,7 @@ public:
         is chosen) from the window with keyboard focus. A dialog or tool window
         (Loop Editor, EQ, plugin chain...) holds no command target, so JUCE
         falls back to this application object -- which, by default, ends the
-        chain. Every WaveEdit command then looked unavailable and the menu bar
+        chain. Every SampleWorks command then looked unavailable and the menu bar
         greyed it out whenever such a window was in front (and kept it greyed,
         see MainComponent::refreshMenuStateIfChanged). Chaining on to the main
         window's MainComponent makes menus work whatever window is in front,
@@ -100,14 +100,14 @@ public:
 
     bool moreThanOneInstanceAllowed() override
     {
-        // Single instance: WaveEdit is tab-based, so files opened from Finder
+        // Single instance: SampleWorks is tab-based, so files opened from Finder
         // ("Open With" / double-click) route to the running instance as new
         // tabs via anotherInstanceStarted() rather than spawning new windows.
         return false;
     }
 
     /** Extract an openable file path from a launch command line, if any.
-        Used for Finder "Open With" / double-click and `WaveEdit file.wav`. */
+        Used for Finder "Open With" / double-click and `SampleWorks file.wav`. */
     static juce::File fileFromCommandLine(const juce::String& commandLine)
     {
         auto trimmed = commandLine.trim().unquoted().trim();
@@ -136,9 +136,9 @@ public:
     {
         // Install a file logger so juce::Logger::writeToLog() ends up in a
         // documented, user-discoverable place. JUCE picks the platform-correct
-        // location: ~/Library/Logs/WaveEdit/WaveEdit.log on macOS,
-        // %APPDATA%\WaveEdit\WaveEdit.log on Windows,
-        // ~/.config/WaveEdit/WaveEdit.log on Linux.
+        // location: ~/Library/Logs/SampleWorks/SampleWorks.log on macOS,
+        // %APPDATA%\SampleWorks\SampleWorks.log on Windows,
+        // ~/.config/SampleWorks/SampleWorks.log on Linux.
         m_fileLogger.reset(juce::FileLogger::createDefaultAppLogger(
             "SampleWorks",
             "SampleWorks.log",
@@ -148,10 +148,10 @@ public:
 
         // Install crash handler so we capture a backtrace alongside the
         // session log when the OS terminates the process.
-        juce::SystemStats::setApplicationCrashHandler(&waveeditCrashHandler);
+        juce::SystemStats::setApplicationCrashHandler(&sampleworksCrashHandler);
 
         // Set custom LookAndFeel with WCAG-compliant focus indicators
-        m_lookAndFeel = std::make_unique<waveedit::WaveEditLookAndFeel>();
+        m_lookAndFeel = std::make_unique<sampleworks::SampleWorksLookAndFeel>();
         juce::LookAndFeel::setDefaultLookAndFeel(m_lookAndFeel.get());
 
         // Initialize audio device manager
@@ -314,7 +314,7 @@ public:
     };
 
 private:
-    std::unique_ptr<waveedit::WaveEditLookAndFeel> m_lookAndFeel;
+    std::unique_ptr<sampleworks::SampleWorksLookAndFeel> m_lookAndFeel;
     juce::AudioDeviceManager m_audioDeviceManager;
     std::unique_ptr<MainWindow> mainWindow;
     std::unique_ptr<juce::FileLogger> m_fileLogger;
@@ -322,7 +322,7 @@ private:
 
 //==============================================================================
 // Custom main() to support out-of-process plugin scanning.
-// When launched with --waveedit-plugin-scanner, we run as a scanner subprocess
+// When launched with --sampleworks-plugin-scanner, we run as a scanner subprocess
 // instead of the main GUI application. This is critical for crash isolation.
 //
 // IMPORTANT: The scanner worker runs BEFORE JUCE is initialized, so we must
@@ -334,7 +334,7 @@ private:
 // to do it manually.
 
 // Forward declaration of the application factory function
-static juce::JUCEApplicationBase* juce_CreateApplication() { return new WaveEditApplication(); }
+static juce::JUCEApplicationBase* juce_CreateApplication() { return new SampleWorksApplication(); }
 
 // CLI flag handling shared across platforms. Returns true if a flag was
 // handled and main() should exit without launching the GUI.
@@ -362,7 +362,7 @@ static bool handleCommandLineFlags(const juce::String& commandLine, int& exitCod
     }
     if (trimmed.startsWithIgnoreCase("--version") || trimmed.startsWithIgnoreCase("-v"))
     {
-        std::printf("SampleWorks %s\n", WAVEEDIT_VERSION_STRING);
+        std::printf("SampleWorks %s\n", SAMPLEWORKS_VERSION_STRING);
         exitCode = 0;
         return true;
     }

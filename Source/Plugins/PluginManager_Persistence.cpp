@@ -2,7 +2,7 @@
   ==============================================================================
 
     PluginManager_Persistence.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     Split out from PluginManager.cpp under CLAUDE.md §7.5 (file-size cap).
@@ -477,7 +477,7 @@ void PluginManager::initializeDefaultBlacklist()
     // NOTE: Auto-blacklisting has been removed in favor of out-of-process scanning.
     //
     // With out-of-process scanning (via PluginScannerCoordinator), crashed plugins
-    // only crash the worker subprocess, not WaveEdit itself. The coordinator
+    // only crash the worker subprocess, not SampleWorks itself. The coordinator
     // automatically restarts the worker and continues scanning the remaining plugins.
     //
     // Commercial plugins (iZotope, Universal Audio, Baby Audio, etc.) should all

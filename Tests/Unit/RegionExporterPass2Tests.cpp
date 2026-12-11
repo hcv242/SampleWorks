@@ -2,7 +2,7 @@
   ==============================================================================
 
     RegionExporterPass2Tests.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     Pass-2 regression tests for RegionExporter:
@@ -51,7 +51,7 @@ private:
     juce::File makeOutputDir(const juce::String& tag)
     {
         auto dir = juce::File::getSpecialLocation(juce::File::tempDirectory)
-                       .getNonexistentChildFile("WaveEdit_Export_" + tag, "", false);
+                       .getNonexistentChildFile("SampleWorks_Export_" + tag, "", false);
         dir.createDirectory();
         return dir;
     }

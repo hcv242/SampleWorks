@@ -12,7 +12,7 @@
 #include "../Utils/NamingTokens.h"
 #include <juce_audio_formats/juce_audio_formats.h>
 
-namespace waveedit
+namespace sampleworks
 {
 
 // =============================================================================
@@ -328,4 +328,4 @@ juce::StringArray BatchProcessorSettings::findSourceOverwriteCollisions(
     return collisions;
 }
 
-} // namespace waveedit
+} // namespace sampleworks

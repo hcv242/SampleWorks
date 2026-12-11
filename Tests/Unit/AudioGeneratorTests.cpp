@@ -2,7 +2,7 @@
   ==============================================================================
 
     AudioGeneratorTests.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2026 ZQ SFX
 
     Unit tests for the Generate-menu signal generator (Source/DSP/AudioGenerator).

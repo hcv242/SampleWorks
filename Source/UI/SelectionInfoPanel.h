@@ -2,7 +2,7 @@
   ==============================================================================
 
     SelectionInfoPanel.h
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     Status panel that displays the current selection (or edit cursor
@@ -42,7 +42,7 @@ public:
 
     void paint(juce::Graphics& g) override
     {
-        const auto& theme = waveedit::ThemeManager::getInstance().getCurrent();
+        const auto& theme = sampleworks::ThemeManager::getInstance().getCurrent();
 
         g.fillAll(theme.panelAlternate);
 
@@ -50,7 +50,7 @@ public:
         g.drawRect(getLocalBounds(), 1);
 
         g.setColour(theme.text);
-        g.setFont(waveedit::ui::monospaceFont());
+        g.setFont(sampleworks::ui::monospaceFont());
 
         if (m_waveformDisplay.hasSelection() && m_bufferManager.hasAudioData())
         {

@@ -2,7 +2,7 @@
   ==============================================================================
 
     BatchDSPOps.h
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2026 ZQ SFX
 
     This program is free software: you can redistribute it and/or modify
@@ -25,7 +25,7 @@
 #include <vector>
 #include "BatchProcessorSettings.h"
 
-namespace waveedit
+namespace sampleworks
 {
 namespace BatchDSPOps
 {
@@ -61,4 +61,4 @@ namespace BatchDSPOps
                        juce::AudioBuffer<float>& out,
                        double& sampleRate);
 }
-} // namespace waveedit
+} // namespace sampleworks

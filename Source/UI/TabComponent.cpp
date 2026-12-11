@@ -1,7 +1,7 @@
 /*
   ==============================================================================
 
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     This program is free software: you can redistribute it and/or modify
@@ -93,7 +93,7 @@ void TabButton::paint(juce::Graphics& g)
     if (!m_document)
         return;
 
-    const auto& theme = waveedit::ThemeManager::getInstance().getCurrent();
+    const auto& theme = sampleworks::ThemeManager::getInstance().getCurrent();
 
     // Row background: the current file brighter, a hint on hover.
     if (m_isSelected)
@@ -119,7 +119,7 @@ void TabButton::paint(juce::Graphics& g)
     textBounds.removeFromRight(kCloseButtonSize + 2);
 
     g.setColour(m_isSelected ? theme.text : theme.textMuted);
-    const juce::Font rowFont = waveedit::ui::bodyFont();
+    const juce::Font rowFont = sampleworks::ui::bodyFont();
     g.setFont(rowFont);
     const juce::String shownName = truncatePreservingExtension(
         filename, rowFont, static_cast<float>(textBounds.getWidth()));
@@ -202,7 +202,7 @@ TabComponent::TabComponent(DocumentManager& documentManager)
     , m_scrollOffset(0)
 {
     m_documentManager.addListener(this);
-    waveedit::ThemeManager::getInstance().addChangeListener(this);
+    sampleworks::ThemeManager::getInstance().addChangeListener(this);
 
     addAndMakeVisible(m_scrollBar);
     m_scrollBar.addListener(this);
@@ -215,18 +215,18 @@ TabComponent::TabComponent(DocumentManager& documentManager)
 TabComponent::~TabComponent()
 {
     m_documentManager.removeListener(this);
-    waveedit::ThemeManager::getInstance().removeChangeListener(this);
+    sampleworks::ThemeManager::getInstance().removeChangeListener(this);
 }
 
 void TabComponent::paint(juce::Graphics& g)
 {
-    const auto& theme = waveedit::ThemeManager::getInstance().getCurrent();
+    const auto& theme = sampleworks::ThemeManager::getInstance().getCurrent();
 
     g.fillAll(theme.panel);
 
     // Header
     g.setColour(theme.textMuted);
-    g.setFont(waveedit::ui::smallFont());
+    g.setFont(sampleworks::ui::smallFont());
     g.drawText("FILES", juce::Rectangle<int>(12, 0, getWidth() - 24, kHeaderHeight),
                juce::Justification::centredLeft, false);
 
@@ -238,7 +238,7 @@ void TabComponent::paint(juce::Graphics& g)
 
 void TabComponent::changeListenerCallback(juce::ChangeBroadcaster* source)
 {
-    if (source == &waveedit::ThemeManager::getInstance())
+    if (source == &sampleworks::ThemeManager::getInstance())
     {
         for (auto* tab : m_tabs)
             if (tab != nullptr) tab->repaint();

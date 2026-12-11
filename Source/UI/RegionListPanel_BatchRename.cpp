@@ -2,7 +2,7 @@
   ==============================================================================
 
     RegionListPanel_BatchRename.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     Batch-rename implementation for RegionListPanel (pattern, find/replace,

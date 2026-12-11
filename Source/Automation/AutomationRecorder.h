@@ -2,7 +2,7 @@
   ==============================================================================
 
     AutomationRecorder.h
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     Captures user-driven plugin parameter changes during playback and

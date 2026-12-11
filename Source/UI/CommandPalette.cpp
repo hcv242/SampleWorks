@@ -2,7 +2,7 @@
   ==============================================================================
 
     CommandPalette.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     This program is free software: you can redistribute it and/or modify
@@ -26,9 +26,9 @@ CommandPalette::CommandPalette(juce::ApplicationCommandManager& commandManager)
 {
     setWantsKeyboardFocus(false);
 
-    m_searchField.setFont(juce::FontOptions(waveedit::ui::kFontSectionHeader));
+    m_searchField.setFont(juce::FontOptions(sampleworks::ui::kFontSectionHeader));
     {
-        const auto& theme = waveedit::ThemeManager::getInstance().getCurrent();
+        const auto& theme = sampleworks::ThemeManager::getInstance().getCurrent();
         m_searchField.setTextToShowWhenEmpty("Type a command...", theme.textMuted);
         m_searchField.setColour(juce::TextEditor::backgroundColourId,
                                 theme.background.brighter(0.05f));
@@ -89,7 +89,7 @@ bool CommandPalette::isShowing() const
 void CommandPalette::paint(juce::Graphics& g)
 {
     auto bounds = getLocalBounds().toFloat();
-    const auto& theme = waveedit::ThemeManager::getInstance().getCurrent();
+    const auto& theme = sampleworks::ThemeManager::getInstance().getCurrent();
 
     // Drop shadow
     g.setColour(juce::Colour(0x40000000));
@@ -110,7 +110,7 @@ void CommandPalette::paint(juce::Graphics& g)
     if (m_filteredCommands.empty())
     {
         g.setColour(theme.textMuted);
-        g.setFont(juce::FontOptions(waveedit::ui::kFontSmall));
+        g.setFont(juce::FontOptions(sampleworks::ui::kFontSmall));
         g.drawText("No matching commands", listArea,
                    juce::Justification::centred);
         return;
@@ -144,7 +144,7 @@ void CommandPalette::paint(juce::Graphics& g)
         if (entry.category.isNotEmpty())
         {
             auto categoryColour = getCategoryColour(entry.category);
-            g.setFont(juce::FontOptions(waveedit::ui::kFontTiny, juce::Font::bold));
+            g.setFont(juce::FontOptions(sampleworks::ui::kFontTiny, juce::Font::bold));
             int badgeWidth = juce::GlyphArrangement::getStringWidthInt(g.getCurrentFont(), entry.category) + 10;
             auto badgeBounds = contentBounds.removeFromLeft(badgeWidth)
                                    .withSizeKeepingCentre(badgeWidth, 18);
@@ -160,7 +160,7 @@ void CommandPalette::paint(juce::Graphics& g)
         // Shortcut text (right-aligned)
         if (entry.shortcutText.isNotEmpty())
         {
-            g.setFont(juce::FontOptions(waveedit::ui::kFontMonospace));
+            g.setFont(juce::FontOptions(sampleworks::ui::kFontMonospace));
             g.setColour(entry.isActive ? theme.textMuted : theme.textMuted.darker(0.4f));
             auto shortcutBounds = contentBounds.removeFromRight(120);
             g.drawText(entry.shortcutText, shortcutBounds,
@@ -168,7 +168,7 @@ void CommandPalette::paint(juce::Graphics& g)
         }
 
         // Command name
-        g.setFont(juce::FontOptions(waveedit::ui::kFontBody));
+        g.setFont(juce::FontOptions(sampleworks::ui::kFontBody));
         g.setColour(entry.isActive ? theme.text : theme.textMuted);
         g.drawText(entry.name, contentBounds,
                    juce::Justification::centredLeft);

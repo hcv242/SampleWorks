@@ -43,9 +43,9 @@ jobs:
         shell: bash
         run: |
           # MP3 must be compiled into every shipped binary; fail loudly rather
-          # than silently shipping without it (WAVEEDIT_MP3_ENABLED is set by
+          # than silently shipping without it (SAMPLEWORKS_MP3_ENABLED is set by
           # CMakeLists when LAME lib+header are found).
-          if grep -q "WAVEEDIT_MP3_ENABLED:INTERNAL=TRUE" build/CMakeCache.txt; then
+          if grep -q "SAMPLEWORKS_MP3_ENABLED:INTERNAL=TRUE" build/CMakeCache.txt; then
             echo "MP3 encoder verified enabled."
           else
             echo "::error::LAME not found -- MP3 export would ship DISABLED."
@@ -171,9 +171,9 @@ jobs:
         shell: bash
         run: |
           # MP3 must be compiled into every shipped binary; fail loudly rather
-          # than silently shipping without it (WAVEEDIT_MP3_ENABLED is set by
+          # than silently shipping without it (SAMPLEWORKS_MP3_ENABLED is set by
           # CMakeLists when LAME lib+header are found).
-          if grep -q "WAVEEDIT_MP3_ENABLED:INTERNAL=TRUE" build/CMakeCache.txt; then
+          if grep -q "SAMPLEWORKS_MP3_ENABLED:INTERNAL=TRUE" build/CMakeCache.txt; then
             echo "MP3 encoder verified enabled."
           else
             echo "::error::LAME not found -- MP3 export would ship DISABLED."
@@ -258,9 +258,9 @@ jobs:
         shell: bash
         run: |
           # MP3 must be compiled into every shipped binary; fail loudly rather
-          # than silently shipping without it (WAVEEDIT_MP3_ENABLED is set by
+          # than silently shipping without it (SAMPLEWORKS_MP3_ENABLED is set by
           # CMakeLists when LAME lib+header are found).
-          if grep -q "WAVEEDIT_MP3_ENABLED:INTERNAL=TRUE" build/CMakeCache.txt; then
+          if grep -q "SAMPLEWORKS_MP3_ENABLED:INTERNAL=TRUE" build/CMakeCache.txt; then
             echo "MP3 encoder verified enabled."
           else
             echo "::error::LAME not found -- MP3 export would ship DISABLED."
@@ -296,7 +296,7 @@ jobs:
           retention-days: 30
 
   # ============================================================================
-  # Test suite (macOS + Linux). WAVEEDIT_CI=1 skips the groups that need a
+  # Test suite (macOS + Linux). SAMPLEWORKS_CI=1 skips the groups that need a
   # real audio device (see Tests/TestRunner.cpp).
   # ============================================================================
   test:
@@ -353,17 +353,17 @@ jobs:
           fi
 
       - name: Build tests
-        run: cmake --build build --config Release --target WaveEditTests --parallel 2
+        run: cmake --build build --config Release --target SampleWorksTests --parallel 2
 
       - name: Run tests
         shell: bash
         env:
-          WAVEEDIT_CI: '1'
+          SAMPLEWORKS_CI: '1'
         run: |
-          RUNNER="build/WaveEditTests_artefacts/Release/WaveEditTests"
+          RUNNER="build/SampleWorksTests_artefacts/Release/SampleWorksTests"
           if [ ! -x "$RUNNER" ]; then
             echo "::error::test runner not found at $RUNNER"
-            find build -type f -name "WaveEditTests*"
+            find build -type f -name "SampleWorksTests*"
             exit 1
           fi
           if [ "$RUNNER_OS" = "Linux" ]; then

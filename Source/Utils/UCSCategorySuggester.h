@@ -2,7 +2,7 @@
   ==============================================================================
 
     UCSCategorySuggester.h
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     This program is free software: you can redistribute it and/or modify
@@ -20,7 +20,7 @@
 #include <vector>
 
 /**
- * UCS Category Suggester for WaveEdit.
+ * UCS Category Suggester for SampleWorks.
  *
  * Analyzes filenames, descriptions, and keywords to suggest appropriate
  * Universal Category System (UCS) categories and subcategories.

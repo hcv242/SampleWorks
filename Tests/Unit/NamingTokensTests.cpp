@@ -2,7 +2,7 @@
   ==============================================================================
 
     NamingTokensTests.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     Tests for the shared filename-template substitution helper (Finding #24):
@@ -46,7 +46,7 @@ public:
     }
 
 private:
-    using Token = waveedit::NamingTokens::Token;
+    using Token = sampleworks::NamingTokens::Token;
 
     void testRegionExportTokens()
     {
@@ -58,11 +58,11 @@ private:
             { "{N}", "003" },
         };
 
-        expectEquals(waveedit::NamingTokens::substitute("{basename}", tokens), juce::String("drums"));
-        expectEquals(waveedit::NamingTokens::substitute("{region}", tokens), juce::String("Verse"));
-        expectEquals(waveedit::NamingTokens::substitute("{index}", tokens), juce::String("3"));
-        expectEquals(waveedit::NamingTokens::substitute("{N}", tokens), juce::String("003"));
-        expectEquals(waveedit::NamingTokens::substitute("{basename}_{region}_{N}", tokens),
+        expectEquals(sampleworks::NamingTokens::substitute("{basename}", tokens), juce::String("drums"));
+        expectEquals(sampleworks::NamingTokens::substitute("{region}", tokens), juce::String("Verse"));
+        expectEquals(sampleworks::NamingTokens::substitute("{index}", tokens), juce::String("3"));
+        expectEquals(sampleworks::NamingTokens::substitute("{N}", tokens), juce::String("003"));
+        expectEquals(sampleworks::NamingTokens::substitute("{basename}_{region}_{N}", tokens),
                      juce::String("drums_Verse_003"));
     }
 
@@ -80,33 +80,33 @@ private:
             { "{preset}", "Broadcast Ready" },
         };
 
-        expectEquals(waveedit::NamingTokens::substitute("{filename}", tokens), juce::String("song"));
-        expectEquals(waveedit::NamingTokens::substitute("{ext}", tokens), juce::String("wav"));
-        expectEquals(waveedit::NamingTokens::substitute("{date}", tokens), juce::String("2026-01-12"));
-        expectEquals(waveedit::NamingTokens::substitute("{time}", tokens), juce::String("14-30-45"));
-        expectEquals(waveedit::NamingTokens::substitute("{index:03}", tokens), juce::String("007"));
-        expectEquals(waveedit::NamingTokens::substitute("{index}", tokens), juce::String("7"));
-        expectEquals(waveedit::NamingTokens::substitute("{preset}", tokens), juce::String("Broadcast Ready"));
-        expectEquals(waveedit::NamingTokens::substitute("{preset}_{filename}_{index:03}", tokens),
+        expectEquals(sampleworks::NamingTokens::substitute("{filename}", tokens), juce::String("song"));
+        expectEquals(sampleworks::NamingTokens::substitute("{ext}", tokens), juce::String("wav"));
+        expectEquals(sampleworks::NamingTokens::substitute("{date}", tokens), juce::String("2026-01-12"));
+        expectEquals(sampleworks::NamingTokens::substitute("{time}", tokens), juce::String("14-30-45"));
+        expectEquals(sampleworks::NamingTokens::substitute("{index:03}", tokens), juce::String("007"));
+        expectEquals(sampleworks::NamingTokens::substitute("{index}", tokens), juce::String("7"));
+        expectEquals(sampleworks::NamingTokens::substitute("{preset}", tokens), juce::String("Broadcast Ready"));
+        expectEquals(sampleworks::NamingTokens::substitute("{preset}_{filename}_{index:03}", tokens),
                      juce::String("Broadcast Ready_song_007"));
     }
 
     void testAudioFormatTokens()
     {
         std::vector<Token> tokens;
-        waveedit::NamingTokens::addAudioFormatTokens(tokens, 48000, 24, 2);
+        sampleworks::NamingTokens::addAudioFormatTokens(tokens, 48000, 24, 2);
 
-        expectEquals(waveedit::NamingTokens::substitute("{samplerate}", tokens), juce::String("48000"));
-        expectEquals(waveedit::NamingTokens::substitute("{bitdepth}", tokens), juce::String("24"));
-        expectEquals(waveedit::NamingTokens::substitute("{channels}", tokens), juce::String("2"));
-        expectEquals(waveedit::NamingTokens::substitute("{samplerate}_{bitdepth}_{channels}", tokens),
+        expectEquals(sampleworks::NamingTokens::substitute("{samplerate}", tokens), juce::String("48000"));
+        expectEquals(sampleworks::NamingTokens::substitute("{bitdepth}", tokens), juce::String("24"));
+        expectEquals(sampleworks::NamingTokens::substitute("{channels}", tokens), juce::String("2"));
+        expectEquals(sampleworks::NamingTokens::substitute("{samplerate}_{bitdepth}_{channels}", tokens),
                      juce::String("48000_24_2"));
 
         // Unknown/unreadable-file fallback: 0 renders as the literal "0", not
         // left unexpanded.
         std::vector<Token> zeroTokens;
-        waveedit::NamingTokens::addAudioFormatTokens(zeroTokens, 0, 0, 0);
-        expectEquals(waveedit::NamingTokens::substitute("{samplerate}_{bitdepth}_{channels}", zeroTokens),
+        sampleworks::NamingTokens::addAudioFormatTokens(zeroTokens, 0, 0, 0);
+        expectEquals(sampleworks::NamingTokens::substitute("{samplerate}_{bitdepth}_{channels}", zeroTokens),
                      juce::String("0_0_0"));
     }
 
@@ -117,11 +117,11 @@ private:
         };
 
         // A token literally not recognised by any system.
-        expectEquals(waveedit::NamingTokens::substitute("{basename}_{nonsense}", tokens),
+        expectEquals(sampleworks::NamingTokens::substitute("{basename}_{nonsense}", tokens),
                      juce::String("drums_{nonsense}"));
 
         // A token this call site simply did not supply (e.g. {region} omitted).
-        expectEquals(waveedit::NamingTokens::substitute("{basename}_{region}", tokens),
+        expectEquals(sampleworks::NamingTokens::substitute("{basename}_{region}", tokens),
                      juce::String("drums_{region}"));
     }
 
@@ -133,13 +133,13 @@ private:
         };
 
         std::vector<Token> tokens7 = { { "{index:03}", padded(7) } };
-        expectEquals(waveedit::NamingTokens::substitute("{index:03}", tokens7), juce::String("007"));
+        expectEquals(sampleworks::NamingTokens::substitute("{index:03}", tokens7), juce::String("007"));
 
         std::vector<Token> tokens123 = { { "{index:03}", padded(123) } };
-        expectEquals(waveedit::NamingTokens::substitute("{index:03}", tokens123), juce::String("123"));
+        expectEquals(sampleworks::NamingTokens::substitute("{index:03}", tokens123), juce::String("123"));
 
         std::vector<Token> tokens5 = { { "{index:03}", padded(5) } };
-        expectEquals(waveedit::NamingTokens::substitute("{index:03}", tokens5), juce::String("005"));
+        expectEquals(sampleworks::NamingTokens::substitute("{index:03}", tokens5), juce::String("005"));
     }
 };
 

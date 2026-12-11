@@ -10,7 +10,7 @@
 #include "ThemeManager.h"
 #include "UIConstants.h"
 
-#if WAVEEDIT_HAVE_LAME
+#if SAMPLEWORKS_HAVE_LAME
 #include "Audio/LameMP3AudioFormat.h"
 #endif
 
@@ -32,7 +32,7 @@ std::optional<SaveAsOptionsPanel::SaveSettings> SaveAsOptionsPanel::showDialog(
     juce::DialogWindow::LaunchOptions options;
     options.content.setNonOwned(content.get());  // Don't transfer ownership - prevents use-after-free
     options.dialogTitle = "Save Audio File As";
-    options.dialogBackgroundColour = waveedit::ThemeManager::getInstance().getCurrent().background;
+    options.dialogBackgroundColour = sampleworks::ThemeManager::getInstance().getCurrent().background;
     options.escapeKeyTriggersCloseButton = true;
     options.useNativeTitleBar = true;
     options.resizable = false;
@@ -77,7 +77,7 @@ SaveAsOptionsPanel::SaveAsOptionsPanel(double sourceSampleRate, int sourceChanne
 
     // Folder location display (colour applied in applyTheme())
     m_folderLocationLabel.setJustificationType(juce::Justification::centredLeft);
-    m_folderLocationLabel.setFont(waveedit::ui::smallFont());
+    m_folderLocationLabel.setFont(sampleworks::ui::smallFont());
     m_folderLocationLabel.setText("Save to: " + m_targetDirectory.getFullPathName(), juce::dontSendNotification);
     addAndMakeVisible(m_folderLocationLabel);
 
@@ -89,7 +89,7 @@ SaveAsOptionsPanel::SaveAsOptionsPanel(double sourceSampleRate, int sourceChanne
     m_formatDropdown.addItem("WAV (Uncompressed)", 1);
     m_formatDropdown.addItem("FLAC (Lossless)", 2);
     m_formatDropdown.addItem("OGG Vorbis (Lossy)", 3);
-#if WAVEEDIT_HAVE_LAME
+#if SAMPLEWORKS_HAVE_LAME
     // MP3 encoding via bundled LAME (juce::MP3AudioFormat is decode-only).
     m_formatDropdown.addItem("MP3 (Lossy)", 4);
 #endif
@@ -185,7 +185,7 @@ SaveAsOptionsPanel::SaveAsOptionsPanel(double sourceSampleRate, int sourceChanne
 
     // Preview label (colour applied in applyTheme())
     m_previewLabel.setJustificationType(juce::Justification::centred);
-    m_previewLabel.setFont(waveedit::ui::smallFont().withStyle(juce::Font::italic));
+    m_previewLabel.setFont(sampleworks::ui::smallFont().withStyle(juce::Font::italic));
     addAndMakeVisible(m_previewLabel);
 
     // Action buttons
@@ -198,7 +198,7 @@ SaveAsOptionsPanel::SaveAsOptionsPanel(double sourceSampleRate, int sourceChanne
     addAndMakeVisible(m_cancelButton);
 
     // Theme integration: subscribe + apply current theme.
-    waveedit::ThemeManager::getInstance().addChangeListener(this);
+    sampleworks::ThemeManager::getInstance().addChangeListener(this);
     applyTheme();
 
     // Initial UI state
@@ -210,12 +210,12 @@ SaveAsOptionsPanel::SaveAsOptionsPanel(double sourceSampleRate, int sourceChanne
 
 SaveAsOptionsPanel::~SaveAsOptionsPanel()
 {
-    waveedit::ThemeManager::getInstance().removeChangeListener(this);
+    sampleworks::ThemeManager::getInstance().removeChangeListener(this);
 }
 
 void SaveAsOptionsPanel::changeListenerCallback(juce::ChangeBroadcaster* source)
 {
-    if (source == &waveedit::ThemeManager::getInstance())
+    if (source == &sampleworks::ThemeManager::getInstance())
     {
         applyTheme();
         repaint();
@@ -224,7 +224,7 @@ void SaveAsOptionsPanel::changeListenerCallback(juce::ChangeBroadcaster* source)
 
 void SaveAsOptionsPanel::applyTheme()
 {
-    const auto& theme = waveedit::ThemeManager::getInstance().getCurrent();
+    const auto& theme = sampleworks::ThemeManager::getInstance().getCurrent();
 
     m_folderLocationLabel.setColour(juce::Label::textColourId, theme.textMuted);
     m_previewLabel.setColour(juce::Label::textColourId, theme.textMuted);
@@ -296,10 +296,10 @@ SaveAsOptionsPanel::SaveSettings SaveAsOptionsPanel::getSettings() const
 
 bool SaveAsOptionsPanel::isMP3EncoderAvailable()
 {
-#if WAVEEDIT_HAVE_LAME
+#if SAMPLEWORKS_HAVE_LAME
     // LAME is compiled and linked. Verify the real encoder can build a writer --
     // this guards against a broken dylib being swapped in (LGPL dynamic linking).
-    waveedit::LameMP3AudioFormat mp3Format;
+    sampleworks::LameMP3AudioFormat mp3Format;
 
     // Heap-allocated: on success the writer takes ownership of the stream.
     std::unique_ptr<juce::OutputStream> dummyStream = std::make_unique<juce::MemoryOutputStream>();
@@ -321,7 +321,7 @@ bool SaveAsOptionsPanel::isMP3EncoderAvailable()
 #else
     // Built without LAME: MP3 export is unavailable (the format option is also
     // hidden in the dropdown, so this is a defensive fallback only).
-    DBG("MP3 encoder not compiled in (WAVEEDIT_HAVE_LAME undefined)");
+    DBG("MP3 encoder not compiled in (SAMPLEWORKS_HAVE_LAME undefined)");
     return false;
 #endif
 }
@@ -432,7 +432,7 @@ void SaveAsOptionsPanel::resized()
 
 void SaveAsOptionsPanel::paint(juce::Graphics& g)
 {
-    const auto& theme = waveedit::ThemeManager::getInstance().getCurrent();
+    const auto& theme = sampleworks::ThemeManager::getInstance().getCurrent();
     g.fillAll(theme.background);
 
     // Draw separator line above the action-button row (position set in resized()).

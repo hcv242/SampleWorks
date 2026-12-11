@@ -90,7 +90,7 @@ public:
     void clear();
 
     /**
-     * Creates default BWF metadata for WaveEdit files
+     * Creates default BWF metadata for SampleWorks files
      * @param description Optional file description
      * @return BWFMetadata with default ZQ SFX originator info
      */

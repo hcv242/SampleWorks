@@ -2,7 +2,7 @@
   ==============================================================================
 
     RegionUndoActions.h
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2025 ZQ SFX
 
     This program is free software: you can redistribute it and/or modify
@@ -12,7 +12,7 @@
 
     Umbrella header for region undo actions.
 
-    This file used to contain every region undo action in WaveEdit
+    This file used to contain every region undo action in SampleWorks
     (~960 lines). Per CLAUDE.md §7.5 it has been split per sub-domain:
 
       - RegionLifecycleUndoActions.h  — Add, Delete, Rename, BatchRename,

@@ -2,7 +2,7 @@
   ==============================================================================
 
     AIFFRoundTripTests.cpp
-    WaveEdit - Professional Audio Editor
+    SampleWorks (based on WaveEdit by ZQ SFX)
     Copyright (C) 2026 ZQ SFX
 
     Integration tests for AIFF (.aif/.aiff) open + save support. AIFF is
@@ -25,7 +25,7 @@ namespace
 juce::File makeTempFile(const juce::String& name)
 {
     return juce::File::getSpecialLocation(juce::File::tempDirectory)
-        .getChildFile("WaveEditAIFFTests")
+        .getChildFile("SampleWorksAIFFTests")
         .getChildFile(name);
 }
 
