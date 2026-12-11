@@ -16,6 +16,7 @@
   ==============================================================================
 */
 
+#include "../Audio/LegacyAudioFormat.h"
 #include "BatchDSPOps.h"
 #include <juce_audio_formats/juce_audio_formats.h>
 #include "../Audio/AudioProcessor.h"
@@ -224,6 +225,7 @@ bool renderPreview(const juce::File& file,
 {
     juce::AudioFormatManager formatManager;
     formatManager.registerBasicFormats();
+    sampleworks::registerLegacyFormats(formatManager);
 
     std::unique_ptr<juce::AudioFormatReader> reader(formatManager.createReaderFor(file));
     if (reader == nullptr || reader->sampleRate <= 0.0)

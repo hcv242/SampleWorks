@@ -8,6 +8,7 @@
   ==============================================================================
 */
 
+#include "../Audio/LegacyAudioFormat.h"
 #include "BatchJob.h"
 #include "BatchDSPOps.h"
 #include "../Audio/AudioProcessor.h"
@@ -161,6 +162,7 @@ bool BatchJob::loadInputFile(std::function<bool(float, const juce::String&)>& pr
     // Create audio format reader
     juce::AudioFormatManager formatManager;
     formatManager.registerBasicFormats();
+    sampleworks::registerLegacyFormats(formatManager);
 
     std::unique_ptr<juce::AudioFormatReader> reader(
         formatManager.createReaderFor(m_inputFile));
@@ -518,6 +520,7 @@ bool BatchJob::saveOutputFile(std::function<bool(float, const juce::String&)>& p
     // Create writer
     juce::AudioFormatManager formatManager;
     formatManager.registerBasicFormats();
+    sampleworks::registerLegacyFormats(formatManager);
 
     std::unique_ptr<juce::AudioFormat> format;
     int bitsPerSample = m_settings.outputFormat.bitDepth > 0

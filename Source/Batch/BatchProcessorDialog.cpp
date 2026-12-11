@@ -8,6 +8,7 @@
   ==============================================================================
 */
 
+#include "../Audio/LegacyAudioFormat.h"
 #include "BatchProcessorDialog.h"
 #include "BatchInputFilter.h"
 #include "../UI/UIConstants.h"
@@ -747,6 +748,7 @@ BatchFileInfo BatchProcessorDialog::getFileInfo(const juce::File& file)
     // Try to get audio info
     juce::AudioFormatManager formatManager;
     formatManager.registerBasicFormats();
+    sampleworks::registerLegacyFormats(formatManager);
 
     std::unique_ptr<juce::AudioFormatReader> reader(
         formatManager.createReaderFor(file));

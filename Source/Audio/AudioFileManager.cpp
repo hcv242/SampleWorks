@@ -14,6 +14,8 @@
 */
 
 #include "AudioFileManager.h"
+#include "LegacyAudioFormat.h"
+#include "../Utils/InstrumentImporter.h"
 
 #if SAMPLEWORKS_HAVE_LAME
 #include "LameMP3AudioFormat.h"
@@ -28,6 +30,7 @@ AudioFileManager::AudioFileManager()
     // already added it, and a second registration trips a duplicate-format assert
     // and shadows our LAME encoder in the write-format lookup.
     m_formatManager.registerBasicFormats();
+    sampleworks::registerLegacyFormats(m_formatManager);   // VOC, AU, 8SVX, SD2, VOX, ...
 
     // NOTE: MP3 ENCODING is handled directly by sampleworks::LameMP3AudioFormat in
     // saveAudioFile() (JUCE's MP3 writer is a stub), so it is intentionally NOT
@@ -147,16 +150,26 @@ static const char* const OPENABLE_EXTENSIONS =
     "wav;flac;mp3;ogg;aif;aiff";
 #endif
 
-juce::String AudioFileManager::getSupportedExtensions()
+juce::StringArray AudioFileManager::getAudioExtensions()
 {
     auto extensions = juce::StringArray::fromTokens(OPENABLE_EXTENSIONS, ";", {});
+    extensions.addArray(sampleworks::legacyAudioExtensions());
+    return extensions;
+}
+
+juce::String AudioFileManager::getSupportedExtensions()
+{
+    auto extensions = getAudioExtensions();
+    extensions.addArray(sampleworks::InstrumentImporter::getExtensions());
+    extensions.removeDuplicates(true);
     return "*." + extensions.joinIntoString(";*.");
 }
 
 bool AudioFileManager::isSupportedAudioFile(const juce::File& file)
 {
     // hasFileExtension accepts a semicolon-separated list, case-insensitively.
-    return file.hasFileExtension(OPENABLE_EXTENSIONS);
+    return file.hasFileExtension(getAudioExtensions().joinIntoString(";"))
+        || sampleworks::InstrumentImporter::isInstrumentFile(file);
 }
 
 bool AudioFileManager::canWriteFormat(const juce::String& extension)

@@ -119,6 +119,9 @@ public:
      */
     bool isValidAudioFile(const juce::File& file);
 
+    /** Extensions that open as a single audio file (no instrument files). */
+    static juce::StringArray getAudioExtensions();
+
     /**
      * Wildcard filter of formats SampleWorks can OPEN (decode).
      * Platform-dependent: includes *.m4a on macOS (CoreAudio decode, read-only).

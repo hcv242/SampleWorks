@@ -191,6 +191,10 @@ public:
     void setSaveAsParent(juce::Component* parent) { m_saveAsParent = parent; }
 
 private:
+    /** Opens a sampler instrument through ConvertWithMoss (see
+        InstrumentImporter); false if `file` is not one. */
+    bool openInstrumentIfNeeded(const juce::File& file);
+
     /** Rewrites the document's own file in its on-disk format; clears its auto-saves. */
     bool writeInPlace(Document* doc);
 

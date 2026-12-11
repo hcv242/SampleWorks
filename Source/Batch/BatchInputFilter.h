@@ -28,13 +28,15 @@ namespace sampleworks
  */
 inline juce::String batchInputWildcard()
 {
-    return AudioFileManager::getSupportedExtensions();
+    // Single audio files only: sampler instruments (.gig, .nki, ...) are
+    // unpacked into many samples, which the batch processor does not do.
+    return "*." + AudioFileManager::getAudioExtensions().joinIntoString(";*.");
 }
 
 /** True if the file's extension is accepted as batch-processor input. */
 inline bool isBatchInputFile(const juce::File& file)
 {
-    return AudioFileManager::isSupportedAudioFile(file);
+    return file.hasFileExtension(AudioFileManager::getAudioExtensions().joinIntoString(";"));
 }
 
 } // namespace sampleworks

@@ -14,6 +14,7 @@
 */
 
 #include "AudioEngine.h"
+#include "LegacyAudioFormat.h"
 #include "AudioEngineMemorySource.h"
 #include "../Automation/AutomationManager.h"
 #include "../UI/SpectrumAnalyzer.h"
@@ -40,6 +41,7 @@ AudioEngine::AudioEngine()
 {
     // Register basic audio formats (WAV, FLAC, OGG, MP3)
     m_formatManager.registerBasicFormats();
+    sampleworks::registerLegacyFormats(m_formatManager);   // VOC, AU, 8SVX, SD2, VOX, ...
 
     // Listen for transport source changes
     m_transportSource.addChangeListener(this);

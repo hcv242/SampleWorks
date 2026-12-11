@@ -8,6 +8,7 @@
   ==============================================================================
 */
 
+#include "../Audio/LegacyAudioFormat.h"
 #include "BatchProcessorSettings.h"
 #include "../Utils/NamingTokens.h"
 #include <juce_audio_formats/juce_audio_formats.h>
@@ -286,6 +287,7 @@ juce::StringArray BatchProcessorSettings::findSourceOverwriteCollisions(
     // file only).
     juce::AudioFormatManager formatManager;
     formatManager.registerBasicFormats();
+    sampleworks::registerLegacyFormats(formatManager);
 
     for (int i = 0; i < inputFiles.size(); ++i)
     {

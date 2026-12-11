@@ -6,7 +6,9 @@ SampleWorks is a full audio file editor for macOS, Windows, and Linux, built for
 samples: finding and setting seamless loops, repitching notes the way a sampler does, and
 saving WAVs whose loops and root note samplers read. Around that it is a complete wave
 editor in the style of Sound Forge, editing one file at a time with sample accuracy and a
-shortcut for every action. It opens WAV, AIFF, FLAC, MP3, OGG, and M4A. Built with JUCE.
+shortcut for every action. It opens WAV, AIFF, FLAC, MP3, OGG and M4A, old formats such as
+VOC, AU, 8SVX, SD2 and VOX, and sampler instruments such as GigaStudio, Kontakt and
+SoundFont (see [Formats](#formats)). Built with JUCE.
 
 SampleWorks is based on [WaveEdit](https://github.com/themightyzq/WaveEdit) by ZQ SFX
 (see [Credits](#credits)).
@@ -29,8 +31,10 @@ The binaries are unsigned on every platform:
   "Run anyway".
 - Linux: `chmod +x SampleWorks` and run it.
 
-Each build bundles the LAME MP3 encoder, SoundTouch, libFLAC, and Ogg Vorbis, so no extra
-libraries are needed.
+Each build bundles the LAME MP3 encoder, SoundTouch, libFLAC, Ogg Vorbis and libsndfile, so no
+extra libraries are needed. Opening sampler instruments needs the free
+[ConvertWithMoss](https://github.com/git-moss/ConvertWithMoss/releases) installed (see
+[Formats](#formats)).
 
 SampleWorks keeps its settings, keymaps, plugin scan cache, batch presets, and autosave files
 in one folder, so removing that folder plus the app is a complete uninstall:
@@ -42,7 +46,7 @@ in one folder, so removing that folder plus the app is a complete uninstall:
 ## Use
 
 1. Open a file: drag and drop it onto the window, press `Cmd+O`, or double-click a
-   WAV/AIFF/FLAC/OGG/MP3 file with SampleWorks set as the handler ("Open With -> SampleWorks").
+   supported file (see [Formats](#formats)) with SampleWorks set as the handler ("Open With -> SampleWorks").
    On macOS, M4A/AAC files open too, read only; saving one re-encodes to WAV, AIFF, FLAC,
    OGG, or MP3. Each open file is its own tab in one window.
 2. Select audio by clicking and dragging on the waveform.
@@ -138,6 +142,30 @@ processing, regions, markers, and plugins) are listed inside the app: press `Cmd
 the shortcut reference, or `Cmd+,` and go to the Keyboard Shortcuts tab to remap any of them.
 
 ![SampleWorks main window](Docs/screenshots/01-main-window.png)
+
+## Formats
+
+**Audio files** open directly:
+
+| Format | Extensions | Saves back |
+|---|---|---|
+| WAV (with smpl loops, BWF, iXML), AIFF, FLAC, Ogg Vorbis | .wav .aif .aiff .flac .ogg | Yes |
+| MP3 | .mp3 | Yes (LAME) |
+| AAC/ALAC (macOS) | .m4a | No |
+| Creative Voice, Sun/NeXT, Amiga IFF/8SVX, Sound Designer II, CAF, Wave64, RF64, AVR, Psion WVE, Ensoniq PARIS, MIDI Sample Dump, FastTracker XI, IRCAM, NIST Sphere, HTK, Matlab, PVF, compressed AIFC | .voc .au .snd .iff .8svx .svx .sd2 .caf .w64 .rf64 .avr .wve .paf .sds .xi .sf .ircam .nist .sph .htk .mat .pvf .aifc | No (read by [libsndfile](https://libsndfile.github.io/libsndfile/)) |
+| Dialogic/OKI VOX ADPCM (headerless) | .vox | No; read at 8000 Hz mono |
+
+Files that are not saved back in their own format are saved as WAV, AIFF, FLAC, OGG or MP3.
+
+**Sampler instruments and monoliths** -- GigaStudio .gig, Kontakt .nki/.nkm (including
+monoliths) and .ncw, SoundFont .sf2, DLS, SFZ, Logic EXS24, Akai (S900 to Z8, MPC), E-mu,
+Roland, Ensoniq, Kurzweil, Casio FZ, Fairlight and Korg disk images and programs, and the
+other formats [ConvertWithMoss](https://github.com/git-moss/ConvertWithMoss) reads -- open
+through ConvertWithMoss by Jürgen Moßgraber (LGPL-3.0). It is a separate program: install it
+once; SampleWorks finds it in Applications (or asks where it is). Opening an instrument
+extracts every sample, with its loop, as a WAV file into an "<instrument> samples" folder next
+to it, and opens up to 32 of them. Disk images used by several samplers (.img, .iso, .hfe)
+ask which sampler they are from.
 
 ## Keyboard shortcuts
 
@@ -402,6 +430,9 @@ SampleWorks links two LGPL libraries, whose upstream licence texts are included 
 `ThirdPartyLicenses/` (GPL-3.0-or-later permits linking LGPL code):
 - SoundTouch -- LGPL-2.1-or-later -- `ThirdPartyLicenses/SoundTouch-COPYING.txt`
 - LAME -- LGPL-2.0-or-later -- `ThirdPartyLicenses/LAME-COPYING.txt`
+- libsndfile -- LGPL-2.1-or-later -- `ThirdPartyLicenses/libsndfile-COPYING.txt`
+- ConvertWithMoss (LGPL-3.0) is not bundled: it is a separate program SampleWorks runs if it
+  is installed.
 
 Original WaveEdit: ZQ SFX, https://www.zq-sfx.com.
 

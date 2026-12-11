@@ -14,6 +14,7 @@
 */
 
 #include "FileController.h"
+#include "../Utils/InstrumentImporter.h"
 #include "../Utils/AutoSaveRecovery.h"
 #include "../Utils/Settings.h"
 #include "../UI/ErrorDialog.h"
@@ -108,6 +109,9 @@ void FileController::openFile(juce::Component* /*parent*/)
                     // Remember the directory for next time
                     Settings::getInstance().setLastFileDirectory(file.getParentDirectory());
 
+                    if (openInstrumentIfNeeded(file))
+                        continue;
+
                     // Use DocumentManager to open files (supports multiple tabs)
                     auto* newDoc = m_documentManager.openDocument(file);
                     if (newDoc)
@@ -173,6 +177,9 @@ void FileController::loadFile(const juce::File& file, juce::Component* /*parent*
             "OK");
         return;
     }
+
+    if (openInstrumentIfNeeded(file))
+        return;
 
     // Validate the file first
     AudioFileInfo info;
@@ -555,6 +562,26 @@ bool FileController::confirmDiscardChanges()
 }
 
 //==============================================================================
+bool FileController::openInstrumentIfNeeded(const juce::File& file)
+{
+    // Sampler instruments and monoliths (.gig, Kontakt, SoundFont, Akai and
+    // E-mu images, ...) are unpacked by ConvertWithMoss into WAV samples,
+    // which then open like any other file.
+    if (! sampleworks::InstrumentImporter::isInstrumentFile(file)
+        || AudioFileManager::getAudioExtensions().contains(file.getFileExtension().substring(1), true))
+        return false;
+
+    Settings::getInstance().addRecentFile(file);
+    sampleworks::InstrumentImporter::import(file, [this](const juce::Array<juce::File>& samples)
+    {
+        for (const auto& sample : samples)
+            if (auto* doc = m_documentManager.openDocument(sample))
+                juce::ignoreUnused(doc);
+    });
+    return true;
+}
+
+//==============================================================================
 void FileController::handleFileDrop(const juce::StringArray& files, juce::Component* /*parent*/)
 {
     if (files.isEmpty())
@@ -573,6 +600,9 @@ void FileController::handleFileDrop(const juce::StringArray& files, juce::Compon
         {
             // Remember the directory for next time
             Settings::getInstance().setLastFileDirectory(file.getParentDirectory());
+
+            if (openInstrumentIfNeeded(file))
+                continue;
 
             auto* newDoc = m_documentManager.openDocument(file);
             if (newDoc)

@@ -36,7 +36,9 @@ add_subdirectory(JUCE)
 
 # Formats SampleWorks can open, registered with the OS below. m4a decoding is
 # CoreAudio-only (open-only, no encoder), so it is advertised on macOS only.
-set(SAMPLEWORKS_DOCUMENT_EXTENSIONS wav flac ogg mp3 aif aiff)
+set(SAMPLEWORKS_DOCUMENT_EXTENSIONS wav flac ogg mp3 aif aiff
+    voc au snd iff 8svx svx sd2 caf w64 rf64 avr wve sds aifc vox
+    gig nki nkm sf2 dls sfz exs akp)
 if(APPLE)
     list(APPEND SAMPLEWORKS_DOCUMENT_EXTENSIONS m4a)
 endif()
@@ -613,6 +615,15 @@ else()
     set(SAMPLEWORKS_MP3_ENABLED FALSE CACHE INTERNAL "")
 endif()
 
+# Old-school formats (VOC, AU, 8SVX, SD2, VOX, ...) via libsndfile, built from
+# source; and sampler instruments (.gig, Kontakt, SoundFont, ...) opened
+# through the external ConvertWithMoss program.
+include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/LibSndFile.cmake")
+sampleworks_use_sndfile(SampleWorks PRIVATE)
+target_sources(SampleWorks PRIVATE
+    Source/Utils/InstrumentImporter.cpp
+    Source/Utils/InstrumentImporter.h)
+
 # ============================================================================
 # Bundle SoundTouch (LGPL-2.1) for time-stretch / pitch-shift DSP
 # ============================================================================
@@ -1077,6 +1088,12 @@ if(SAMPLEWORKS_BUILD_TESTS)
         target_link_libraries(SampleWorksCore PUBLIC ${LAME_LIBRARY})
         target_compile_definitions(SampleWorksCore PUBLIC SAMPLEWORKS_HAVE_LAME=1)
     endif()
+
+    # Old-school formats + instrument import (mirrors the app target).
+    sampleworks_use_sndfile(SampleWorksCore PUBLIC)
+    target_sources(SampleWorksCore PRIVATE
+        Source/Utils/InstrumentImporter.cpp
+        Source/Utils/InstrumentImporter.h)
 
     # Preprocessor definitions for SampleWorksCore
     target_compile_definitions(SampleWorksCore
