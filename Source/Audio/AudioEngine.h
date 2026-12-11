@@ -778,6 +778,7 @@ private:
     /** Plays an AudioBuffer (edited or freshly decoded audio). Defined in
         AudioEngineMemorySource.h, which only the engine's .cpp files need. */
     class MemoryAudioSource;
+    friend class MemorySourceLoopTests;   // tests the in-memory loop range
 
     //==============================================================================
     // Private Members
@@ -801,6 +802,11 @@ private:
 
     // Audio device output rate (captured in audioDeviceAboutToStart). May differ
     // from the file rate; the position-driven FadeProcessor needs both.
+    /** Pass the loop points to the in-memory sources (they loop exactly). */
+    void applyLoopRangeToSources();
+    /** True when the playing source wraps at the loop end itself. */
+    bool sourceLoopsItself() const;
+
     std::atomic<double> m_deviceSampleRate{44100.0};
     // Start of the current preview region in FILE seconds (the selection start).
     // The fade preview measures its position relative to this, independent of

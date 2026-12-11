@@ -116,11 +116,18 @@ void AudioEngine::MemoryAudioSource::getNextAudioBlock(const juce::AudioSourceCh
         return;
     }
 
-    // Fill the block; when looping, carry on from the start of the buffer
-    // inside the same block, so the loop wraps at its exact last sample.
-    // (It used to stop the block short at the end and wrap only on the
-    // next block, leaving a gap of silence at every loop.)
+    // Fill the block; when looping, carry on from the loop start (the loop
+    // range, else the buffer start) inside the same block, so the loop wraps
+    // at its exact last sample and the resampler downstream sees one
+    // continuous stream. (It used to stop the block short at the end and wrap
+    // only on the next block, leaving a gap of silence at every loop.)
     const juce::int64 length = src.getNumSamples();
+    const bool looping = m_isLooping.load();
+    const juce::int64 rangeStart = m_loopStartSample.load();
+    const juce::int64 rangeEnd = m_loopEndSample.load();
+    const bool useRange = looping && rangeStart >= 0 && rangeEnd > rangeStart && rangeEnd <= length;
+    const juce::int64 playEnd = useRange ? rangeEnd : length;
+    const juce::int64 wrapTo = useRange ? rangeStart : 0;
     const int sourceChannels = src.getNumChannels();
     const int outputChannels = bufferToFill.buffer->getNumChannels();
     juce::int64 position = m_readPosition.load();
@@ -128,15 +135,25 @@ void AudioEngine::MemoryAudioSource::getNextAudioBlock(const juce::AudioSourceCh
 
     while (written < bufferToFill.numSamples)
     {
-        if (position >= length)
+        // Wrap at the loop end. Audio before the loop start (a note's attack)
+        // plays through on the way in; after the first pass only the loop
+        // repeats.
+        if (position >= playEnd)
         {
-            if (! m_isLooping)
-                break;
-            position = 0;
+            if (! looping)
+            {
+                if (position >= length)
+                    break;
+            }
+            else
+            {
+                position = wrapTo;
+            }
         }
 
+        const juce::int64 stopAt = looping ? playEnd : length;
         const int numSamples = static_cast<int>(std::min<juce::int64>(
-            bufferToFill.numSamples - written, length - position));
+            bufferToFill.numSamples - written, stopAt - position));
         const int destStart = bufferToFill.startSample + written;
 
         if (sourceChannels == 1 && outputChannels == 2)
@@ -156,6 +173,19 @@ void AudioEngine::MemoryAudioSource::getNextAudioBlock(const juce::AudioSourceCh
     }
 
     m_readPosition.store(position);
+}
+
+void AudioEngine::MemoryAudioSource::setLoopRange(double startSeconds, double endSeconds)
+{
+    if (m_sampleRate <= 0.0 || startSeconds < 0.0 || endSeconds <= startSeconds)
+    {
+        m_loopStartSample.store(-1);
+        m_loopEndSample.store(-1);
+        return;
+    }
+    // Round, not truncate: 900 / 44100 * 44100 is 899.99999...
+    m_loopStartSample.store(static_cast<juce::int64>(std::llround(startSeconds * m_sampleRate)));
+    m_loopEndSample.store(static_cast<juce::int64>(std::llround(endSeconds * m_sampleRate)));
 }
 
 void AudioEngine::MemoryAudioSource::setNextReadPosition(juce::int64 newPosition)

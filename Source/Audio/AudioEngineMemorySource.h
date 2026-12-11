@@ -44,6 +44,11 @@ public:
     bool isLooping() const override;
     void setLooping(bool shouldLoop) override;
 
+    /** While looping, wrap from @p endSeconds back to @p startSeconds (whole
+        samples of this source's rate) instead of from the buffer end to 0.
+        A negative or empty range clears it. Message thread. */
+    void setLoopRange(double startSeconds, double endSeconds);
+
 private:
     // H20/L1/M-H1 FIX: the playback buffer is held behind a shared_ptr that
     // is swapped by the message thread. setBuffer()/clear() perform the
@@ -57,7 +62,9 @@ private:
     std::atomic<juce::int64> m_bufferLength{0};  // mirrors m_buffer length for lock-free reads
     double m_sampleRate;
     std::atomic<juce::int64> m_readPosition;
-    bool m_isLooping;
+    std::atomic<bool> m_isLooping{false};
+    std::atomic<juce::int64> m_loopStartSample{-1};
+    std::atomic<juce::int64> m_loopEndSample{-1};
     juce::CriticalSection m_lock;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(MemoryAudioSource)

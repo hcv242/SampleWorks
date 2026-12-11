@@ -23,7 +23,7 @@
 class SamplerLoopsTests : public juce::UnitTest
 {
 public:
-    SamplerLoopsTests() : juce::UnitTest("SamplerLoops", "Regions") {}
+    SamplerLoopsTests() : juce::UnitTest("SamplerLoops", "RegionManager") {}
 
     void runTest() override
     {

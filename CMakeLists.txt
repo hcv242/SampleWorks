@@ -1193,6 +1193,7 @@ if(SAMPLEWORKS_BUILD_TESTS)
             Tests/Unit/AutomationLanesPanelRowIndexTests.cpp    # M16 row index
             Tests/Unit/RecordingEngineTests.cpp                 # M17/M18 recording
             Tests/Unit/TrimSilenceDialogTests.cpp               # Trim Silence settings + preview guard
+            Tests/Unit/MemorySourceLoopTests.cpp                # Exact in-memory loop range
             Tests/Unit/TimePitchDialogTests.cpp                 # TimePitch preview excerpt range
             Tests/Unit/PreviewSystemTests.cpp                   # shared preview helpers (region + fade gain)
             Tests/Unit/PluginChainPersistenceTests.cpp          # Plugin chain state persistence (XML/JSON + named presets)

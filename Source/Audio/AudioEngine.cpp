@@ -549,14 +549,32 @@ void AudioEngine::setLooping(bool shouldLoop)
 {
     m_isLooping.store(shouldLoop);
 
-    // Apply loop state to buffer source if currently playing from buffer
-    if (m_isPlayingFromBuffer.load() && m_bufferSource)
-    {
+    // Both in-memory sources follow the loop state (and loop range).
+    if (m_bufferSource)
         m_bufferSource->setLooping(shouldLoop);
-    }
+    if (m_previewBufferSource)
+        m_previewBufferSource->setLooping(shouldLoop);
 
     // Note: AudioFormatReaderSource doesn't directly support looping,
     // so we'll handle file-based looping by restarting playback when it ends
+}
+
+void AudioEngine::applyLoopRangeToSources()
+{
+    // Loop points are in the transport's own time: file time for the main
+    // buffer, excerpt time for an OFFLINE_BUFFER preview. Each source holds
+    // them as whole samples of its own rate.
+    const double start = m_loopStartTime.load();
+    const double end = m_loopEndTime.load();
+    if (m_bufferSource)
+        m_bufferSource->setLoopRange(start, end);
+    if (m_previewBufferSource)
+        m_previewBufferSource->setLoopRange(start, end);
+}
+
+bool AudioEngine::sourceLoopsItself() const
+{
+    return m_previewMode.load() == PreviewMode::OFFLINE_BUFFER || m_isPlayingFromBuffer.load();
 }
 
 bool AudioEngine::isLooping() const
@@ -570,6 +588,7 @@ void AudioEngine::setLoopPoints(double loopStart, double loopEnd)
 
     m_loopStartTime.store(loopStart);
     m_loopEndTime.store(loopEnd);
+    applyLoopRangeToSources();
 
     // Polls for a one-shot end flagged by the audio thread (serviceOneShotStop).
     if (!m_oneShotStopWatcher.isTimerRunning())
@@ -583,6 +602,7 @@ void AudioEngine::clearLoopPoints()
     m_loopStartTime.store(-1.0);
     m_loopEndTime.store(-1.0);
     m_oneShotStopWatcher.stopTimer();
+    applyLoopRangeToSources();
 }
 
 //==============================================================================
@@ -620,6 +640,12 @@ void AudioEngine::setPosition(double positionInSeconds)
     positionInSeconds = juce::jlimit(0.0, length, positionInSeconds);
 
     m_oneShotStopPending.store(false);
+    // The transport truncates seconds * rate to a sample: a position computed
+    // from a sample (900 / 44100) can come out as 899.999... and start one
+    // sample early. A quarter-sample nudge lands on the intended sample.
+    const double rate = m_sampleRate.load();
+    if (rate > 0.0 && positionInSeconds < length)
+        positionInSeconds += 0.25 / rate;
     m_transportSource.setPosition(positionInSeconds);
 }
 
@@ -902,7 +928,8 @@ void AudioEngine::audioDeviceIOCallbackWithContext(const float* const* /*inputCh
     }
     else
     {
-        // Get audio from the transport source
+        // Get audio from the transport source. While looping, the in-memory
+        // source wraps at the loop end itself (MemoryAudioSource loop range).
         juce::AudioSourceChannelInfo channelInfo(buffer);
         m_transportSource.getNextAudioBlock(channelInfo);
     }
@@ -931,16 +958,13 @@ void AudioEngine::audioDeviceIOCallbackWithContext(const float* const* /*inputCh
         double currentPos;
         PreviewMode mode = m_previewMode.load();
 
-        if (mode == PreviewMode::OFFLINE_BUFFER)
-        {
-            // Transport plays extracted buffer from 0, convert to FILE coordinates
-            currentPos = m_transportSource.getCurrentPosition() + getPreviewSelectionOffsetSeconds();
-        }
-        else
-        {
-            // Transport plays actual file, position is already in FILE coordinates
-            currentPos = m_transportSource.getCurrentPosition();
-        }
+        // Loop points are in the transport's own time: FILE time for file
+        // playback, the excerpt's time for an OFFLINE_BUFFER preview (every
+        // caller sets 0..excerpt length there). Adding the excerpt's file
+        // offset here made previews of an excerpt that does not start at the
+        // file start loop back early, by that offset.
+        juce::ignoreUnused(mode);
+        currentPos = m_transportSource.getCurrentPosition();
 
         // The transport reports its source read position, which runs ahead of
         // what has been output by the ResamplingAudioSource's fixed 3-sample
@@ -951,18 +975,14 @@ void AudioEngine::audioDeviceIOCallbackWithContext(const float* const* /*inputCh
         {
             if (m_isLooping.load())
             {
-                // Continuous looping mode (preview with loop enabled)
-                // Set transport position based on mode
-                if (mode == PreviewMode::OFFLINE_BUFFER)
-                {
-                    // For extracted buffer, loop back to start of buffer (0)
-                    m_transportSource.setPosition(0.0);
-                }
-                else
-                {
-                    // For file playback, loop back to FILE position
+                // Looping. Playback from memory (always, in practice) loops in
+                // the source itself, exactly at the loop end and without
+                // resetting the resampler -- jumping with setPosition here was
+                // up to a block late and, with the device at another rate than
+                // the file, glitched at every pass. Only a reader-based source
+                // still needs the jump.
+                if (! sourceLoopsItself())
                     m_transportSource.setPosition(loopStart);
-                }
             }
             else
             {
