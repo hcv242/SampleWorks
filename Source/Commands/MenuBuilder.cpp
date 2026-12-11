@@ -147,8 +147,6 @@ juce::PopupMenu MenuBuilder::getMenuForIndex(int menuIndex,
     }
     else if (menuIndex == 3) // Region menu
     {
-        // --- Create/Delete ---
-        menu.addSectionHeader("Create/Delete");
         menu.addCommandItem(context.commandManager, CommandIDs::regionAdd);
         menu.addCommandItem(context.commandManager, CommandIDs::regionDelete);
 
