@@ -18,6 +18,19 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 #include "../Audio/AudioEngine.h"
 
+/** A transport button: a minimal button background with its icon at the size
+    of the toolbar's other icons (JUCE's DrawableButton shrinks the icon to
+    half the button whenever it draws a background). */
+class TransportButton : public juce::DrawableButton
+{
+public:
+    using juce::DrawableButton::DrawableButton;
+    juce::Rectangle<float> getImageBounds() const override
+    {
+        return getLocalBounds().toFloat().reduced(4.0f, 5.0f);
+    }
+};
+
 /**
  * Compact single-row transport controls designed for the customizable toolbar.
  *
@@ -50,7 +63,9 @@ public:
 
     static constexpr int kPreferredHeight = 36;
     static constexpr int kPreferredWidth = 200;
-    static constexpr int kButtonSize = 24;
+    static constexpr int kButtonSize = 28;      // same cell as the toolbar's buttons
+    static constexpr int kButtonSpacing = 2;
+    static constexpr int kPreLabelSpacing = 6;
 
     /** Floor for transport button size when resized() must shrink the
      *  buttons to guarantee the time readout its minimum width (UX 18). */
@@ -206,6 +221,10 @@ private:
      * and ellipsized to "00:0..." at the toolbar's default width).
      */
     int computeMinTimeLabelWidth() const;
+public:
+    /** Width that fits the six buttons and the time readout. */
+    int getPreferredWidth() const;
+private:
 
     /** ChangeListener override (theme switches). */
     void changeListenerCallback(juce::ChangeBroadcaster* source) override;

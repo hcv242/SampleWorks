@@ -288,6 +288,14 @@ juce::Component* CustomizableToolbar::createButtonComponent(const ToolbarButtonC
     }
 }
 
+int CustomizableToolbar::transportWidth(const ToolbarButtonConfig& config) const
+{
+    // Never narrower than the transport needs (saved layouts store 200).
+    const int wanted = config.width > 0 ? config.width : CompactTransport::kPreferredWidth;
+    return m_compactTransport != nullptr ? juce::jmax(wanted, m_compactTransport->getPreferredWidth())
+                                         : wanted;
+}
+
 void CustomizableToolbar::layoutButtons()
 {
     auto bounds = getLocalBounds().reduced(4, 2);
@@ -302,7 +310,7 @@ void CustomizableToolbar::layoutButtons()
 
         if (config.type == ToolbarButtonType::TRANSPORT)
         {
-            totalFixedWidth += config.width > 0 ? config.width : CompactTransport::kPreferredWidth;
+            totalFixedWidth += transportWidth(config);
         }
         else if (config.type == ToolbarButtonType::SPACER)
         {
@@ -335,7 +343,7 @@ void CustomizableToolbar::layoutButtons()
         {
             if (m_compactTransport != nullptr)
             {
-                int width = config.width > 0 ? config.width : CompactTransport::kPreferredWidth;
+                int width = transportWidth(config);
                 m_compactTransport->setBounds(x, bounds.getY(), width, bounds.getHeight());
                 x += width + 2;
             }

@@ -715,6 +715,7 @@ void WaveformDisplay::mouseDown(const juce::MouseEvent& event)
 
     // Start selection drag
     m_isDraggingSelection = true;
+    m_dragMoved = false;
     m_isExtendingSelection = false;  // Clear keyboard extension flag when mouse selecting
     // CRITICAL FIX (2025-10-07): Clamp coordinates for consistency with mouseDrag
     int clampedX = juce::jlimit(0, getWidth() - 1, event.x);
@@ -846,14 +847,17 @@ void WaveformDisplay::mouseDrag(const juce::MouseEvent& event)
         return;
     }
 
-    // Clear edit cursor when user starts dragging (creating a selection)
-    // This is intentional: edit cursor is for single-click positioning,
-    // while drag is for selection. They are mutually exclusive.
-    if (std::abs(currentTime - m_dragStartTime) > 0.01) // 10ms threshold
-    {
-        clearEditCursor();
-    }
+    // A drag becomes a selection once the mouse has moved a few pixels --
+    // a distance on screen, not a time, so at any zoom a selection can be
+    // as short as one sample. (A fixed 10 ms threshold made short
+    // selections impossible when zoomed in.) Smaller movements are click
+    // jitter: the click keeps placing the edit cursor.
+    if (!m_dragMoved && std::abs(event.getDistanceFromDragStartX()) < kClickSlopPx)
+        return;
+    m_dragMoved = true;
 
+    // Edit cursor is for single-click positioning, drag is for selection.
+    clearEditCursor();
     setSelection(m_dragStartTime, currentTime);
 }
 
@@ -874,18 +878,20 @@ void WaveformDisplay::mouseUp(const juce::MouseEvent& /*event*/)
     if (wasResizing)
         return;
 
-    // If selection is too small (less than 0.01 seconds), treat as a single click
-    // Keep the edit cursor, clear the selection
-    if (std::abs(m_selectionEnd - m_selectionStart) < 0.01)
+    if (!m_dragMoved)
     {
-        clearSelection();
-        // Edit cursor is already set from mouseDown
+        // A click. Outside a selection, mouseDown already cleared it and set
+        // the edit cursor; inside one, the selection stays (as before).
+        if (m_hasSelection)
+            clearEditCursor();
+        return;
     }
+
+    // A drag: keep any selection of at least one sample, however short.
+    if (m_selectionEnd - m_selectionStart <= 0.0)
+        clearSelection();   // the edit cursor from mouseDown stays
     else
-    {
-        // User created a selection by dragging, clear edit cursor
         clearEditCursor();
-    }
 }
 
 void WaveformDisplay::mouseWheelMove(const juce::MouseEvent& event, const juce::MouseWheelDetails& wheel)

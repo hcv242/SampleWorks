@@ -166,7 +166,7 @@ CompactTransport::CompactTransport()
     const auto& theme = waveedit::ThemeManager::getInstance().getCurrent();
 
     // Create Record button
-    m_recordButton = std::make_unique<juce::DrawableButton>("Record", juce::DrawableButton::ImageFitted);
+    m_recordButton = std::make_unique<TransportButton>("Record", juce::DrawableButton::ImageOnButtonBackground);
     m_recordButton->setImages(createRecordIcon(theme.error).get());
     m_recordButton->onClick = [this] { onRecordClicked(); };
     m_recordButton->setTooltip("Record (R)");
@@ -174,7 +174,7 @@ CompactTransport::CompactTransport()
     addAndMakeVisible(m_recordButton.get());
 
     // Create Rewind button
-    m_rewindButton = std::make_unique<juce::DrawableButton>("Rewind", juce::DrawableButton::ImageFitted);
+    m_rewindButton = std::make_unique<TransportButton>("Rewind", juce::DrawableButton::ImageOnButtonBackground);
     m_rewindButton->setImages(createRewindIcon(theme.text).get());
     m_rewindButton->onClick = [this] { onRewindClicked(); };
     m_rewindButton->setTooltip("Go to Start (Home)");
@@ -182,7 +182,7 @@ CompactTransport::CompactTransport()
     addAndMakeVisible(m_rewindButton.get());
 
     // Create Stop button
-    m_stopButton = std::make_unique<juce::DrawableButton>("Stop", juce::DrawableButton::ImageFitted);
+    m_stopButton = std::make_unique<TransportButton>("Stop", juce::DrawableButton::ImageOnButtonBackground);
     m_stopButton->setImages(createStopIcon(theme.text).get());
     m_stopButton->onClick = [this] { onStopClicked(); };
     m_stopButton->setTooltip("Stop");
@@ -190,7 +190,7 @@ CompactTransport::CompactTransport()
     addAndMakeVisible(m_stopButton.get());
 
     // Create Play/Pause toggle button (starts showing Play icon)
-    m_playPauseButton = std::make_unique<juce::DrawableButton>("PlayPause", juce::DrawableButton::ImageFitted);
+    m_playPauseButton = std::make_unique<TransportButton>("PlayPause", juce::DrawableButton::ImageOnButtonBackground);
     m_playPauseButton->setImages(createPlayIcon(theme.text).get());
     m_playPauseButton->onClick = [this] { onPlayPauseClicked(); };
     m_playPauseButton->setTooltip("Play/Pause (Space)");
@@ -198,7 +198,7 @@ CompactTransport::CompactTransport()
     addAndMakeVisible(m_playPauseButton.get());
 
     // Create Forward button
-    m_forwardButton = std::make_unique<juce::DrawableButton>("Forward", juce::DrawableButton::ImageFitted);
+    m_forwardButton = std::make_unique<TransportButton>("Forward", juce::DrawableButton::ImageOnButtonBackground);
     m_forwardButton->setImages(createForwardIcon(theme.text).get());
     m_forwardButton->onClick = [this] { onForwardClicked(); };
     m_forwardButton->setTooltip("Go to End (End)");
@@ -206,7 +206,7 @@ CompactTransport::CompactTransport()
     addAndMakeVisible(m_forwardButton.get());
 
     // Create Loop button (icon colour reflects toggle state)
-    m_loopButton = std::make_unique<juce::DrawableButton>("Loop", juce::DrawableButton::ImageFitted);
+    m_loopButton = std::make_unique<TransportButton>("Loop", juce::DrawableButton::ImageOnButtonBackground);
     m_loopButton->setImages(createLoopIcon(theme.text).get());
     m_loopButton->onClick = [this] { onLoopClicked(); };
     m_loopButton->setTooltip("Toggle Loop (L)");
@@ -296,7 +296,9 @@ void CompactTransport::paint(juce::Graphics& g)
 
 void CompactTransport::resized()
 {
-    auto bounds = getLocalBounds().reduced(4, 2);
+    // Same cells as the toolbar's own buttons (fades, zoom...): 28 px wide,
+    // the toolbar row's full height, the button inset 2 px inside its cell.
+    auto bounds = getLocalBounds().reduced(2, 0);
 
     // UX 18 FIX: the time readout is the most-glanced control in this row,
     // but it used to be laid out last and simply take whatever "remaining
@@ -311,8 +313,8 @@ void CompactTransport::resized()
     const int availableForButtons = bounds.getWidth() - minTimeLabelWidth;
 
     int buttonSize = kButtonSize;
-    int buttonSpacing = 2;
-    int preLabelSpacing = 4; // extra spacing before time display
+    int buttonSpacing = kButtonSpacing;
+    int preLabelSpacing = kPreLabelSpacing; // extra spacing before time display
 
     auto buttonRowWidth = [&]
     {
@@ -331,28 +333,24 @@ void CompactTransport::resized()
         --buttonSize;
 
     // Layout buttons left to right
-    m_recordButton->setBounds(bounds.removeFromLeft(buttonSize));
-    bounds.removeFromLeft(buttonSpacing);
-
-    m_rewindButton->setBounds(bounds.removeFromLeft(buttonSize));
-    bounds.removeFromLeft(buttonSpacing);
-
-    m_stopButton->setBounds(bounds.removeFromLeft(buttonSize));
-    bounds.removeFromLeft(buttonSpacing);
-
-    m_playPauseButton->setBounds(bounds.removeFromLeft(buttonSize));
-    bounds.removeFromLeft(buttonSpacing);
-
-    m_forwardButton->setBounds(bounds.removeFromLeft(buttonSize));
-    bounds.removeFromLeft(buttonSpacing);
-
-    m_loopButton->setBounds(bounds.removeFromLeft(buttonSize));
-    bounds.removeFromLeft(preLabelSpacing);
+    juce::DrawableButton* row[] = { m_recordButton.get(), m_rewindButton.get(), m_stopButton.get(),
+                                    m_playPauseButton.get(), m_forwardButton.get(), m_loopButton.get() };
+    for (int i = 0; i < numButtons; ++i)
+    {
+        row[i]->setBounds(bounds.removeFromLeft(buttonSize).reduced(2));
+        bounds.removeFromLeft(i < numButtons - 1 ? buttonSpacing : preLabelSpacing);
+    }
 
     // Time display takes the remaining width, which is now guaranteed to be
     // at least minTimeLabelWidth whenever the host toolbar grants this
     // component at least kPreferredWidth.
     m_timeLabel->setBounds(bounds.reduced(0, 4));
+}
+
+int CompactTransport::getPreferredWidth() const
+{
+    return 4 + 6 * kButtonSize + 5 * kButtonSpacing + kPreLabelSpacing
+           + computeMinTimeLabelWidth();
 }
 
 int CompactTransport::computeMinTimeLabelWidth() const
@@ -491,6 +489,15 @@ void CompactTransport::applyThemeColours()
     m_rewindButton->setImages(createRewindIcon(theme.text).get());
     m_stopButton->setImages(createStopIcon(theme.text).get());
     m_forwardButton->setImages(createForwardIcon(theme.text).get());
+
+    // Minimal buttons: a quiet fill and the theme's border (drawn by the
+    // look-and-feel's button background); Loop's background lights up when on.
+    for (auto* b : { m_recordButton.get(), m_rewindButton.get(), m_stopButton.get(),
+                     m_playPauseButton.get(), m_forwardButton.get(), m_loopButton.get() })
+    {
+        b->setColour(juce::DrawableButton::backgroundColourId, theme.panelAlternate);
+        b->setColour(juce::DrawableButton::backgroundOnColourId, theme.selection);
+    }
 
     // Time readout colours.
     m_timeLabel->setColour(juce::Label::textColourId, theme.success);

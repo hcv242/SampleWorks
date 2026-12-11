@@ -695,6 +695,8 @@ private:
     double m_selectionStart;
     double m_selectionEnd;
     bool m_isDraggingSelection;
+    bool m_dragMoved = false;   // mouse moved >= kClickSlopPx since mouseDown
+    static constexpr int kClickSlopPx = 3;
     double m_dragStartTime;
     int m_focusedChannels;  // -1 = all channels, otherwise bitmask
 

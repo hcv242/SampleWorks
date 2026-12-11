@@ -166,6 +166,7 @@ private:
      * Calculate button positions and layout.
      */
     void layoutButtons();
+    int transportWidth(const ToolbarButtonConfig& config) const;
 
     /**
      * Get insertion index for drag-drop at given position.
