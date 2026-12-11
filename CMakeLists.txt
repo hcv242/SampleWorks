@@ -54,7 +54,9 @@ juce_add_gui_app(SampleWorks
     # (macOS CFBundleDocumentTypes, Windows file associations).
     DOCUMENT_EXTENSIONS ${WAVEEDIT_DOCUMENT_EXTENSIONS}
 
-    # App icon (source: Resources/Icon/SampleWorks.svg)
+    # App icon (Resources/Icon: make_icon.py draws both SVGs). JUCE builds the
+    # macOS .icns and the Windows .ico from these; the small one, with heavier
+    # lines, is used for the 16-48 px sizes.
     ICON_BIG "${CMAKE_CURRENT_SOURCE_DIR}/Resources/Icon/SampleWorks.png"
     ICON_SMALL "${CMAKE_CURRENT_SOURCE_DIR}/Resources/Icon/SampleWorks-small.png"
 )
