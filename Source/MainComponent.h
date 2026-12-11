@@ -931,13 +931,13 @@ public:
 
         if (hasCurrentDocument())
         {
-            // Tab bar at top (32px height)
-            m_tabComponent.setBounds(bounds.removeFromTop(32));
-
-            // Customizable toolbar below tabs (36px height, replaces 80px transport)
+            // Customizable toolbar across the top
             // Note: m_toolbar may be null during initial construction when setSize triggers resized()
             if (m_toolbar)
                 m_toolbar->setBounds(bounds.removeFromTop(m_toolbar->getPreferredHeight()));
+
+            // Open files: a vertical list down the left
+            m_tabComponent.setBounds(bounds.removeFromLeft(TabComponent::kPanelWidth));
 
             // Current document container takes remaining space
             m_currentDocumentContainer->setBounds(bounds);

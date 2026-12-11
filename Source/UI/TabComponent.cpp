@@ -66,12 +66,16 @@ TabButton::TabButton(Document* document, int index)
     , m_isHoveringClose(false)
     , m_listener(nullptr)
 {
-    setSize(kMaxTabWidth, kTabHeight);
+    setSize(TabComponent::kPanelWidth, kRowHeight);
+    if (document != nullptr && document->hasFile())
+        setTooltip(document->getFile().getFullPathName());
 }
 
 void TabButton::updateDocument(Document* document)
 {
     m_document = document;
+    setTooltip(document != nullptr && document->hasFile() ? document->getFile().getFullPathName()
+                                                          : juce::String());
     repaint();
 }
 
@@ -91,81 +95,51 @@ void TabButton::paint(juce::Graphics& g)
 
     const auto& theme = waveedit::ThemeManager::getInstance().getCurrent();
 
-    // Tab background — derive selected/hover from the panel token so
-    // the relationship holds across themes (slightly brighter for the
-    // active tab; an in-between shade on hover).
+    // Row background: the current file brighter, a hint on hover.
     if (m_isSelected)
-    {
         g.fillAll(theme.panel.brighter(0.08f));
-    }
     else if (m_isHovering)
-    {
         g.fillAll(theme.panel.brighter(0.04f));
-    }
-    else
-    {
-        g.fillAll(theme.panel);
-    }
 
-    // Tab border
-    g.setColour(theme.border);
-    if (!m_isSelected)
-    {
-        // Draw right border to separate tabs
-        g.drawLine(static_cast<float>(getWidth() - 1), 0.0f,
-                  static_cast<float>(getWidth() - 1), static_cast<float>(getHeight()), 1.0f);
-    }
-
-    // Selected tab indicator (bottom bar) — accent token
+    // Current file: accent bar on the left edge.
     if (m_isSelected)
     {
         g.setColour(theme.accent);
-        g.fillRect(0, getHeight() - 3, getWidth(), 3);
+        g.fillRect(0, 0, 3, getHeight());
     }
 
-    // Get filename
     juce::String filename = m_document->getFilename();
     if (filename.isEmpty())
         filename = "Untitled";
-
-    // Add modified indicator
     if (m_document->isModified())
         filename = "*" + filename;
 
-    // Calculate text bounds (leave room for close button)
-    auto textBounds = getLocalBounds().reduced(kPadding, 0);
-    textBounds.removeFromRight(kCloseButtonSize + kPadding);
+    // Text, leaving room for the close button.
+    auto textBounds = getLocalBounds().reduced(kPadding + 4, 0);
+    textBounds.removeFromRight(kCloseButtonSize + 2);
 
-    // Draw filename — selected tabs use full text, others muted.
-    // Middle-truncate (preserving the extension) instead of letting
-    // drawFittedText squeeze the glyphs down.
     g.setColour(m_isSelected ? theme.text : theme.textMuted);
-    const juce::Font tabFont = waveedit::ui::bodyFont();
-    g.setFont(tabFont);
+    const juce::Font rowFont = waveedit::ui::bodyFont();
+    g.setFont(rowFont);
     const juce::String shownName = truncatePreservingExtension(
-        filename, tabFont, static_cast<float>(textBounds.getWidth()));
+        filename, rowFont, static_cast<float>(textBounds.getWidth()));
     g.drawFittedText(shownName, textBounds, juce::Justification::centredLeft, 1);
 
-    // Draw close button
-    m_closeBounds = juce::Rectangle<int>(getWidth() - kCloseButtonSize - kPadding,
-                                          (getHeight() - kCloseButtonSize) / 2,
-                                          kCloseButtonSize, kCloseButtonSize);
-
-    if (m_isHoveringClose)
+    // Close button: shown on the current row and on hover, to keep the list quiet.
+    if (m_isSelected || m_isHovering)
     {
-        g.setColour(theme.border.brighter(0.15f));
-        g.fillRoundedRectangle(m_closeBounds.toFloat(), 2.0f);
+        if (m_isHoveringClose)
+        {
+            g.setColour(theme.border.brighter(0.15f));
+            g.fillRoundedRectangle(m_closeBounds.toFloat(), 3.0f);
+        }
+        g.setColour(m_isHoveringClose ? theme.text : theme.textMuted);
+        const float halfSize = 4.0f;
+        const float cx = static_cast<float>(m_closeBounds.getCentreX());
+        const float cy = static_cast<float>(m_closeBounds.getCentreY());
+        g.drawLine(cx - halfSize, cy - halfSize, cx + halfSize, cy + halfSize, 1.5f);
+        g.drawLine(cx - halfSize, cy + halfSize, cx + halfSize, cy - halfSize, 1.5f);
     }
-
-    // Draw X icon
-    g.setColour(m_isHoveringClose ? theme.text : theme.textMuted);
-    const float crossSize = 8.0f;
-    const float cx = m_closeBounds.getCentreX();
-    const float cy = m_closeBounds.getCentreY();
-    const float halfSize = crossSize * 0.5f;
-
-    g.drawLine(cx - halfSize, cy - halfSize, cx + halfSize, cy + halfSize, 2.0f);
-    g.drawLine(cx - halfSize, cy + halfSize, cx + halfSize, cy - halfSize, 2.0f);
 }
 
 void TabButton::resized()
@@ -201,6 +175,16 @@ void TabButton::mouseEnter(const juce::MouseEvent& /*event*/)
     repaint();
 }
 
+void TabButton::mouseMove(const juce::MouseEvent& event)
+{
+    const bool overClose = m_closeBounds.contains(event.getPosition());
+    if (overClose != m_isHoveringClose)
+    {
+        m_isHoveringClose = overClose;
+        repaint();
+    }
+}
+
 void TabButton::mouseExit(const juce::MouseEvent& /*event*/)
 {
     m_isHovering = false;
@@ -213,7 +197,7 @@ void TabButton::mouseExit(const juce::MouseEvent& /*event*/)
 
 TabComponent::TabComponent(DocumentManager& documentManager)
     : m_documentManager(documentManager)
-    , m_scrollBar(false) // Horizontal scroll bar
+    , m_scrollBar(true) // Vertical scroll bar
     , m_needsScrollBar(false)
     , m_scrollOffset(0)
 {
@@ -238,13 +222,18 @@ void TabComponent::paint(juce::Graphics& g)
 {
     const auto& theme = waveedit::ThemeManager::getInstance().getCurrent();
 
-    // Background — sits behind tabs, so darker than the panel surface.
-    g.fillAll(theme.background);
+    g.fillAll(theme.panel);
 
-    // Bottom border
+    // Header
+    g.setColour(theme.textMuted);
+    g.setFont(waveedit::ui::smallFont());
+    g.drawText("FILES", juce::Rectangle<int>(12, 0, getWidth() - 24, kHeaderHeight),
+               juce::Justification::centredLeft, false);
+
+    // Divider from the editor on the right.
     g.setColour(theme.border);
-    g.drawLine(0.0f, static_cast<float>(getHeight() - 1), static_cast<float>(getWidth()),
-              static_cast<float>(getHeight() - 1), 1.0f);
+    g.drawLine(static_cast<float>(getWidth()) - 0.5f, 0.0f,
+               static_cast<float>(getWidth()) - 0.5f, static_cast<float>(getHeight()), 1.0f);
 }
 
 void TabComponent::changeListenerCallback(juce::ChangeBroadcaster* source)
@@ -259,52 +248,26 @@ void TabComponent::changeListenerCallback(juce::ChangeBroadcaster* source)
 
 void TabComponent::resized()
 {
-    // Compress tab widths to fit the available strip before deciding on scroll.
-    // Tabs start at kMaxTabWidth and shrink evenly toward kMinTabWidth so that
-    // as many as possible fit without scrolling. Scrolling only kicks in once
-    // even min-width tabs overflow.
-    const int numTabs = m_tabs.size();
-    if (numTabs > 0)
-    {
-        const int availableWidth = getWidth();
-        int tabWidth = TabButton::kMaxTabWidth;
-
-        if (numTabs * tabWidth > availableWidth)
-        {
-            tabWidth = juce::jmax(TabButton::kMinTabWidth, availableWidth / numTabs);
-        }
-
-        for (auto* tab : m_tabs)
-        {
-            tab->setSize(tabWidth, kTabBarHeight);
-        }
-    }
-
     updateScrollBar();
 
-    // Position tabs
-    int x = -m_scrollOffset;
+    // One full-width row per file, stacked below the header.
+    const int rowWidth = getWidth() - 1 - (m_needsScrollBar ? kScrollBarWidth : 0);
+    int y = kHeaderHeight - m_scrollOffset;
     for (auto* tab : m_tabs)
     {
-        tab->setBounds(x, 0, tab->getWidth(), kTabBarHeight);
-        x += tab->getWidth();
+        tab->setBounds(0, y, rowWidth, TabButton::kRowHeight);
+        y += TabButton::kRowHeight;
     }
 
-    // Position scroll bar at bottom if needed
     if (m_needsScrollBar)
-    {
-        m_scrollBar.setBounds(0, kTabBarHeight, getWidth(), kScrollBarHeight);
-    }
+        m_scrollBar.setBounds(getWidth() - 1 - kScrollBarWidth, kHeaderHeight,
+                              kScrollBarWidth, getListHeight());
 }
 
 void TabComponent::mouseWheelMove(const juce::MouseEvent& /*event*/, const juce::MouseWheelDetails& wheel)
 {
     if (m_needsScrollBar)
-    {
-        // Horizontal scrolling with mouse wheel
-        double newPos = m_scrollBar.getCurrentRangeStart() - wheel.deltaX * 50;
-        m_scrollBar.setCurrentRangeStart(newPos);
-    }
+        m_scrollBar.setCurrentRangeStart(m_scrollBar.getCurrentRangeStart() - wheel.deltaY * 120.0);
 }
 
 void TabComponent::currentDocumentChanged(Document* newDocument)
@@ -418,17 +381,18 @@ void TabComponent::rebuildTabs()
 
 void TabComponent::updateScrollBar()
 {
-    int totalWidth = getTotalTabWidth();
-    int availableWidth = getWidth();
+    const int totalHeight = getTotalTabHeight();
+    const int available = getListHeight();
 
-    m_needsScrollBar = totalWidth > availableWidth;
+    m_needsScrollBar = totalHeight > available;
     m_scrollBar.setVisible(m_needsScrollBar);
 
     if (m_needsScrollBar)
     {
-        m_scrollBar.setRangeLimits(0.0, static_cast<double>(totalWidth));
+        m_scrollOffset = juce::jlimit(0, totalHeight - available, m_scrollOffset);
+        m_scrollBar.setRangeLimits(0.0, static_cast<double>(totalHeight));
         m_scrollBar.setCurrentRange(static_cast<double>(m_scrollOffset),
-                                   static_cast<double>(availableWidth));
+                                    static_cast<double>(available), juce::dontSendNotification);
     }
     else
     {
@@ -486,14 +450,14 @@ void TabComponent::showTabContextMenu(TabButton* tab, juce::Point<int> screenPos
                       });
 }
 
-int TabComponent::getTotalTabWidth() const
+int TabComponent::getTotalTabHeight() const
 {
-    int total = 0;
-    for (auto* tab : m_tabs)
-    {
-        total += tab->getWidth();
-    }
-    return total;
+    return m_tabs.size() * TabButton::kRowHeight;
+}
+
+int TabComponent::getListHeight() const
+{
+    return juce::jmax(0, getHeight() - kHeaderHeight);
 }
 
 void TabComponent::ensureCurrentTabVisible()
@@ -501,23 +465,16 @@ void TabComponent::ensureCurrentTabVisible()
     if (!m_needsScrollBar)
         return;
 
-    int currentIndex = m_documentManager.getCurrentDocumentIndex();
-    if (currentIndex >= 0 && currentIndex < m_tabs.size())
-    {
-        auto* currentTab = m_tabs[currentIndex];
-        int tabX = currentTab->getX() + m_scrollOffset;
-        int tabRight = tabX + currentTab->getWidth();
-        int viewWidth = getWidth();
+    const int currentIndex = m_documentManager.getCurrentDocumentIndex();
+    if (currentIndex < 0 || currentIndex >= m_tabs.size())
+        return;
 
-        if (tabX < 0)
-        {
-            // Tab is off the left edge, scroll left
-            m_scrollBar.setCurrentRangeStart(static_cast<double>(tabX));
-        }
-        else if (tabRight > viewWidth)
-        {
-            // Tab is off the right edge, scroll right
-            m_scrollBar.setCurrentRangeStart(static_cast<double>(tabRight - viewWidth));
-        }
-    }
+    const int top = currentIndex * TabButton::kRowHeight;
+    const int bottom = top + TabButton::kRowHeight;
+    const int view = getListHeight();
+
+    if (top < m_scrollOffset)
+        m_scrollBar.setCurrentRangeStart(static_cast<double>(top));
+    else if (bottom > m_scrollOffset + view)
+        m_scrollBar.setCurrentRangeStart(static_cast<double>(bottom - view));
 }

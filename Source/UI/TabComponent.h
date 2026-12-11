@@ -36,7 +36,8 @@
  * - Hover effects
  * - Right-click menu support
  */
-class TabButton : public juce::Component
+class TabButton : public juce::Component,
+                  public juce::SettableTooltipClient
 {
 public:
     /**
@@ -134,9 +135,10 @@ public:
     void mouseEnter(const juce::MouseEvent& event) override;
     void mouseExit(const juce::MouseEvent& event) override;
 
-    // Tab width bounds (used by TabComponent for overflow compression)
-    static constexpr int kMinTabWidth = 80;
-    static constexpr int kMaxTabWidth = 200;
+    void mouseMove(const juce::MouseEvent& event) override;
+
+    // Row height in the vertical file list
+    static constexpr int kRowHeight = 30;
 
 private:
     Document* m_document;
@@ -149,8 +151,7 @@ private:
     // Close button bounds
     juce::Rectangle<int> m_closeBounds;
 
-    // Tab appearance
-    static constexpr int kTabHeight = 32;
+    // Row appearance
     static constexpr int kCloseButtonSize = 16;
     static constexpr int kPadding = 8;
 
@@ -158,10 +159,11 @@ private:
 };
 
 /**
- * Tab component that displays and manages document tabs.
+ * The open files, as a vertical list down the left of the window (one row
+ * per file, the current one highlighted).
  *
  * Features:
- * - Visual tab bar at top of window
+ * - Vertical file list at the left of the window
  * - Click to switch documents
  * - Close buttons on each tab
  * - Modified indicators
@@ -249,21 +251,22 @@ private:
      */
     void showTabContextMenu(TabButton* tab, juce::Point<int> screenPosition);
 
-    /**
-     * Gets the total width needed for all tabs.
-     *
-     * @return Total width in pixels
-     */
-    int getTotalTabWidth() const;
+    /** Total height of all rows. */
+    int getTotalTabHeight() const;
+    /** Height of the list area (below the header). */
+    int getListHeight() const;
 
     /**
      * Ensures the current tab is visible (scrolls if needed).
      */
     void ensureCurrentTabVisible();
 
-    // Tab appearance
-    static constexpr int kTabBarHeight = 32;
-    static constexpr int kScrollBarHeight = 8;
+public:
+    /** Width of the file list at the left of the window. */
+    static constexpr int kPanelWidth = 200;
+private:
+    static constexpr int kHeaderHeight = 26;
+    static constexpr int kScrollBarWidth = 8;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(TabComponent)
 };
