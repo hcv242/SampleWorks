@@ -1249,9 +1249,18 @@ juce::Result readSfz(const juce::File& file, const SampleSink& sink, const Progr
 
     const auto defaultPath = control.count("default_path") != 0 ? control["default_path"] : juce::String();
 
-    // Regions by sample (in order of first use): a sample can be mapped by several regions
-    std::vector<std::pair<juce::File, std::vector<Opcodes*>>> bySample;
+    // Regions by sample (in order of first use): a sample can be mapped by
+    // several regions. Regions that play a part of a file (offset=/end=, as
+    // in SFZs with all the notes in one long recording) each get that part.
+    struct SfzSample
+    {
+        juce::File file;
+        juce::int64 offset = 0, end = -1;   // end inclusive; -1 = to the end of the file
+        std::vector<Opcodes*> regions;
+    };
+    std::vector<SfzSample> bySample;
     std::map<juce::String, size_t> sampleIndex;
+    std::map<juce::String, int> slicesPerFile;
     for (auto& op : regions)
     {
         auto samplePath = op.count("sample") != 0 ? op["sample"] : juce::String();
@@ -1261,30 +1270,80 @@ juce::Result readSfz(const juce::File& file, const SampleSink& sink, const Progr
         const auto sampleFile = juce::File::isAbsolutePath(samplePath)
                                   ? juce::File(samplePath)
                                   : file.getParentDirectory().getChildFile(samplePath);
-        auto [it, isNew] = sampleIndex.insert({ sampleFile.getFullPathName(), bySample.size() });
+        const juce::int64 offset = op.count("offset") != 0 ? juce::jmax((juce::int64) 0, op["offset"].getLargeIntValue()) : 0;
+        const juce::int64 end = op.count("end") != 0 ? op["end"].getLargeIntValue() : -1;
+        const auto key = sampleFile.getFullPathName() + "|" + juce::String(offset) + "|" + juce::String(end);
+        auto [it, isNew] = sampleIndex.insert({ key, bySample.size() });
         if (isNew)
-            bySample.push_back({ sampleFile, {} });
-        bySample[it->second].second.push_back(&op);
+        {
+            bySample.push_back({ sampleFile, offset, end, {} });
+            ++slicesPerFile[sampleFile.getFullPathName()];
+        }
+        bySample[it->second].regions.push_back(&op);
     }
 
     int extracted = 0;
     juce::StringArray missing;
+    ExtractedSample cached;
+    juce::String cachedPath;
+    bool cachedOk = false;
     for (size_t r = 0; r < bySample.size(); ++r)
     {
         if (progress)
             progress((double) (r + 1) / (double) bySample.size());
-        const auto& sampleFile = bySample[r].first;
+        const auto& entry = bySample[r];
+        const auto& sampleFile = entry.file;
         ExtractedSample s;
         s.name = sampleFile.getFileNameWithoutExtension();
-        if (! loadSampleFile(sampleFile, s))
+        // The whole file, loaded once for all the parts cut from it
+        if (cachedPath != sampleFile.getFullPathName())
         {
-            missing.add(sampleFile.getFileName());
+            cached = {};
+            cachedOk = loadSampleFile(sampleFile, cached);
+            cachedPath = sampleFile.getFullPathName();
+        }
+        if (! cachedOk)
+        {
+            missing.addIfNotAlreadyThere(sampleFile.getFileName());
             continue;
         }
-
-        for (size_t k = 0; k < bySample[r].second.size(); ++k)
+        s.sampleRate = cached.sampleRate;
+        s.bitsPerSample = cached.bitsPerSample;
+        s.rootNote = cached.rootNote;
+        const auto total = (juce::int64) cached.audio.getNumSamples();
+        const auto from = juce::jlimit((juce::int64) 0, total - 1, entry.offset);
+        const auto to = entry.end >= 0 ? juce::jlimit(from, total - 1, entry.end) : total - 1;
+        const bool isPart = from > 0 || to < total - 1;
+        if (isPart)
         {
-            auto& op = *bySample[r].second[k];
+            s.audio.setSize(cached.audio.getNumChannels(), (int) (to - from + 1));
+            for (int ch = 0; ch < cached.audio.getNumChannels(); ++ch)
+                s.audio.copyFrom(ch, 0, cached.audio, ch, (int) from, (int) (to - from + 1));
+            // The file's own loop belongs to the whole recording
+            s.loopStart = s.loopEnd = -1;
+        }
+        else
+        {
+            s.audio = cached.audio;
+            s.loopStart = cached.loopStart;
+            s.loopEnd = cached.loopEnd;
+        }
+        if (slicesPerFile[sampleFile.getFullPathName()] > 1)
+        {
+            // Several parts of one file: name each by its note
+            const auto& first = *entry.regions.front();
+            auto noteOf = [&](const char* nm) { return first.count(nm) != 0 ? parseSfzNote(first.at(nm)) : -1; };
+            int n = noteOf("pitch_keycenter");
+            if (n < 0) n = noteOf("key");
+            if (n < 0) n = noteOf("lokey");
+            static const char* names[] = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
+            s.name += n >= 0 ? " " + juce::String(names[n % 12]) + juce::String(n / 12 - 2)
+                             : " part " + juce::String((int) r + 1);
+        }
+
+        for (size_t k = 0; k < entry.regions.size(); ++k)
+        {
+            auto& op = *entry.regions[k];
             auto value = [&](std::initializer_list<const char*> names) -> juce::String
             {
                 for (auto* nm : names)
@@ -1311,8 +1370,9 @@ juce::Result readSfz(const juce::File& file, const SampleSink& sink, const Progr
                 const auto loopEnd = value({ "loop_end", "loopend" });
                 if (loopStart.isNotEmpty() && loopEnd.isNotEmpty())
                 {
-                    s.loopStart = loopStart.getIntValue();
-                    s.loopEnd = loopEnd.getIntValue();
+                    // Loop points count from the start of the file
+                    s.loopStart = (int) (loopStart.getLargeIntValue() - from);
+                    s.loopEnd = (int) (loopEnd.getLargeIntValue() - from);
                 }
                 const auto mode = value({ "loop_mode", "loopmode" });
                 if (mode == "no_loop" || mode == "one_shot")

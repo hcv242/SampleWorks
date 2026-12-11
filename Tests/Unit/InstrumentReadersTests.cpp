@@ -314,6 +314,28 @@ public:
                 CHECK(v[2].zones.size()==1); if(!v[2].zones.empty()) CHECK(v[2].zones[0].roundRobin==2);
             }
 
+            // One long recording with a note per part (offset=/end=): each part is its own sample
+            dir.getChildFile("slices.sfz").replaceWithText(
+                "<region> sample=soft.wav offset=0 end=199 key=c1 loop_start=50 loop_end=149\n"
+                "<region> sample=soft.wav offset=200 end=399 key=d1\n"
+                "<region> sample=soft.wav offset=400 end=599 lokey=40 hikey=42 pitch_keycenter=e1\n"
+                "<region> sample=soft.wav offset=400 end=599 lokey=43 hikey=44 pitch_keycenter=e1\n"
+                "<region> sample=loud.wav key=60\n");
+            {
+                juce::Result rs=juce::Result::ok(); auto vs=readAll(dir.getChildFile("slices.sfz"),rs);
+                CHECK(rs.wasOk()); CHECK(vs.size()==4);
+                if(vs.size()==4)
+                {
+                    CHECK(vs[0].audio.getNumSamples()==200); CHECK(vs[0].name=="soft C0"); CHECK(vs[0].loopStart==50 && vs[0].loopEnd==149);
+                    CHECK(vs[1].name=="soft D0"); CHECK(vs[2].name=="soft E0"); CHECK(vs[2].zones.size()==2);
+                    // The parts are the right stretches of the recording
+                    juce::WavAudioFormat wf; std::unique_ptr<juce::AudioFormatReader> rd(wf.createReaderFor(new juce::FileInputStream(dir.getChildFile("soft.wav")), true));
+                    juce::AudioBuffer<float> whole(1,600); rd->read(&whole,0,600,0,true,true);
+                    CHECK(vs[1].audio.getNumSamples()==200 && std::abs(vs[1].audio.getSample(0,17)-whole.getSample(0,217))<1e-6f);
+                    CHECK(vs[3].name=="loud" && vs[3].audio.getNumSamples()==600);
+                }
+            }
+
             // A model saved as SFZ and as Bitwig reads back with the same zones
             Instrument inst; inst.name="Test Piano";
             auto zone=[&](const char* f,int kl,int kh,int vl,int vh,int root,int tune,double vol,double pan,int rr,const char* grp,int ls,int le){ Zone z; z.sample=dir.getChildFile(f); z.name=juce::File(z.sample).getFileNameWithoutExtension(); z.keyLow=kl; z.keyHigh=kh; z.velLow=vl; z.velHigh=vh; z.root=root; z.tuneCents=tune; z.volumeDb=vol; z.pan=pan; z.roundRobin=rr; z.group=grp; z.loopStart=ls; z.loopEnd=le; return z; };

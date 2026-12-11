@@ -164,10 +164,17 @@ public:
         }
 
         // Several zones can be under the mouse (layers): clicking again picks the next one
+        // Zones the click is inside; only when there are none, zones whose
+        // edge it is just outside of (narrow neighbours must not steal the click)
         std::vector<int> hits;
-        for (int i = (int) m_instrument.zones.size(); --i >= 0;)
-            if (zoneRect(m_instrument.zones[(size_t) i]).expanded(3).contains(e.position))
-                hits.push_back(i);
+        for (const float slack : { 0.0f, 3.0f })
+        {
+            for (int i = (int) m_instrument.zones.size(); --i >= 0;)
+                if (zoneRect(m_instrument.zones[(size_t) i]).expanded(slack).contains(e.position))
+                    hits.push_back(i);
+            if (! hits.empty())
+                break;
+        }
         if (hits.empty())
             selected = -1;
         else
@@ -186,7 +193,7 @@ public:
         {
             m_dragStart = m_instrument.zones[(size_t) selected];
             const auto r = zoneRect(m_dragStart);
-            const float edge = 6.0f;
+            const float edge = juce::jmin(6.0f, r.getWidth() / 4.0f);
             if (std::abs(e.position.x - r.getX()) < edge) m_mode = Mode::left;
             else if (std::abs(e.position.x - r.getRight()) < edge) m_mode = Mode::right;
             else if (std::abs(e.position.y - r.getY()) < edge) m_mode = Mode::top;
