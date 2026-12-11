@@ -139,6 +139,8 @@ private:
 
     private:
         void showAutomationMenu();
+        void showSizeMenu();
+        void applyUIScale(float scale);
 
         /** Size this component to the toolbar plus the editor's own size. */
         void fitToEditor();
@@ -153,6 +155,7 @@ private:
         std::unique_ptr<juce::AudioProcessorEditor> m_editor;
         juce::ToggleButton m_bypassButton;
         juce::TextButton m_automationButton;
+        juce::TextButton m_sizeButton;
         juce::Label m_latencyLabel;
 
         static const int kToolbarHeight = 28;

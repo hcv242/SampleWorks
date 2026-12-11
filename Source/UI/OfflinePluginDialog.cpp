@@ -14,6 +14,7 @@
 */
 
 #include "OfflinePluginDialog.h"
+#include "../Plugins/PluginUIScale.h"
 #include "../Audio/AudioEngine.h"
 #include "../Audio/AudioBufferManager.h"
 #include "../Plugins/PluginManager.h"
@@ -608,6 +609,8 @@ void OfflinePluginDialog::createPluginEditor()
     if (m_pluginEditor != nullptr)
     {
         m_editorContainer->addAndMakeVisible(m_pluginEditor.get());
+        // Same remembered GUI size as the plugin window (Analog Obsession: 200%).
+        m_pluginEditor->setScaleFactor(sampleworks::pluginUIScale(m_selectedPluginDescription));
 
         // Size container to fit editor
         auto editorBounds = m_pluginEditor->getBounds();

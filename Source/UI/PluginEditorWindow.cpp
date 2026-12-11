@@ -18,6 +18,7 @@
 #include "../Plugins/PluginChain.h"
 #include "../Plugins/PluginChainNode.h"
 #include "ThemeManager.h"
+#include "../Plugins/PluginUIScale.h"
 
 // Static member initialization
 juce::Array<PluginEditorWindow*> PluginEditorWindow::s_openWindows;
@@ -66,6 +67,12 @@ PluginEditorWindow::ContentComponent::ContentComponent(
     m_automationButton.onClick = [this]() { showAutomationMenu(); };
     addAndMakeVisible(m_automationButton);
 
+    // GUI size (some plugins, e.g. Analog Obsession, draw at half the size
+    // of their window; 200% makes them fill it). Remembered per plugin.
+    m_sizeButton.setTooltip("Plugin window size (remembered for this plugin)");
+    m_sizeButton.onClick = [this]() { showSizeMenu(); };
+    addAndMakeVisible(m_sizeButton);
+
     // Latency label
     m_latencyLabel.setColour(juce::Label::textColourId,
         sampleworks::ThemeManager::getInstance().getCurrent().textMuted);
@@ -83,7 +90,12 @@ PluginEditorWindow::ContentComponent::ContentComponent(
 
     // Size from the editor's own size; fitToEditor() keeps following it.
     if (m_editor != nullptr)
-        fitToEditor();
+    {
+        float scale = 1.0f;
+        if (m_owner.m_node != nullptr)
+            scale = sampleworks::pluginUIScale(m_owner.m_node->getDescription());
+        applyUIScale(scale);   // also fits the window
+    }
     else
         setSize(400, 300);
 }
@@ -159,6 +171,8 @@ void PluginEditorWindow::ContentComponent::resized()
     m_bypassButton.setBounds(toolbar.removeFromLeft(80));
     toolbar.removeFromLeft(6);
     m_automationButton.setBounds(toolbar.removeFromLeft(100));
+    toolbar.removeFromLeft(6);
+    m_sizeButton.setBounds(toolbar.removeFromLeft(70));
     m_latencyLabel.setBounds(toolbar.removeFromRight(150));
 
     // A resizable editor fills the rest; a fixed-size one keeps its own size.
@@ -240,6 +254,42 @@ void PluginEditorWindow::ContentComponent::showAutomationMenu()
             const int paramIndex = result - 1000;
             if (paramIndex >= 0 && g_armHandler)
                 g_armHandler(liveNode, paramIndex);
+        });
+}
+
+void PluginEditorWindow::ContentComponent::applyUIScale(float scale)
+{
+    m_sizeButton.setButtonText(juce::String(juce::roundToInt(scale * 100.0f)) + "%");
+    if (m_editor == nullptr)
+        return;
+
+    m_editor->setScaleFactor(scale);
+    fitToEditor();
+}
+
+void PluginEditorWindow::ContentComponent::showSizeMenu()
+{
+    if (m_owner.m_node == nullptr)
+        return;
+
+    const auto current = sampleworks::pluginUIScale(m_owner.m_node->getDescription());
+    const float sizes[] = { 1.0f, 1.5f, 2.0f };
+
+    juce::PopupMenu menu;
+    for (int i = 0; i < 3; ++i)
+        menu.addItem(i + 1, juce::String(juce::roundToInt(sizes[i] * 100.0f)) + "%",
+                     true, std::abs(current - sizes[i]) < 0.01f);
+
+    juce::Component::SafePointer<ContentComponent> safeThis(this);
+    menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&m_sizeButton),
+        [safeThis, sizes](int result)
+        {
+            if (safeThis == nullptr || result < 1 || result > 3
+                || safeThis->m_owner.m_node == nullptr)
+                return;
+            const float scale = sizes[result - 1];
+            sampleworks::setPluginUIScale(safeThis->m_owner.m_node->getDescription(), scale);
+            safeThis->applyUIScale(scale);
         });
 }
 
