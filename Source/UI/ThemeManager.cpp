@@ -70,6 +70,18 @@ ThemeManager& ThemeManager::getInstance()
 
 ThemeManager::ThemeManager()
 {
+    // One-time update: Two Colors became the default after some setups had
+    // already saved "dark" (the old default). Move those to Two Colors once;
+    // a later deliberate choice of Dark is kept.
+    auto& settings = Settings::getInstance();
+    if ((int) settings.getSetting("display.themeDefaultVersion", 0) < 1)
+    {
+        const auto saved = settings.getSetting(kSettingsKey, "").toString();
+        if (saved.isEmpty() || saved == "dark")
+            settings.setSetting(kSettingsKey, kDefaultThemeId);
+        settings.setSetting("display.themeDefaultVersion", 1);
+    }
+
     reloadFromSettings();
 }
 
