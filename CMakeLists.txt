@@ -624,7 +624,15 @@ target_sources(SampleWorks PRIVATE
     Source/Utils/InstrumentImporter.cpp
     Source/Utils/InstrumentImporter.h
     Source/Utils/InstrumentReaders.cpp
-    Source/Utils/InstrumentReaders.h)
+    Source/Utils/InstrumentReaders.h
+    Source/Instrument/InstrumentModel.cpp
+    Source/Instrument/InstrumentModel.h
+    Source/Instrument/InstrumentWriters.cpp
+    Source/Instrument/InstrumentWriters.h
+    Source/Instrument/SamplerEngine.cpp
+    Source/Instrument/SamplerEngine.h
+    Source/Instrument/InstrumentEditorWindow.cpp
+    Source/Instrument/InstrumentEditorWindow.h)
 
 # ============================================================================
 # Bundle SoundTouch (LGPL-2.1) for time-stretch / pitch-shift DSP
@@ -1097,7 +1105,15 @@ if(SAMPLEWORKS_BUILD_TESTS)
         Source/Utils/InstrumentImporter.cpp
         Source/Utils/InstrumentImporter.h
         Source/Utils/InstrumentReaders.cpp
-        Source/Utils/InstrumentReaders.h)
+        Source/Utils/InstrumentReaders.h
+        Source/Instrument/InstrumentModel.cpp
+        Source/Instrument/InstrumentModel.h
+        Source/Instrument/InstrumentWriters.cpp
+        Source/Instrument/InstrumentWriters.h
+        Source/Instrument/SamplerEngine.cpp
+        Source/Instrument/SamplerEngine.h
+        Source/Instrument/InstrumentEditorWindow.cpp
+        Source/Instrument/InstrumentEditorWindow.h)
 
     # Preprocessor definitions for SampleWorksCore
     target_compile_definitions(SampleWorksCore

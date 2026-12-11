@@ -633,6 +633,15 @@ void CommandHandler::getCommandInfo(juce::CommandID commandID,
                 result.setActive(doc && doc->getAudioEngine().isFileLoaded());
                 break;
 
+            case CommandIDs::toolsInstrumentEditor:
+                result.setInfo("Instrument Editor...", "Map samples to keys and velocities, play and save sampler instruments", "Tools", 0);
+                if (keyPress.isValid())
+                    result.addDefaultKeypress(keyPress.getKeyCode(), keyPress.getModifiers());
+                else
+                    result.addDefaultKeypress('i', juce::ModifierKeys::commandModifier | juce::ModifierKeys::shiftModifier);
+                result.setActive(true);
+                break;
+
             case CommandIDs::toolsTrimSilence:
                 result.setInfo("Trim Silence...", "Cut the silence before and after the sound", "Tools", 0);
                 if (keyPress.isValid())

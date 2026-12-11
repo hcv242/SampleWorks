@@ -544,6 +544,73 @@ juce::Result readDlsOrGig(const juce::File& file, const SampleSink& sink, const 
         }
     }
 
+    // The instruments' regions: key/velocity ranges and the sample (through the
+    // pool table) they play. GigaStudio's dimensions are not read: a region
+    // maps the sample of its 'wlnk' chunk where it has one.
+    std::map<int64, std::vector<ZoneMapping>> zonesByWaveOffset;
+    if (auto* lins = top.subList(fcc("lins")))
+    {
+        std::vector<int64> poolOffsets;
+        if (auto* ptbl = top.sub(fcc("ptbl")))
+        {
+            auto d = chunkData(in, *ptbl, 16 << 20);
+            if (d.size() >= 8)
+            {
+                const uint32 header = le32(d.data()), cues = le32(d.data() + 4);
+                const bool is64 = d.size() - header == (size_t) cues * 8;
+                for (uint32 c = 0; c < cues; ++c)
+                {
+                    const size_t off = header + c * (is64 ? 8 : 4);
+                    if (off + (is64 ? 8 : 4) > d.size())
+                        break;
+                    // 64-bit entries: file index (upper) and offset; only the main file is mapped
+                    poolOffsets.push_back(is64 ? (le32(d.data() + off) == 0 ? (int64) le32(d.data() + off + 4) : -1)
+                                               : (int64) le32(d.data() + off));
+                }
+            }
+        }
+        for (auto* ins : lins->subLists(fcc("ins ")))
+        {
+            const auto instName = infoName(in, *ins);
+            auto* lrgn = ins->subList(fcc("lrgn"));
+            if (lrgn == nullptr)
+                continue;
+            for (auto& rgn : lrgn->subs)
+            {
+                if (! rgn.isList(fcc("rgn ")) && ! rgn.isList(fcc("rgn2")))
+                    continue;
+                auto* rgnh = rgn.sub(fcc("rgnh"));
+                auto* wlnk = rgn.sub(fcc("wlnk"));
+                if (rgnh == nullptr || wlnk == nullptr)
+                    continue;
+                auto h = chunkData(in, *rgnh), w = chunkData(in, *wlnk);
+                if (h.size() < 8 || w.size() < 12)
+                    continue;
+                const uint32 cue = le32(w.data() + 8);
+                if (cue >= poolOffsets.size() || poolOffsets[cue] < 0)
+                    continue;
+                ZoneMapping z;
+                z.keyLow = juce::jlimit(0, 127, (int) le16(h.data()));
+                z.keyHigh = juce::jlimit(z.keyLow, 127, (int) le16(h.data() + 2));
+                z.velLow = juce::jlimit(1, 127, (int) le16(h.data() + 4));
+                z.velHigh = juce::jlimit(z.velLow, 127, (int) le16(h.data() + 6));
+                if (auto* wsmp = rgn.sub(fcc("wsmp")))
+                {
+                    auto ws = chunkData(in, *wsmp);
+                    if (ws.size() >= 12)
+                    {
+                        z.root = juce::jlimit(0, 127, (int) le16(ws.data() + 4));
+                        z.tuneCents = juce::roundToInt(s16(ws.data() + 6) / 65536.0 * 100.0);
+                        // Attenuation in 1/65536 dB
+                        z.volumeDb = -std::abs((int32_t) le32(ws.data() + 8) / 65536.0) / 10.0;
+                    }
+                }
+                z.group = instName;
+                zonesByWaveOffset[poolOffsets[cue]].push_back(z);
+            }
+        }
+    }
+
     int extracted = 0, failed = 0;
     juce::String lastError;
     for (int fileIndex = 0; fileIndex < files.size(); ++fileIndex)
@@ -571,6 +638,19 @@ juce::Result readDlsOrGig(const juce::File& file, const SampleSink& sink, const 
             juce::String error;
             if (readWave(*stream, *waves[i], s, error))
             {
+                if (fileIndex == 0)
+                {
+                    // The position of a list is behind its type; the pool offset is its start
+                    const int64 offset = waves[i]->position - 12 - pool->position;
+                    auto z = zonesByWaveOffset.find(offset);
+                    if (z != zonesByWaveOffset.end())
+                    {
+                        s.zones = z->second;
+                        // The region's wsmp overrides the sample's: keep it relative
+                        for (auto& m : s.zones)
+                            m.tuneCents += s.fineTuneCents;
+                    }
+                }
                 if (s.name.isEmpty())
                     s.name = "Sample " + juce::String(extracted + 1);
                 ++extracted;
@@ -650,6 +730,71 @@ juce::Result readSf2(const juce::File& file, const SampleSink& sink, const Progr
         return true;
     };
 
+    // The instrument zones: which keys and velocities play which sample
+    std::vector<std::vector<ZoneMapping>> zonesBySample((size_t) count);
+    {
+        auto chunkBytes = [&](const char* id) -> std::vector<uint8>
+        {
+            char tagName[5] = {};
+            std::memcpy(tagName, id, 4);
+            for (auto& c : pdta->subs)
+                if (c.id == ((uint32) (uint8) tagName[0] << 24 | (uint32) (uint8) tagName[1] << 16
+                             | (uint32) (uint8) tagName[2] << 8 | (uint32) (uint8) tagName[3]))
+                    return chunkData(in, c, 64 << 20);
+            return {};
+        };
+        const auto inst = chunkBytes("inst"), ibag = chunkBytes("ibag"), igen = chunkBytes("igen");
+        const int numInst = (int) (inst.size() / 22), numBags = (int) (ibag.size() / 4), numGens = (int) (igen.size() / 4);
+        for (int k = 0; k + 1 < numInst; ++k)   // the last instrument is the terminal 'EOI'
+        {
+            const auto instName = asciiField(inst.data() + k * 22, 20);
+            const int bagStart = le16(inst.data() + k * 22 + 20), bagEnd = le16(inst.data() + (k + 1) * 22 + 20);
+            std::map<int, std::pair<int, int>> global;   // oper -> (amount, raw lo/hi)
+            for (int b = bagStart; b < bagEnd && b + 1 < numBags; ++b)
+            {
+                const int genStart = le16(ibag.data() + b * 4), genEnd = le16(ibag.data() + (b + 1) * 4);
+                std::map<int, std::pair<int, int>> gens = global;
+                bool hasSample = false;
+                for (int g = genStart; g < genEnd && g < numGens; ++g)
+                {
+                    const uint8* p = igen.data() + g * 4;
+                    const int oper = le16(p);
+                    gens[oper] = { s16(p + 2), p[2] | p[3] << 8 };
+                    hasSample = hasSample || oper == 53;
+                }
+                if (! hasSample)
+                {
+                    if (b == bagStart)
+                        global = gens;   // the global zone of the instrument
+                    continue;
+                }
+                const int sampleId = gens[53].first;
+                if (sampleId < 0 || sampleId >= count)
+                    continue;
+                ZoneMapping z;
+                auto rangeOf = [&](int oper, int& lo, int& hi, int minimum)
+                {
+                    if (gens.count(oper) != 0)
+                    {
+                        lo = juce::jlimit(minimum, 127, gens[oper].second & 0xFF);
+                        hi = juce::jlimit(lo, 127, gens[oper].second >> 8);
+                    }
+                };
+                rangeOf(43, z.keyLow, z.keyHigh, 0);
+                rangeOf(44, z.velLow, z.velHigh, 1);
+                if (gens.count(58) != 0 && gens[58].first >= 0 && gens[58].first <= 127)
+                    z.root = gens[58].first;
+                z.tuneCents = (gens.count(51) != 0 ? gens[51].first * 100 : 0) + (gens.count(52) != 0 ? gens[52].first : 0);
+                if (gens.count(48) != 0)
+                    z.volumeDb = -juce::jmax(0, gens[48].first) / 10.0;   // centibels of attenuation
+                if (gens.count(17) != 0)
+                    z.pan = juce::jlimit(-1.0, 1.0, gens[17].first / 500.0);
+                z.group = instName;
+                zonesBySample[(size_t) sampleId].push_back(z);
+            }
+        }
+    }
+
     std::set<int> used;
     int extracted = 0;
     for (int i = 0; i < count; ++i)
@@ -694,6 +839,12 @@ juce::Result readSf2(const juce::File& file, const SampleSink& sink, const Progr
             s.loopStart = (int) (hd.loopStart - hd.start);
             s.loopEnd = (int) (hd.loopEnd - hd.start) - 1;   // SF2's end is the first sample after it
         }
+        s.zones = zonesBySample[(size_t) i];
+        if (s.zones.empty() && partner >= 0)
+            s.zones = zonesBySample[(size_t) partner];
+        if (partner >= 0)
+            for (auto& z : s.zones)
+                z.pan = 0.0;   // the left/right pair plays as one stereo sample
         used.insert(i);
         if (partner >= 0)
             used.insert(partner);
@@ -1097,14 +1248,12 @@ juce::Result readSfz(const juce::File& file, const SampleSink& sink, const Progr
         return juce::Result::fail("The SFZ file has no regions.");
 
     const auto defaultPath = control.count("default_path") != 0 ? control["default_path"] : juce::String();
-    std::set<juce::String> done;
-    int extracted = 0;
-    juce::StringArray missing;
-    for (size_t r = 0; r < regions.size(); ++r)
+
+    // Regions by sample (in order of first use): a sample can be mapped by several regions
+    std::vector<std::pair<juce::File, std::vector<Opcodes*>>> bySample;
+    std::map<juce::String, size_t> sampleIndex;
+    for (auto& op : regions)
     {
-        if (progress)
-            progress((double) (r + 1) / (double) regions.size());
-        auto& op = regions[r];
         auto samplePath = op.count("sample") != 0 ? op["sample"] : juce::String();
         if (samplePath.isEmpty() || samplePath.startsWith("*"))   // *sine etc. are generators
             continue;
@@ -1112,11 +1261,19 @@ juce::Result readSfz(const juce::File& file, const SampleSink& sink, const Progr
         const auto sampleFile = juce::File::isAbsolutePath(samplePath)
                                   ? juce::File(samplePath)
                                   : file.getParentDirectory().getChildFile(samplePath);
-        const auto key = sampleFile.getFullPathName();
-        if (done.count(key) != 0)
-            continue;
-        done.insert(key);
+        auto [it, isNew] = sampleIndex.insert({ sampleFile.getFullPathName(), bySample.size() });
+        if (isNew)
+            bySample.push_back({ sampleFile, {} });
+        bySample[it->second].second.push_back(&op);
+    }
 
+    int extracted = 0;
+    juce::StringArray missing;
+    for (size_t r = 0; r < bySample.size(); ++r)
+    {
+        if (progress)
+            progress((double) (r + 1) / (double) bySample.size());
+        const auto& sampleFile = bySample[r].first;
         ExtractedSample s;
         s.name = sampleFile.getFileNameWithoutExtension();
         if (! loadSampleFile(sampleFile, s))
@@ -1125,31 +1282,65 @@ juce::Result readSfz(const juce::File& file, const SampleSink& sink, const Progr
             continue;
         }
 
-        auto value = [&](std::initializer_list<const char*> names) -> juce::String
+        for (size_t k = 0; k < bySample[r].second.size(); ++k)
         {
-            for (auto* nm : names)
-                if (op.count(nm) != 0)
-                    return op[nm];
-            return {};
-        };
-        const auto keycenter = value({ "pitch_keycenter", "key" });
-        if (keycenter.isNotEmpty() && parseSfzNote(keycenter) >= 0)
-            s.rootNote = parseSfzNote(keycenter);
-        // tune is applied on playback: the recording is off the other way
-        if (auto tune = value({ "tune" }); tune.isNotEmpty())
-            s.fineTuneCents = juce::jlimit(-99, 99, -tune.getIntValue());
-        const auto loopStart = value({ "loop_start", "loopstart" });
-        const auto loopEnd = value({ "loop_end", "loopend" });
-        if (loopStart.isNotEmpty() && loopEnd.isNotEmpty())
-        {
-            s.loopStart = loopStart.getIntValue();
-            s.loopEnd = loopEnd.getIntValue();
+            auto& op = *bySample[r].second[k];
+            auto value = [&](std::initializer_list<const char*> names) -> juce::String
+            {
+                for (auto* nm : names)
+                    if (op.count(nm) != 0)
+                        return op[nm];
+                return {};
+            };
+            auto note = [&](std::initializer_list<const char*> names, int fallback)
+            {
+                const int n = parseSfzNote(value(names));
+                return n >= 0 ? n : fallback;
+            };
+
+            // The first region sets the sample's own root, tuning and loop
+            const auto keycenter = value({ "pitch_keycenter", "key" });
+            if (k == 0)
+            {
+                if (keycenter.isNotEmpty() && parseSfzNote(keycenter) >= 0)
+                    s.rootNote = parseSfzNote(keycenter);
+                // tune is applied on playback: the recording is off the other way
+                if (auto tune = value({ "tune" }); tune.isNotEmpty())
+                    s.fineTuneCents = juce::jlimit(-99, 99, -tune.getIntValue());
+                const auto loopStart = value({ "loop_start", "loopstart" });
+                const auto loopEnd = value({ "loop_end", "loopend" });
+                if (loopStart.isNotEmpty() && loopEnd.isNotEmpty())
+                {
+                    s.loopStart = loopStart.getIntValue();
+                    s.loopEnd = loopEnd.getIntValue();
+                }
+                const auto mode = value({ "loop_mode", "loopmode" });
+                if (mode == "no_loop" || mode == "one_shot")
+                    s.loopStart = s.loopEnd = -1;
+                if (value({ "loop_type", "loop_direction" }).startsWith("alt"))
+                    s.loopType = 1;
+                if (s.loopEnd >= s.audio.getNumSamples() || s.loopStart < 0 || s.loopStart >= s.loopEnd)
+                    s.loopStart = s.loopEnd = -1;
+            }
+
+            ZoneMapping z;
+            const int key = parseSfzNote(value({ "key" }));
+            z.keyLow = note({ "lokey" }, key >= 0 ? key : 0);
+            z.keyHigh = note({ "hikey" }, key >= 0 ? key : 127);
+            z.velLow = juce::jlimit(1, 127, value({ "lovel" }).isNotEmpty() ? value({ "lovel" }).getIntValue() : 1);
+            z.velHigh = juce::jlimit(1, 127, value({ "hivel" }).isNotEmpty() ? value({ "hivel" }).getIntValue() : 127);
+            if (keycenter.isNotEmpty() && parseSfzNote(keycenter) >= 0)
+                z.root = parseSfzNote(keycenter);
+            // The sample's own tuning (from the first region) already covers -fineTuneCents;
+            // the zone adds what its region differs by
+            z.tuneCents = value({ "tune" }).getIntValue() + 100 * value({ "transpose" }).getIntValue() + s.fineTuneCents;
+            z.volumeDb = value({ "volume" }).getDoubleValue();
+            z.pan = juce::jlimit(-1.0, 1.0, value({ "pan" }).getDoubleValue() / 100.0);
+            if (value({ "seq_length" }).getIntValue() > 1)
+                z.roundRobin = juce::jmax(1, value({ "seq_position" }).getIntValue());
+            z.group = value({ "group_label", "region_label" });
+            s.zones.push_back(z);
         }
-        const auto mode = value({ "loop_mode", "loopmode" });
-        if (mode == "no_loop" || mode == "one_shot")
-            s.loopStart = s.loopEnd = -1;
-        if (s.loopEnd >= s.audio.getNumSamples() || s.loopStart < 0 || s.loopStart >= s.loopEnd)
-            s.loopStart = s.loopEnd = -1;
 
         ++extracted;
         if (! sink(s))
@@ -1190,18 +1381,34 @@ juce::Result readBitwig(const juce::File& file, const SampleSink& sink, const Pr
                 samples.push_back(le);
     }
 
-    std::set<juce::String> done;
+    // Group names by index
+    juce::StringArray groupNames;
+    for (auto* g : top->getChildWithTagNameIterator("group"))
+        groupNames.add(g->getStringAttribute("name"));
+
+    // Sample elements by file: one file can be mapped by several zones
+    std::vector<std::pair<juce::String, std::vector<juce::XmlElement*>>> byFile;
+    for (auto* el : samples)
+    {
+        const auto name = el->getStringAttribute("file");
+        if (name.isEmpty())
+            continue;
+        auto it = std::find_if(byFile.begin(), byFile.end(), [&](auto& p) { return p.first == name; });
+        if (it == byFile.end())
+            byFile.push_back({ name, { el } });
+        else
+            it->second.push_back(el);
+    }
+
     int extracted = 0;
     juce::StringArray missing;
-    for (size_t i = 0; i < samples.size(); ++i)
+    std::map<juce::String, int> roundRobinCounter;
+    for (size_t i = 0; i < byFile.size(); ++i)
     {
         if (progress)
-            progress((double) (i + 1) / (double) samples.size());
-        auto* el = samples[i];
-        const auto name = el->getStringAttribute("file");
-        if (name.isEmpty() || done.count(name) != 0)
-            continue;
-        done.insert(name);
+            progress((double) (i + 1) / (double) byFile.size());
+        const auto& name = byFile[i].first;
+        auto* el = byFile[i].second.front();
 
         const int index = zip.getIndexOfFileName(name);
         juce::MemoryBlock data;
@@ -1238,6 +1445,36 @@ juce::Result readBitwig(const juce::File& file, const SampleSink& sink, const Pr
                 s.loopStart = s.loopEnd = -1;
         }
         validateLoop(s);
+
+        for (auto* zel : byFile[i].second)
+        {
+            ZoneMapping z;
+            if (auto* key = zel->getChildByName("key"))
+            {
+                z.keyLow = juce::jlimit(0, 127, key->getIntAttribute("low", 0));
+                z.keyHigh = juce::jlimit(0, 127, key->getIntAttribute("high", 127));
+                if (key->hasAttribute("root"))
+                    z.root = juce::jlimit(0, 127, key->getIntAttribute("root"));
+                z.tuneCents = juce::roundToInt(key->getDoubleAttribute("tune") * 100.0) + s.fineTuneCents;
+            }
+            if (auto* vel = zel->getChildByName("velocity"))
+            {
+                z.velLow = juce::jlimit(1, 127, vel->getIntAttribute("low", 1));
+                z.velHigh = juce::jlimit(1, 127, vel->getIntAttribute("high", 127));
+            }
+            z.volumeDb = zel->getDoubleAttribute("gain", 0.0);
+            const int g = zel->getIntAttribute("group", -1);
+            z.group = g >= 0 && g < groupNames.size() ? groupNames[g] : juce::String();
+            if (zel->getStringAttribute("zone-logic") == "round-robin")
+            {
+                // Zones of the same key and velocity range take turns
+                const auto slot = juce::String(z.keyLow) + "/" + juce::String(z.keyHigh) + "/"
+                                + juce::String(z.velLow) + "/" + juce::String(z.velHigh);
+                z.roundRobin = ++roundRobinCounter[slot];
+            }
+            s.zones.push_back(z);
+        }
+
         ++extracted;
         if (! sink(s))
             return juce::Result::ok();
@@ -1371,28 +1608,44 @@ juce::Result readAbleton(const juce::File& file, const SampleSink& sink, const P
     if (parts.empty())
         return juce::Result::fail("This Ableton preset has no Sampler or Simpler samples.");
 
-    std::set<juce::String> done;
-    int extracted = 0;
+    // Parts by sample file: one sample can be used by several parts
+    std::vector<std::pair<juce::File, std::vector<juce::XmlElement*>>> byFile;
     juce::StringArray missing;
-    for (size_t i = 0; i < parts.size(); ++i)
+    for (auto* part : parts)
     {
-        if (progress)
-            progress((double) (i + 1) / (double) parts.size());
-        auto* part = parts[i];
         auto* sampleRef = part->getChildByName("SampleRef");
         auto* fileRef = sampleRef != nullptr ? sampleRef->getChildByName("FileRef") : nullptr;
         if (fileRef == nullptr)
             continue;
         const auto sampleFile = findAbletonSample(file, *fileRef);
-        const auto label = abletonRelativePath(*fileRef).isNotEmpty() ? abletonRelativePath(*fileRef) : abletonAbsolutePath(*fileRef);
         if (sampleFile == juce::File())
         {
+            const auto label = abletonRelativePath(*fileRef).isNotEmpty() ? abletonRelativePath(*fileRef) : abletonAbsolutePath(*fileRef);
             missing.addIfNotAlreadyThere(label.fromLastOccurrenceOf("/", false, false));
             continue;
         }
-        if (done.count(sampleFile.getFullPathName()) != 0)
-            continue;
-        done.insert(sampleFile.getFullPathName());
+        auto it = std::find_if(byFile.begin(), byFile.end(), [&](auto& p) { return p.first == sampleFile; });
+        if (it == byFile.end())
+            byFile.push_back({ sampleFile, { part } });
+        else
+            it->second.push_back(part);
+    }
+
+    auto range = [](const juce::XmlElement* part, const char* tag, int lo, int hi) -> std::pair<int, int>
+    {
+        if (auto* r = part->getChildByName(tag))
+            return { juce::jlimit(lo, hi, abletonValue(r, "Min").isNotEmpty() ? abletonValue(r, "Min").getIntValue() : lo),
+                     juce::jlimit(lo, hi, abletonValue(r, "Max").isNotEmpty() ? abletonValue(r, "Max").getIntValue() : hi) };
+        return { lo, hi };
+    };
+
+    int extracted = 0;
+    for (size_t i = 0; i < byFile.size(); ++i)
+    {
+        if (progress)
+            progress((double) (i + 1) / (double) byFile.size());
+        const auto& sampleFile = byFile[i].first;
+        auto* part = byFile[i].second.front();
 
         ExtractedSample s;
         s.name = sampleFile.getFileNameWithoutExtension();
@@ -1416,6 +1669,21 @@ juce::Result readAbleton(const juce::File& file, const SampleSink& sink, const P
             }
         }
         validateLoop(s);
+
+        for (auto* p : byFile[i].second)
+        {
+            ZoneMapping z;
+            std::tie(z.keyLow, z.keyHigh) = range(p, "KeyRange", 0, 127);
+            std::tie(z.velLow, z.velHigh) = range(p, "VelocityRange", 1, 127);
+            if (abletonValue(p, "RootKey").isNotEmpty())
+                z.root = juce::jlimit(0, 127, abletonValue(p, "RootKey").getIntValue());
+            z.tuneCents = abletonValue(p, "Detune").getIntValue() + s.fineTuneCents;
+            const double volume = abletonValue(p, "Volume").isNotEmpty() ? abletonValue(p, "Volume").getDoubleValue() : 1.0;
+            z.volumeDb = volume > 0.0 ? juce::Decibels::gainToDecibels(volume) : -100.0;
+            z.pan = juce::jlimit(-1.0, 1.0, abletonValue(p, "Panorama").getDoubleValue());
+            s.zones.push_back(z);
+        }
+
         ++extracted;
         if (! sink(s))
             return juce::Result::ok();
@@ -2000,7 +2268,7 @@ namespace
         return juce::jlimit(0, 127, (int) d[specific + 2] - (int) (int8_t) d[specific + 3]);
     }
 
-    struct AkpZoneInfo { juce::String sample; int lowNote, highNote; double tune; int playback; };
+    struct AkpZoneInfo { juce::String sample; int lowNote, highNote; double tune; int playback; int velLow, velHigh; double pan; };
 
     std::vector<AkpZoneInfo> akpZones(const juce::MemoryBlock& data)
     {
@@ -2030,7 +2298,9 @@ namespace
                     const auto name = akaiName(c, 20);
                     if (name.isNotEmpty())
                         zones.push_back({ name, low, high,
-                                          keygroupTune + (int8_t) c[0x25] + (int8_t) c[0x24] / 100.0, c[0x28] });
+                                          keygroupTune + (int8_t) c[0x25] + (int8_t) c[0x24] / 100.0, c[0x28],
+                                          juce::jlimit(1, 127, (int) c[0x22]), juce::jlimit(1, 127, (int) c[0x23]),
+                                          juce::jlimit(-1.0, 1.0, (int8_t) c[0x27] / 50.0) });
                 }
                 pos = start + size;
             }
@@ -2045,6 +2315,9 @@ namespace
         if (zones.empty())
             return juce::Result::fail(program.getFileName() + " is not an Akai program or has no samples.");
         const auto dir = program.getParentDirectory();
+
+        // Zones by WAV file: a sample can be used by several zones
+        std::vector<std::pair<juce::File, std::vector<const AkpZoneInfo*>>> byFile;
         for (const auto& z : zones)
         {
             auto wav = findIgnoreCase(dir, z.sample + ".wav");
@@ -2071,9 +2344,18 @@ namespace
                 missing.addIfNotAlreadyThere(z.sample + ".wav");
                 continue;
             }
-            if (! done.insert(wav.getFullPathName()).second)
-                continue;
+            if (done.count(wav.getFullPathName()) != 0)
+                continue;   // already taken by another program of the multi
+            auto it = std::find_if(byFile.begin(), byFile.end(), [&](auto& p) { return p.first == wav; });
+            if (it == byFile.end())
+                byFile.push_back({ wav, { &z } });
+            else
+                it->second.push_back(&z);
+        }
 
+        for (auto& [wav, wavZones] : byFile)
+        {
+            done.insert(wav.getFullPathName());
             ExtractedSample s;
             s.name = wav.getFileNameWithoutExtension();
             if (! loadSampleFile(wav, s))
@@ -2081,6 +2363,7 @@ namespace
                 missing.addIfNotAlreadyThere(wav.getFileName());
                 continue;
             }
+            const auto& z = *wavZones.front();
             const int akaiRoot = akaiRootKey(wav);
             int root = akaiRoot >= 0 ? akaiRoot : s.rootNote >= 0 ? s.rootNote : z.lowNote;
             // The zone and key-group tuning is applied on playback: move the root by its whole
@@ -2092,6 +2375,21 @@ namespace
             if (z.playback == 0 || z.playback == 1)   // no looping / one shot
                 s.loopStart = s.loopEnd = -1;
             validateLoop(s);
+
+            for (auto* zi : wavZones)
+            {
+                ZoneMapping m;
+                m.keyLow = zi->lowNote;
+                m.keyHigh = zi->highNote;
+                m.velLow = zi->velLow;
+                m.velHigh = juce::jmax(zi->velLow, zi->velHigh);
+                // Same tuning as the first zone of the sample, plus the difference
+                m.tuneCents = juce::roundToInt((zi->tune - z.tune) * 100.0);
+                m.pan = zi->pan;
+                m.group = program.getFileNameWithoutExtension();
+                s.zones.push_back(m);
+            }
+
             ++extracted;
             if (! sink(s))
             {

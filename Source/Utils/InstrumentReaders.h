@@ -27,9 +27,26 @@
 namespace sampleworks::instruments
 {
 
+/** Where an instrument maps a sample: one zone (a sample can have several). */
+struct ZoneMapping
+{
+    int keyLow = 0, keyHigh = 127;
+    int velLow = 1, velHigh = 127;
+    int root = -1;              // -1 = the sample's own root note
+    int tuneCents = 0;          // playback tuning on top of the sample's own (-fineTuneCents)
+    double volumeDb = 0.0;
+    double pan = 0.0;           // -1..1
+    int roundRobin = 0;         // 0 = always, 1..n = position in the cycle
+    juce::String group;
+};
+
 /** One sample taken out of a sampler instrument. */
 struct ExtractedSample
 {
+    /** Zones which use this sample; empty if the format's mapping is not read
+        (the importer then spreads the samples by their root notes). */
+    std::vector<ZoneMapping> zones;
+
     juce::String name;
     juce::AudioBuffer<float> audio;
     double sampleRate = 44100.0;

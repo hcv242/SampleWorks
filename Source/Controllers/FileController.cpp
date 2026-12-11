@@ -571,7 +571,8 @@ bool FileController::openInstrumentIfNeeded(const juce::File& file)
         return false;
 
     Settings::getInstance().addRecentFile(file);
-    sampleworks::InstrumentImporter::import(file, [this](const juce::Array<juce::File>& samples)
+    sampleworks::InstrumentImporter::import(file, [this](const juce::Array<juce::File>& samples,
+                                                         const sampleworks::instrument::Instrument& instrument)
     {
         // Only the instrument's samples stay open: close what was open before
         // (asking about unsaved changes; Cancel keeps everything as it was and
@@ -581,6 +582,8 @@ bool FileController::openInstrumentIfNeeded(const juce::File& file)
         for (const auto& sample : samples)
             m_documentManager.openDocument(sample);
         requestUIRefresh();
+        if (onInstrumentImported)
+            onInstrumentImported(instrument);
     });
     return true;
 }

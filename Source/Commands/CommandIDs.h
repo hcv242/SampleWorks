@@ -205,6 +205,7 @@ namespace CommandIDs
         toolsChannelExtractor = 0xF101,  // Cmd+Shift+X - Channel Extractor dialog (export channels to files)
         toolsTrimSilence         = 0xF102,  // Trim Silence (trim, pad, fade)
         toolsLoopingTools     = 0xF103,  // Cmd+L - Loop Editor (ID and keymap name kept for saved keymaps)
+        toolsInstrumentEditor = 0xF104,  // Cmd+Shift+I - Instrument Editor (zones, keyboard, save formats)
 
         // Generate Operations (0xF200 - 0xF2FF)
         generateInsertSilence = 0xF200,  // Cmd+Shift+M - Insert silence at cursor / over selection

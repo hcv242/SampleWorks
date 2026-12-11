@@ -46,7 +46,7 @@ namespace
     {
     public:
         ExtractJob(juce::File instrument, juce::File outDir,
-                   std::function<void(const juce::Array<juce::File>&)> done)
+                   std::function<void(const juce::Array<juce::File>&, const instrument::Instrument&)> done)
             : juce::ThreadWithProgressWindow("Opening " + instrument.getFileName() + "...", true, true),
               m_instrument(std::move(instrument)), m_outDir(std::move(outDir)), m_done(std::move(done))
         {
@@ -72,6 +72,7 @@ namespace
                         return false;
                     }
                     m_samples.add(file);
+                    addZones(sample, file);
                     return true;
                 },
                 [this](double p) { setProgress(p); });
@@ -97,16 +98,58 @@ namespace
         }
 
     private:
+        /** The zones of one extracted sample (its root, tuning and loop are in the WAV). */
+        void addZones(const instruments::ExtractedSample& s, const juce::File& file)
+        {
+            instrument::Zone base;
+            base.sample = file;
+            base.name = s.name;
+            base.root = s.rootNote;
+            base.tuneCents = -s.fineTuneCents;   // the recording's offset, corrected on playback
+            base.loopStart = s.loopStart;
+            base.loopEnd = s.loopEnd;
+            base.loopType = s.loopType;
+            if (s.zones.empty())
+            {
+                m_unmapped.push_back(base);
+                return;
+            }
+            for (const auto& m : s.zones)
+            {
+                auto z = base;
+                z.keyLow = m.keyLow;
+                z.keyHigh = juce::jmax(m.keyLow, m.keyHigh);
+                z.velLow = m.velLow;
+                z.velHigh = juce::jmax(m.velLow, m.velHigh);
+                if (m.root >= 0)
+                    z.root = m.root;
+                if (z.root < 0)
+                    z.root = 60;
+                z.tuneCents = m.tuneCents - s.fineTuneCents;
+                z.volumeDb = m.volumeDb;
+                z.pan = m.pan;
+                z.roundRobin = m.roundRobin;
+                z.group = m.group;
+                m_instrumentModel.zones.push_back(z);
+            }
+        }
+
         void finish()
         {
+            // Samples whose format's mapping is not read are spread by their roots
+            instrument::Instrument::autoMap(m_unmapped);
+            m_instrumentModel.zones.insert(m_instrumentModel.zones.end(), m_unmapped.begin(), m_unmapped.end());
+            m_instrumentModel.name = m_instrument.getFileNameWithoutExtension();
             // Every extracted sample opens
             if (m_done)
-                m_done(m_samples);
+                m_done(m_samples, m_instrumentModel);
         }
 
         juce::File m_instrument, m_outDir;
-        std::function<void(const juce::Array<juce::File>&)> m_done;
+        std::function<void(const juce::Array<juce::File>&, const instrument::Instrument&)> m_done;
         juce::Array<juce::File> m_samples;
+        instrument::Instrument m_instrumentModel;
+        std::vector<instrument::Zone> m_unmapped;
         juce::Result m_result = juce::Result::ok();
         juce::String m_writeError;
     };
@@ -123,7 +166,7 @@ bool InstrumentImporter::isInstrumentFile(const juce::File& file)
 }
 
 void InstrumentImporter::import(const juce::File& instrument,
-                                std::function<void(const juce::Array<juce::File>&)> openSamples)
+                                std::function<void(const juce::Array<juce::File>&, const instrument::Instrument&)> openSamples)
 {
     const auto outDir = outputFolderFor(instrument);
     if (outDir == juce::File())

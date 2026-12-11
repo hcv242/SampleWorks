@@ -22,6 +22,7 @@
 
 #include <juce_audio_formats/juce_audio_formats.h>
 #include "Utils/InstrumentReaders.h"
+#include "Instrument/InstrumentModel.h"
 #include <unordered_map>
 
 namespace
@@ -282,6 +283,60 @@ public:
                 dir.getChildFile("multi.akm").replaceWithData(akm.getData(),akm.getDataSize());
                 auto w=readAll(dir.getChildFile("multi.akm"),r);
                 CHECK(r.wasOk()); CHECK(w.size()==1);
+            }
+            dir.deleteRecursively();
+        }
+
+        beginTest("Zone mapping is read, and SFZ / Bitwig instruments are saved and read back");
+        {
+            using namespace sampleworks::instrument;
+            auto dir=juce::File::getSpecialLocation(juce::File::tempDirectory).getChildFile("SampleWorksInstrumentWriterTests").getNonexistentSibling(); dir.createDirectory();
+            juce::Result r=juce::Result::ok();
+            writeWav(dir.getChildFile("soft.wav"),600,40,60);
+            writeWav(dir.getChildFile("loud.wav"),600,20,60);
+            writeWav(dir.getChildFile("rr2.wav"),600,30,60);
+
+            // An SFZ with velocity layers, a round robin pair and a transposed region
+            dir.getChildFile("layers.sfz").replaceWithText(
+                "<group> group_label=Piano\n"
+                "<region> sample=soft.wav lokey=48 hikey=59 lovel=1 hivel=63 pitch_keycenter=c3 volume=-3 pan=-50\n"
+                "<region> sample=loud.wav lokey=48 hikey=59 lovel=64 hivel=127 pitch_keycenter=c3 seq_length=2 seq_position=1\n"
+                "<region> sample=rr2.wav lokey=48 hikey=59 lovel=64 hivel=127 pitch_keycenter=c3 seq_length=2 seq_position=2\n"
+                "<region> sample=soft.wav lokey=60 hikey=72 pitch_keycenter=c3 transpose=12 tune=5\n");
+            auto v=readAll(dir.getChildFile("layers.sfz"),r);
+            CHECK(r.wasOk()); CHECK(v.size()==3);
+            if(v.size()==3)
+            {
+                CHECK(v[0].zones.size()==2);   // soft.wav is used by two regions
+                if(v[0].zones.size()==2){ CHECK(v[0].zones[0].keyLow==48 && v[0].zones[0].keyHigh==59); CHECK(v[0].zones[0].velHigh==63); CHECK(std::abs(v[0].zones[0].volumeDb+3)<0.01); CHECK(std::abs(v[0].zones[0].pan+0.5)<0.01); CHECK(v[0].zones[0].group=="Piano");
+                    CHECK(v[0].zones[1].tuneCents==1205); CHECK(v[0].zones[1].keyLow==60); }
+                CHECK(v[1].zones.size()==1); if(!v[1].zones.empty()){ CHECK(v[1].zones[0].velLow==64); CHECK(v[1].zones[0].roundRobin==1); }
+                CHECK(v[2].zones.size()==1); if(!v[2].zones.empty()) CHECK(v[2].zones[0].roundRobin==2);
+            }
+
+            // A model saved as SFZ and as Bitwig reads back with the same zones
+            Instrument inst; inst.name="Test Piano";
+            auto zone=[&](const char* f,int kl,int kh,int vl,int vh,int root,int tune,double vol,double pan,int rr,const char* grp,int ls,int le){ Zone z; z.sample=dir.getChildFile(f); z.name=juce::File(z.sample).getFileNameWithoutExtension(); z.keyLow=kl; z.keyHigh=kh; z.velLow=vl; z.velHigh=vh; z.root=root; z.tuneCents=tune; z.volumeDb=vol; z.pan=pan; z.roundRobin=rr; z.group=grp; z.loopStart=ls; z.loopEnd=le; return z; };
+            inst.zones.push_back(zone("soft.wav",36,59,1,80,48,-30,-2.0,0.25,0,"Soft",100,500));
+            inst.zones.push_back(zone("loud.wav",36,59,81,127,48,0,0.0,0.0,1,"Loud",-1,-1));
+            inst.zones.push_back(zone("rr2.wav",36,59,81,127,48,0,0.0,0.0,2,"Loud",-1,-1));
+            inst.zones.push_back(zone("soft.wav",60,96,1,127,72,1250,-6.0,-0.5,0,"Soft",100,500));
+            for (auto ext : { "sfz", "multisample" })
+            {
+                auto f=dir.getChildFile("saved").getChildFile(juce::String("Test Piano.")+ext); f.getParentDirectory().createDirectory();
+                CHECK(saveInstrument(inst,f).wasOk());
+                auto back=readAll(f,r);
+                CHECK(r.wasOk());
+                std::vector<ZoneMapping> zs; for(auto& smp: back) for(auto& z: smp.zones) zs.push_back(z);
+                CHECK(zs.size()==4);
+                int matched=0;
+                for(auto& want: inst.zones) for(size_t i=0;i<back.size();++i) for(auto& z: back[i].zones)
+                    if(z.keyLow==want.keyLow && z.keyHigh==want.keyHigh && z.velLow==want.velLow && z.velHigh==want.velHigh
+                       && (z.root<0? back[i].rootNote : z.root)==want.root && z.tuneCents-back[i].fineTuneCents==want.tuneCents
+                       && std::abs(z.volumeDb-want.volumeDb)<0.01 && (juce::String(ext)=="multisample" /* no pan in Bitwig's format */ || std::abs(z.pan-want.pan)<0.01) && z.roundRobin==want.roundRobin && z.group==want.group) ++matched;
+                CHECK(matched==4);
+                if(matched!=4) logMessage(juce::String(ext)+": matched "+juce::String(matched));
+                for(auto& smp: back) if(smp.name=="soft"){ CHECK(smp.loopStart==100 && smp.loopEnd==500); }
             }
             dir.deleteRecursively();
         }

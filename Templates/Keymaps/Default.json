@@ -383,6 +383,13 @@
         "shift"
       ]
     },
+    "toolsInstrumentEditor": {
+      "key": "I",
+      "modifiers": [
+        "cmd",
+        "shift"
+      ]
+    },
     "toolsTrimSilence": {
       "key": "H",
       "modifiers": [

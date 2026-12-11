@@ -15,6 +15,7 @@
 
 #pragma once
 
+#include "../Instrument/InstrumentModel.h"
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <juce_audio_formats/juce_audio_formats.h>
 #include "../Utils/DocumentManager.h"
@@ -195,6 +196,12 @@ private:
         extracting its samples (see InstrumentImporter); false if `file` is
         not one. */
     bool openInstrumentIfNeeded(const juce::File& file);
+
+public:
+    /** Called with the mapping of an instrument once its samples are open. */
+    std::function<void(const sampleworks::instrument::Instrument&)> onInstrumentImported;
+
+private:
 
     /** Rewrites the document's own file in its on-disk format; clears its auto-saves. */
     bool writeInPlace(Document* doc);

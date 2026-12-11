@@ -17,6 +17,7 @@
 
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <functional>
+#include "../Instrument/InstrumentModel.h"
 
 namespace sampleworks
 {
@@ -37,10 +38,11 @@ public:
     static bool isInstrumentFile(const juce::File& file);
 
     /** Extracts the samples of `instrument` (asynchronously, with a progress
-        window) and calls `openSamples` on the message thread with the WAV
-        files to open. Shows its own messages on failure. */
+        window) and calls `done` on the message thread with the WAV files and
+        the instrument's zone mapping (formats whose mapping is not read are
+        spread by root note). Shows its own messages on failure. */
     static void import(const juce::File& instrument,
-                       std::function<void(const juce::Array<juce::File>&)> openSamples);
+                       std::function<void(const juce::Array<juce::File>&, const instrument::Instrument&)> done);
 };
 
 } // namespace sampleworks

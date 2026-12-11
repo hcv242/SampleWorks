@@ -42,6 +42,7 @@
 #include "Utils/UndoActions/RegionUndoActions.h"
 #include "Utils/UndoActions/MarkerUndoActions.h"
 #include "Controllers/FileController.h"
+#include "Instrument/InstrumentEditorWindow.h"
 #include "Controllers/DSPController.h"
 #include "Controllers/RegionController.h"
 #include "Controllers/MarkerController.h"
@@ -145,6 +146,10 @@ public:
         // Wire up FileController callbacks
         m_fileController.setOnUIRefreshNeeded([this]() { repaint(); });
         m_fileController.setSaveAsParent(this);
+        m_fileController.onInstrumentImported = [this](const sampleworks::instrument::Instrument& instrument)
+        {
+            showInstrumentEditor(&instrument);
+        };
 
         // Listen to document manager events
         m_documentManager.addListener(this);
@@ -406,6 +411,8 @@ public:
 
     ~MainComponent() override
     {
+        // Its sampler plays through the device manager: close it first
+        sampleworks::instrument::InstrumentEditorWindow::closeIfOpen();
         #if JUCE_MAC
         // Unregister menu bar from macOS native menu system
         juce::MenuBarModel::setMacMainMenu(nullptr);
@@ -1551,6 +1558,34 @@ public:
 
     void openFile() { m_fileController.openFile(this); }
     void loadFile(const juce::File& file) { m_fileController.loadFile(file, this); }
+
+    /** Opens the Instrument Editor: with `instrument`, or as it was left. */
+    void showInstrumentEditor(const sampleworks::instrument::Instrument* instrument)
+    {
+        sampleworks::instrument::InstrumentEditorWindow::Callbacks callbacks;
+        callbacks.openSample = [this](const juce::File& file)
+        {
+            for (int i = 0; i < m_documentManager.getNumDocuments(); ++i)
+                if (auto* doc = m_documentManager.getDocument(i); doc != nullptr && doc->getFile() == file)
+                {
+                    m_documentManager.setCurrentDocument(doc);
+                    return;
+                }
+            m_documentManager.openDocument(file);
+        };
+        callbacks.openFiles = [this]()
+        {
+            juce::Array<juce::File> files;
+            for (int i = 0; i < m_documentManager.getNumDocuments(); ++i)
+                if (auto* doc = m_documentManager.getDocument(i); doc != nullptr && doc->getFile().existsAsFile())
+                    files.add(doc->getFile());
+            return files;
+        };
+        if (instrument != nullptr)
+            sampleworks::instrument::InstrumentEditorWindow::show(*instrument, m_audioDeviceManager, std::move(callbacks));
+        else
+            sampleworks::instrument::InstrumentEditorWindow::showCurrent(m_audioDeviceManager, std::move(callbacks));
+    }
     void saveFile() { m_fileController.saveFile(getCurrentDocument()); }
     void saveFileAs() { m_fileController.saveFileAs(getCurrentDocument(), this); }
     void closeFile() { m_fileController.closeFile(getCurrentDocument(), this); }
