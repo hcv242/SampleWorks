@@ -123,6 +123,7 @@ private:
 
     juce::Label m_waveformColorLabel;
     juce::ColourSelector m_waveformColorSelector;
+    juce::ToggleButton m_channelColoursToggle { "Colour each channel (as in the Loop Editor)" };
 
     juce::Label m_selectionColorLabel;
     juce::ColourSelector m_selectionColorSelector;

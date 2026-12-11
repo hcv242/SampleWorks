@@ -1230,7 +1230,7 @@ namespace
         auto raw = Settings::getInstance()
                        .getSetting("display.waveformColor", "")
                        .toString();
-        if (raw.isNotEmpty())
+        if (raw.isNotEmpty() && raw != "ff00ff00")   // ff00ff00: old unchanged-OK default
             return juce::Colour::fromString(raw);
         return sampleworks::ThemeManager::getInstance().getCurrent().waveformLine;
     }
@@ -1269,8 +1269,10 @@ juce::Colour WaveformDisplay::getChannelWaveformColour(int channel) const
     // High Contrast theme keeps its own waveform colour for legibility.
     // Otherwise each channel has its own colour, as in the Loop Editor.
     const auto& theme = sampleworks::ThemeManager::getInstance().getCurrent();
-    if (Settings::getInstance().getSetting("display.waveformColor", "").toString().isNotEmpty()
-        || theme.id == "high-contrast")
+    // ("ff00ff00" was saved by the Settings panel's OK even when unchanged:
+    // not a choice.)
+    const auto chosen = Settings::getInstance().getSetting("display.waveformColor", "").toString();
+    if ((chosen.isNotEmpty() && chosen != "ff00ff00") || theme.id == "high-contrast")
         return resolveGlobalWaveformColour();
     return sampleworks::channelColour(channel);
 }
