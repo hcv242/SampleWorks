@@ -84,7 +84,7 @@ public:
 
         JUCE resolves a command (for a menu item's enabled state, and when it
         is chosen) from the window with keyboard focus. A dialog or tool window
-        (Looping Tools, EQ, plugin chain...) holds no command target, so JUCE
+        (Loop Editor, EQ, plugin chain...) holds no command target, so JUCE
         falls back to this application object -- which, by default, ends the
         chain. Every WaveEdit command then looked unavailable and the menu bar
         greyed it out whenever such a window was in front (and kept it greyed,

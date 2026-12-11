@@ -75,8 +75,8 @@ public:
     void applyHeadTail(Document* doc, const HeadTailRecipe& recipe);
     void showHeadTailDialog(Document* doc, juce::Component* parent);
 
-    // Looping Tools
-    void showLoopingToolsDialog(Document* doc, juce::Component* parent);
+    // Loop Editor (sampler loop, crossfade, sample start / end)
+    void showLoopEditor(Document* doc, juce::Component* parent);
 
     // Generate menu (insert silence / tone / noise)
     void showInsertSilenceDialog(Document* doc, juce::Component* parent);

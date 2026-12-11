@@ -51,7 +51,12 @@
 #include "../DSP/HeadTailEngine.h"
 #include "../UI/HeadTailDialog.h"
 #include "../UI/TimePitchDialog.h"
-#include "../UI/LoopingToolsDialog.h"
+#include "../UI/LoopEditorDialog.h"
+#include "../DSP/LoopEditModel.h"
+#include "../Utils/SamplerLoops.h"
+#include "../Utils/UndoActions/TrimToRangeAction.h"
+#include "../Utils/UndoActions/RegionEditUndoActions.h"
+#include "../Utils/UndoActions/RegionLifecycleUndoActions.h"
 #include "../UI/ThemeManager.h"
 #include "../Plugins/PluginManager.h"
 #include "../Plugins/PluginChainRenderer.h"
@@ -876,110 +881,207 @@ void DSPController::showHeadTailDialog(Document* doc, juce::Component* /*parent*
     options.launchAsync();
 }
 
-void DSPController::showLoopingToolsDialog(Document* doc, juce::Component* /*parent*/)
+void DSPController::showLoopEditor(Document* doc, juce::Component* /*parent*/)
 {
     if (!doc || !doc->getAudioEngine().isFileLoaded())
         return;
 
-    if (!doc->getWaveformDisplay().hasSelection())
-    {
-        juce::AlertWindow::showMessageBoxAsync(
-            juce::AlertWindow::InfoIcon,
-            "Looping Tools",
-            "Please select a region of audio to create a loop.",
-            "OK");
+    auto& bufferManager = doc->getBufferManager();
+    auto& waveform = doc->getWaveformDisplay();
+    const double sampleRate = doc->getAudioEngine().getSampleRate();
+    const int64_t total = bufferManager.getNumSamples();
+    if (total <= 0 || sampleRate <= 0.0)
         return;
+
+    // The loop to edit: the file's first sampler loop (the one samplers use).
+    auto& regions = doc->getRegionManager();
+    int64_t loopRegionId = -1;
+    int64_t loopStart = 0, loopEnd = 0;
+    for (int i = 0; i < regions.getNumRegions(); ++i)
+    {
+        if (const auto* r = regions.getRegion(i); r != nullptr && r->isSamplerLoop())
+        {
+            loopRegionId = r->getId();
+            loopStart = r->getStartSample();
+            loopEnd = r->getEndSample();
+            break;
+        }
     }
 
-    const auto& buffer     = doc->getBufferManager().getBuffer();
-    double      sampleRate = doc->getAudioEngine().getSampleRate();
-    auto&       waveform   = doc->getWaveformDisplay();
+    const bool hasSelection = waveform.hasSelection();
+    const auto initial = LoopEdit::makeInitial(
+        total, loopRegionId >= 0, loopStart, loopEnd, hasSelection,
+        hasSelection ? bufferManager.timeToSample(waveform.getSelectionStart()) : 0,
+        hasSelection ? bufferManager.timeToSample(waveform.getSelectionEnd()) : 0);
 
-    int64_t selStart = static_cast<int64_t>(waveform.getSelectionStart() * sampleRate);
-    int64_t selEnd   = static_cast<int64_t>(waveform.getSelectionEnd()   * sampleRate);
+    LoopEditorDialog::Info info;
+    info.name = doc->getFile().existsAsFile() ? doc->getFile().getFileNameWithoutExtension()
+                                              : juce::String("Untitled");
+    info.sampleRate = sampleRate;
+    info.bitDepth = juce::jmax(8, doc->getAudioEngine().getBitDepth());
+    const auto& header = doc->getSamplerHeader();
+    if (header.containsKey("MidiUnityNote"))
+    {
+        const int note = header["MidiUnityNote"].getIntValue();
+        info.rootNote = juce::MidiMessage::getMidiNoteName(note, true, true, 4)
+                        + " (" + juce::String(note) + ")";
+        // smpl pitch fraction: fraction of a semitone, as a 32-bit fraction.
+        const double cents = (double) (juce::uint32) header["MidiPitchFraction"].getLargeIntValue()
+                             / 4294967296.0 * 100.0;
+        info.tune = (cents >= 0.0 ? "+" : "") + juce::String(cents, cents == std::floor(cents) ? 0 : 1) + " ct";
+    }
 
-    juce::File sourceFile = doc->getFile();
+    auto* dialog = new LoopEditorDialog(bufferManager.getBuffer(), info, initial);
 
-    auto* dialog = new LoopingToolsDialog(buffer, sampleRate, selStart, selEnd, sourceFile);
-    dialog->onCancel = []() {};
-
-    // Wire preview playback callbacks to AudioEngine. The dialog is
-    // non-modal (launchAsync), so guard every engine touch with a
-    // SafePointer lifeline -- the document (and its engine) can be closed
-    // while the dialog is still open (C6 class).
+    // The dialog is non-modal: guard every touch of the document with a
+    // lifeline (the document can be closed while the dialog is open).
+    juce::Component::SafePointer<WaveformDisplay> lifeline(&waveform);
     auto* enginePtr = &doc->getAudioEngine();
-    juce::Component::SafePointer<WaveformDisplay> loopLifeline(&waveform);
-    // The standard buffer-preview pair: startBufferPreview() sets up preview
-    // mode, looping and loop points; stopSelectionPreview() undoes all of it.
-    // (Stopping with stop() + setPreviewMode alone left looping and the loop
-    // points on, so normal playback afterwards could loop part of the file.)
-    const double previewOffsetSec = static_cast<double>(selStart) / sampleRate;
-    dialog->onPreviewRequested =
-        [enginePtr, loopLifeline, previewOffsetSec](const juce::AudioBuffer<float>& previewBuffer, double sr)
+
+    dialog->onPlay = [enginePtr, lifeline](const juce::AudioBuffer<float>& buffer, double sr,
+                                           double fileOffset, double startAt)
     {
-        if (loopLifeline.getComponent() == nullptr)
-            return;   // document closed; engine pointer is dangling
-        enginePtr->startBufferPreview(previewBuffer, sr, previewBuffer.getNumChannels(),
-                                      true, previewOffsetSec);
+        if (lifeline.getComponent() != nullptr)
+            enginePtr->startBufferPreview(buffer, sr, buffer.getNumChannels(), true, fileOffset, startAt);
+    };
+    dialog->onStop = [enginePtr, lifeline]()
+    {
+        if (lifeline.getComponent() != nullptr)
+            enginePtr->stopSelectionPreview();
+    };
+    dialog->isEnginePlaying = [enginePtr, lifeline]()
+    {
+        return lifeline.getComponent() != nullptr && enginePtr->isPlaying();
+    };
+    dialog->getEnginePosition = [enginePtr, lifeline]()
+    {
+        return lifeline.getComponent() != nullptr ? enginePtr->getCurrentPosition() : 0.0;
     };
 
-    dialog->onPreviewStopped = [enginePtr, loopLifeline]()
+    // Apply: one undo step -- crossfade, loop, then the trim (which moves
+    // the loop region with the audio).
+    dialog->onApply = [doc, lifeline, loopRegionId](const LoopEdit::State& s,
+                                                    const juce::AudioBuffer<float>& crossfade)
     {
-        if (loopLifeline.getComponent() == nullptr)
+        if (lifeline.getComponent() == nullptr)
             return;
-        enginePtr->stopSelectionPreview();
-    };
-
-    dialog->isPreviewPlaying = [enginePtr, loopLifeline]()
-    {
-        return loopLifeline.getComponent() != nullptr && enginePtr->isPlaying();
-    };
-
-    // Auto-Find "Select in Editor": show the found loop as the selection.
-    dialog->onSelectRangeRequested = [loopLifeline, sampleRate](int64_t start, int64_t end)
-    {
-        if (auto* display = loopLifeline.getComponent())
-            display->setSelection(static_cast<double>(start) / sampleRate,
-                                  static_cast<double>(end) / sampleRate);
-    };
-
-    // Auto-Find "Set Sampler Loop": keep the found loop in this file as a
-    // sampler loop (saved in the WAV smpl chunk), writing its crossfade into
-    // the audio before the loop end when it needs one. One undo step.
-    dialog->onSetSamplerLoopRequested =
-        [doc, loopLifeline, sampleRate](int64_t start, int64_t end,
-                                        const juce::AudioBuffer<float>& crossfadeEnd)
-    {
-        if (loopLifeline.getComponent() == nullptr)
-            return;   // document closed
-
-        doc->getUndoManager().beginNewTransaction("Set Sampler Loop");
-        const int64_t fadeLen = crossfadeEnd.getNumSamples();
-        if (fadeLen > 0 && end - fadeLen >= 0
-            && crossfadeEnd.getNumChannels() == doc->getBufferManager().getNumChannels())
+        auto& buffers = doc->getBufferManager();
+        if (buffers.getNumSamples() != s.totalSamples)
         {
-            // Same length, so nothing moves; stretchTimeline keeps any region
-            // overlapping the crossfade instead of removing it.
-            doc->getUndoManager().perform(new ReplaceAction(
-                doc->getBufferManager(), doc->getAudioEngine(), doc->getWaveformDisplay(),
-                end - fadeLen, fadeLen, crossfadeEnd,
-                &doc->getRegionManager(), &doc->getRegionDisplay(),
-                &doc->getMarkerManager(), &doc->getMarkerDisplay(),
-                true));
+            ErrorDialog::show("Loop Editor",
+                              "The audio changed while the Loop Editor was open, so its edit was "
+                              "not applied. Open the Loop Editor again.");
+            return;
         }
-        RegionController::addSamplerLoop(doc, start, end, false);
-        doc->getWaveformDisplay().setSelection(static_cast<double>(start) / sampleRate,
-                                               static_cast<double>(end) / sampleRate);
+
+        auto& um = doc->getUndoManager();
+        auto& regionMgr = doc->getRegionManager();
+        um.beginNewTransaction("Loop Editor");
+
+        const int fadeLen = crossfade.getNumSamples();
+        if (s.loopOn && fadeLen > 0 && crossfade.getNumChannels() == buffers.getNumChannels())
+        {
+            um.perform(new ReplaceAction(buffers, doc->getAudioEngine(), doc->getWaveformDisplay(),
+                                         s.loopEnd - fadeLen, fadeLen, crossfade,
+                                         &regionMgr, &doc->getRegionDisplay(),
+                                         &doc->getMarkerManager(), &doc->getMarkerDisplay(),
+                                         true));
+        }
+
+        int loopIndex = -1;
+        for (int i = 0; i < regionMgr.getNumRegions(); ++i)
+            if (const auto* r = regionMgr.getRegion(i); r != nullptr && r->getId() == loopRegionId)
+                loopIndex = i;
+
+        if (s.loopOn)
+        {
+            if (loopIndex >= 0)
+            {
+                const auto* r = regionMgr.getRegion(loopIndex);
+                if (r->getStartSample() != s.loopStart || r->getEndSample() != s.loopEnd)
+                    um.perform(new ResizeRegionUndoAction(regionMgr, doc->getRegionDisplay(), loopIndex,
+                                                          r->getStartSample(), r->getEndSample(),
+                                                          s.loopStart, s.loopEnd));
+            }
+            else
+            {
+                RegionController::addSamplerLoop(doc, s.loopStart, s.loopEnd, false);
+            }
+        }
+        else if (loopIndex >= 0)
+        {
+            // Loop switched off: remove it from the sample.
+            um.perform(new DeleteRegionUndoAction(regionMgr, doc->getRegionDisplay(), loopIndex));
+        }
+
+        if (s.trimsAudio())
+        {
+            um.perform(new TrimToRangeAction(buffers, doc->getAudioEngine(), doc->getWaveformDisplay(),
+                                             s.sampleStart, s.sampleEnd - s.sampleStart,
+                                             &regionMgr, &doc->getRegionDisplay(),
+                                             &doc->getMarkerManager(), &doc->getMarkerDisplay()));
+        }
+
+        doc->getRegionDisplay().repaint();
+        doc->setModified(true);
     };
 
-    juce::DialogWindow::LaunchOptions options;
-    options.dialogTitle               = "Looping Tools";
-    options.dialogBackgroundColour    = waveedit::ThemeManager::getInstance().getCurrent().panel;
-    options.content.setOwned(dialog);
-    options.escapeKeyTriggersCloseButton = true;
-    options.useNativeTitleBar            = true;
-    options.resizable                    = false;
-    options.launchAsync();
+    // Export: the edited sample, with its loop, as a new WAV file.
+    dialog->onExport = [doc, lifeline, sampleRate, bitDepth = info.bitDepth,
+                        header](const juce::AudioBuffer<float>& edited, const LoopEdit::State& s)
+    {
+        if (lifeline.getComponent() == nullptr)
+            return;
+        const auto source = doc->getFile();
+        const auto folder = source.existsAsFile() ? source.getParentDirectory()
+                                                  : juce::File::getSpecialLocation(juce::File::userDocumentsDirectory);
+        const auto name = (source.existsAsFile() ? source.getFileNameWithoutExtension()
+                                                 : juce::String("Untitled")) + " loop.wav";
+        auto chooser = std::make_shared<juce::FileChooser>("Export sample with loop",
+                                                           folder.getChildFile(name), "*.wav");
+        auto audio = std::make_shared<juce::AudioBuffer<float>>(edited);
+        chooser->launchAsync(juce::FileBrowserComponent::saveMode
+                                 | juce::FileBrowserComponent::canSelectFiles
+                                 | juce::FileBrowserComponent::warnAboutOverwriting,
+            [chooser, audio, s, sampleRate, bitDepth, header](const juce::FileChooser& fc)
+            {
+                auto file = fc.getResult();
+                if (file == juce::File())
+                    return;
+                if (!file.hasFileExtension(".wav"))
+                    file = file.withFileExtension(".wav");
+
+                juce::Array<SamplerLoops::Loop> loops;
+                if (s.loopOn)
+                    loops.add({ s.loopStart - s.sampleStart, s.loopEnd - s.sampleStart, 0 });
+                juce::StringPairArray metadata;
+                SamplerLoops::addToMetadata(metadata, header, loops, sampleRate, audio->getNumSamples());
+
+                AudioFileManager fileManager;
+                const int depth = (bitDepth == 16 || bitDepth == 24 || bitDepth == 32) ? bitDepth : 24;
+                if (!fileManager.saveAudioFile(file, *audio, sampleRate, depth, 5, metadata))
+                    ErrorDialog::show("Export", "Could not write " + file.getFullPathName()
+                                                    + ".\n\n" + fileManager.getLastError());
+            });
+    };
+
+    auto* window = new juce::DialogWindow("Loop Editor - " + info.name,
+                                          waveedit::ThemeManager::getInstance().getCurrent().panel,
+                                          true, true);
+    window->setUsingNativeTitleBar(true);
+    window->setContentOwned(dialog, true);
+    window->setResizable(true, false);
+    window->setResizeLimits(760, 560, 2400, 1600);
+    window->centreAroundComponent(&waveform, window->getWidth(), window->getHeight());
+    juce::Component::SafePointer<juce::DialogWindow> windowPtr(window);
+    dialog->onClose = [windowPtr]()
+    {
+        // Dismissing deletes the window (and the dialog) asynchronously.
+        if (auto* w = windowPtr.getComponent())
+            w->exitModalState(0);
+    };
+    window->enterModalState(true, nullptr, true);   // deleted when dismissed (Esc / close)
+    dialog->grabKeyboardFocus();
 }
 
 //==============================================================================

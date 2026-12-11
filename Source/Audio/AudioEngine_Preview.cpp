@@ -393,7 +393,8 @@ void AudioEngine::startSelectionPreview(int64_t selectionStart, int64_t selectio
 }
 
 bool AudioEngine::startBufferPreview(const juce::AudioBuffer<float>& buffer, double sampleRate,
-                                     int numChannels, bool loop, double fileOffsetSeconds)
+                                     int numChannels, bool loop, double fileOffsetSeconds,
+                                     double startAtSeconds)
 {
     if (buffer.getNumSamples() <= 0 || numChannels <= 0 || sampleRate <= 0.0)
         return false;
@@ -417,7 +418,7 @@ bool AudioEngine::startBufferPreview(const juce::AudioBuffer<float>& buffer, dou
     if (loop)
         setLoopPoints(0.0, durationSec);
 
-    setPosition(0.0);
+    setPosition(juce::jlimit(0.0, durationSec, startAtSeconds));
     play();
     return true;
 }

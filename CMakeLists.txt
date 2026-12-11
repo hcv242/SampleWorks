@@ -122,6 +122,8 @@ target_sources(WaveEdit
         Source/DSP/LoopEngine.h
         Source/DSP/LoopFinder.cpp
         Source/DSP/LoopFinder.h
+        Source/DSP/LoopEditModel.cpp
+        Source/DSP/LoopEditModel.h
         Source/Commands/CommandIDs.h
         Source/Commands/CommandHandler.cpp
         Source/Commands/CommandHandler_GetInfo.cpp
@@ -214,8 +216,8 @@ target_sources(WaveEdit
         Source/UI/HeadTailDialog.h
         Source/UI/TimePitchDialog.cpp
         Source/UI/TimePitchDialog.h
-        Source/UI/LoopingToolsDialog.cpp
-        Source/UI/LoopingToolsDialog.h
+        Source/UI/LoopEditorDialog.cpp
+        Source/UI/LoopEditorDialog.h
         Source/UI/CommandPalette.cpp
         Source/UI/CommandPalette.h
         Source/UI/BatchExportDialog.cpp
@@ -264,6 +266,7 @@ target_sources(WaveEdit
         Source/Utils/UndoActions/MarkerUndoActions.h
         Source/Utils/UndoActions/PluginUndoActions.h
         Source/Utils/UndoActions/TimelineShift.h
+        Source/Utils/UndoActions/TrimToRangeAction.h
         Source/Utils/UndoActions/ChannelFocusUndoActions.h
         Source/Utils/UndoActions/ChannelUndoActions.h
         Source/Utils/UndoActions/AutomationUndoActions.h
@@ -804,6 +807,8 @@ if(WAVEEDIT_BUILD_TESTS)
         Source/DSP/LoopEngine.h
         Source/DSP/LoopFinder.cpp
         Source/DSP/LoopFinder.h
+        Source/DSP/LoopEditModel.cpp
+        Source/DSP/LoopEditModel.h
         Source/Commands/CommandIDs.h
         Source/Commands/CommandHandler.cpp
         Source/Commands/CommandHandler_GetInfo.cpp
@@ -934,6 +939,7 @@ if(WAVEEDIT_BUILD_TESTS)
         Source/Utils/UndoActions/MarkerUndoActions.h
         Source/Utils/UndoActions/PluginUndoActions.h
         Source/Utils/UndoActions/TimelineShift.h
+        Source/Utils/UndoActions/TrimToRangeAction.h
         Source/Utils/UndoActions/ChannelFocusUndoActions.h
         Source/Utils/UndoActions/ChannelUndoActions.h
         Source/Utils/UndoActions/AutomationUndoActions.h
@@ -1016,7 +1022,7 @@ if(WAVEEDIT_BUILD_TESTS)
         Source/UI/SaveAsOptionsPanel.cpp
         Source/UI/BatchExportDialog.cpp
         Source/UI/CommandPalette.cpp
-        Source/UI/LoopingToolsDialog.cpp
+        Source/UI/LoopEditorDialog.cpp
         Source/UI/MarkerListPanel.cpp
         Source/UI/ProgressDialog.cpp
         Source/UI/ShortcutEditorPanel.cpp
@@ -1130,6 +1136,7 @@ if(WAVEEDIT_BUILD_TESTS)
             Tests/Unit/ThemeManagerTests.cpp                    # Color theme system Phase 1
             Tests/Unit/LoopEngineTests.cpp                      # Loop Engine Tests
             Tests/Unit/LoopFinderTests.cpp                      # Auto-find loop points
+            Tests/Unit/LoopEditModelTests.cpp                   # Loop Editor rules, audition, seam
             Tests/Unit/BWFMetadataTests.cpp                     # Phase 4 ✅ (BWF Metadata System)
             Tests/Unit/BWFEditorDialogTests.cpp                 # Phase 4 ✅ (BWF Editor Dialog)
             Tests/Integration/FileIOTests.cpp                   # Week 3 ✅ (File I/O Integration)

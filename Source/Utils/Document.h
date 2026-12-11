@@ -92,6 +92,9 @@ public:
      */
     juce::File getFile() const { return m_file; }
 
+    /** The file's smpl / inst values other than the loops (root note, tuning...). */
+    const juce::StringPairArray& getSamplerHeader() const { return m_samplerHeader; }
+
     /**
      * Sets the file path (used when saving to a new location).
      *

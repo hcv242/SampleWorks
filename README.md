@@ -68,20 +68,38 @@ What it does, beyond basic cut and paste:
   the audio, and Repitch adjusts its amount by a fraction of a cent so a loop lands on
   whole samples and still plays seamlessly. To create one, select the part of the note to loop and choose
   Region > Create Sampler Loop from Selection (`Shift+L`), tick "Sampler Loop" in a region's
-  right-click menu, or use "Set Sampler Loop" in Looping Tools to keep a found loop (with its
-  crossfade written into the audio before the loop end when it needs one). Loop regions show
-  a loop arrow; save the WAV to embed them
+  right-click menu, or use the Loop Editor. Loop regions show a loop arrow; save the WAV to
+  embed them
 - Regions and markers, saved as embedded WAV cue and LIST-adtl chunks so they read back in
   Reaper, Wwise, and iZotope RX, plus a region list panel, batch rename, and batch export
   (each region to its own WAV file). FLAC, AIFF, OGG, and MP3 files, and WAVs over 4 GB,
   keep them in companion files next to the audio (`name.ext.regions.json` and
   `name.ext.markers.json`); keep those with the audio when you move it.
-- Looping Tools (`Cmd+L`): turn a selection into a seamless loop file, with crossfade,
-  zero-crossing snap, variations, and a Shepard-tone mode. With "Find best loop points"
-  on, WaveEdit searches inside the selection for the start and end points whose audio
-  matches best (sample-accurate, and following slow loudness changes such as tremolo),
-  lists the loops it found, and crossfades the seam only when it is not already clean.
-  "Select in Editor" shows a found loop as the selection.
+- Loop Editor (`Cmd+L`), modelled on the one in Extreme Sample Converter: set a sample's
+  sustain loop (one loop for all channels), its crossfade and the sample start / end.
+  - An information panel shows rate, time, size, root note, tune, the loop and sample
+    points, the crossfade and how clean the seam is. Changed values turn red; double-click
+    a point to type it in samples.
+  - On the waveform, drag the START / END flags, the LOOP flags (or the loop's edges), or
+    drag inside the loop to move it.
+  - The loop view below shows exactly what is heard where the loop wraps: the end of the
+    loop left of the centre line, the loop start right of it. Faint traces show the audio
+    before the loop start and after the loop end, for matching the phase. Drag either half
+    to slide that loop point. Zoom runs from 1:200 to 100:1 (`Z` / `X` or the mouse wheel;
+    click the zoom value for 1:1), with sample points from 6:1. A split bar shares the
+    height between the two views.
+  - XFade: drag the field left or right to set the crossfade (Shift: steps of 100 samples,
+    Cmd/Ctrl-click: none). The end of the loop is mixed with the audio leading into the
+    loop start, so the wrap continues the way the sound does.
+  - Length Lock moves both loop points together. Loop (`L`) turns the loop on or off.
+    Cut to Loop End drops the audio after the loop. Auto Find searches the current loop
+    for the best-matching loop points; press it again for the next one. Reset goes back
+    to the points the editor opened with.
+  - Play (`Space`) plays the sample as a sampler would, the start and then the loop
+    repeating, and keeps playing while you move the points. Left / Right move the loop
+    end (Cmd/Ctrl: the loop start; Shift: 100 samples).
+  - Apply writes the loop, the crossfade and the trim into the file as one undo step.
+    Export saves the edited sample with its loop as a new WAV file.
 - BWF and iXML metadata editing, with UCS category suggestions
 - A batch processor: apply a DSP chain (gain, normalize, fades, EQ presets, a plugin chain)
   to many files at once, with output format and naming control
@@ -220,7 +238,7 @@ Linux, read `Cmd` as `Ctrl`. Inside the app, `Cmd+/` opens the shortcut referenc
 |--------|----------|
 | Channel Extractor | `Cmd+Shift+X` |
 | Head & Tail Editor | `Ctrl+H` |
-| Looping Tools | `Cmd+L` |
+| Loop Editor | `Cmd+L` |
 
 ### Generate
 | Action | Shortcut |

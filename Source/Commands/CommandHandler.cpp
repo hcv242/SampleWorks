@@ -763,7 +763,7 @@ bool CommandHandler::performCommand(MainComponent& mc,
 
         case CommandIDs::toolsLoopingTools:
             if (!doc) return false;
-            mc.m_dspController.showLoopingToolsDialog(doc, &mc);
+            mc.m_dspController.showLoopEditor(doc, &mc);
             return true;
 
         case CommandIDs::generateInsertSilence:

@@ -496,8 +496,10 @@ public:
     /** @param fileOffsetSeconds  File-time position the excerpt starts at, so
         the on-screen playhead maps back onto the source timeline (e.g. the
         selection start). 0 = the excerpt represents the whole file. */
+    /** @param startAtSeconds  Where in the buffer playback starts (default: its start). */
     bool startBufferPreview(const juce::AudioBuffer<float>& buffer, double sampleRate,
-                            int numChannels, bool loop, double fileOffsetSeconds = 0.0);
+                            int numChannels, bool loop, double fileOffsetSeconds = 0.0,
+                            double startAtSeconds = 0.0);
 
     /** Stop any preview, disable all preview effects, and restore normal
         playback. Idempotent. Message thread only. */
