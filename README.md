@@ -277,7 +277,6 @@ Linux, read `Cmd` as `Ctrl`. Inside the app, `Cmd+/` opens the shortcut referenc
 | Paste Regions | `Cmd+Alt+V` |
 | Delete Region | `Cmd+Delete` |
 | Next / Previous Region | `]` / `[` |
-| Select All Regions | `Cmd+Alt+A` |
 | Invert Region Selection | `Cmd+Shift+I` |
 | Convert Regions to Markers | `Ctrl+Shift+G` |
 | Nudge Region Start | `Cmd+Alt+Left/Right` |

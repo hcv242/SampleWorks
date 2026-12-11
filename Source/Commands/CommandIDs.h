@@ -151,8 +151,6 @@ namespace CommandIDs
         regionDelete    = 0xB001,  // Cmd+Delete - Delete region under cursor
         regionNext      = 0xB002,  // ] - Jump to and select next region
         regionPrevious  = 0xB003,  // [ - Jump to and select previous region
-        regionSelectInverse = 0xB004,  // Cmd+Shift+I - Select everything NOT in regions
-        regionSelectAll = 0xB005,  // Cmd+Alt+A - Select union of all regions (moved from Cmd+Shift+A)
         regionStripSilence = 0xB006,  // Shift+R - Auto-create regions from non-silent sections (Strip Silence)
         regionExportAll = 0xB007,  // Cmd+Alt+R - Export each region as separate file (Batch Export)
         regionShowList  = 0xB008,  // Cmd+Shift+R - Show/hide Region List Panel

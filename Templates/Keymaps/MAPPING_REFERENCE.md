@@ -153,8 +153,6 @@ switching follows modern browser conventions that users already expect.
 | regionDelete | Cmd+Delete | Destructive action requires modifier |
 | regionNext | ] | Bracket = boundary |
 | regionPrevious | [ | Bracket = boundary |
-| regionSelectInverse | Cmd+Shift+I | Inverse selection |
-| regionSelectAll | Cmd+Shift+A | Variant of Select All |
 | regionStripSilence | Cmd+Shift+U | Mnemonic: Un-silence |
 | regionExportAll | Cmd+Shift+E | Mnemonic: Export |
 | regionShowList | Cmd+M | Mnemonic: Marker/region list |

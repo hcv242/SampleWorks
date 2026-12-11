@@ -744,8 +744,6 @@ void ShortcutEditorPanel::loadCommandsFromManager()
     commandIDs.add(CommandIDs::regionDelete);
     commandIDs.add(CommandIDs::regionNext);
     commandIDs.add(CommandIDs::regionPrevious);
-    commandIDs.add(CommandIDs::regionSelectInverse);
-    commandIDs.add(CommandIDs::regionSelectAll);
     commandIDs.add(CommandIDs::regionStripSilence);
     commandIDs.add(CommandIDs::regionExportAll);
     commandIDs.add(CommandIDs::regionShowList);
@@ -932,8 +930,6 @@ juce::String ShortcutEditorPanel::getCommandName(juce::CommandID commandID)
         case CommandIDs::regionDelete: return "Delete Region";
         case CommandIDs::regionNext: return "Next Region";
         case CommandIDs::regionPrevious: return "Previous Region";
-        case CommandIDs::regionSelectInverse: return "Select Inverse";
-        case CommandIDs::regionSelectAll: return "Select All Regions";
         case CommandIDs::regionStripSilence: return "Strip Silence...";
         case CommandIDs::regionExportAll: return "Export All Regions...";
         case CommandIDs::regionShowList: return "Show Region List";

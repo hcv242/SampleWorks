@@ -494,20 +494,6 @@
       "key": "[",
       "modifiers": []
     },
-    "regionSelectInverse": {
-      "key": "I",
-      "modifiers": [
-        "cmd",
-        "shift"
-      ]
-    },
-    "regionSelectAll": {
-      "key": "A",
-      "modifiers": [
-        "cmd",
-        "alt"
-      ]
-    },
     "regionStripSilence": {
       "key": "R",
       "modifiers": [

@@ -90,12 +90,6 @@ public:
     void jumpToPreviousRegion(Document* doc);
 
     //==========================================================================
-    // Region Selection
-
-    void selectInverseOfRegions(Document* doc);
-    void selectAllRegions(Document* doc);
-
-    //==========================================================================
     // Region Merging and Splitting
 
     bool canMergeRegions(Document* doc) const;

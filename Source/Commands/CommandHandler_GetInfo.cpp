@@ -776,20 +776,6 @@ void CommandHandler::getCommandInfo(juce::CommandID commandID,
                 result.setActive(doc && doc->getAudioEngine().isFileLoaded());
                 break;
 
-            case CommandIDs::regionSelectInverse:
-                result.setInfo("Select Inverse of Regions", "Select the next gap between regions (press again for the next one)", "Region", 0);
-                if (keyPress.isValid())
-                    result.addDefaultKeypress(keyPress.getKeyCode(), keyPress.getModifiers());
-                result.setActive(doc && doc->getAudioEngine().isFileLoaded());
-                break;
-
-            case CommandIDs::regionSelectAll:
-                result.setInfo("Select All Regions", "Select union of all regions", "Region", 0);
-                if (keyPress.isValid())
-                    result.addDefaultKeypress(keyPress.getKeyCode(), keyPress.getModifiers());
-                result.setActive(doc && doc->getAudioEngine().isFileLoaded());
-                break;
-
             case CommandIDs::regionStripSilence:
                 result.setInfo("Auto Region", "Auto-create regions from non-silent sections", "Region", 0);
                 if (keyPress.isValid())

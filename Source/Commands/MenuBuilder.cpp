@@ -157,11 +157,6 @@ juce::PopupMenu MenuBuilder::getMenuForIndex(int menuIndex,
         menu.addCommandItem(context.commandManager, CommandIDs::regionNext);
         menu.addCommandItem(context.commandManager, CommandIDs::regionPrevious);
 
-        // --- Selection ---
-        menu.addSectionHeader("Selection");
-        menu.addCommandItem(context.commandManager, CommandIDs::regionSelectInverse);
-        menu.addCommandItem(context.commandManager, CommandIDs::regionSelectAll);
-
         // --- Editing ---
         menu.addSectionHeader("Editing");
         menu.addCommandItem(context.commandManager, CommandIDs::regionMerge);

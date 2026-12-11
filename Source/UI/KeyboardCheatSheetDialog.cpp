@@ -491,8 +491,6 @@ juce::String KeyboardCheatSheetDialog::getCommandName(int commandID,
         case CommandIDs::regionDelete: return "Delete Region";
         case CommandIDs::regionNext: return "Next Region";
         case CommandIDs::regionPrevious: return "Previous Region";
-        case CommandIDs::regionSelectInverse: return "Select Inverse of Regions";
-        case CommandIDs::regionSelectAll: return "Select All Regions";
         case CommandIDs::regionStripSilence: return "Strip Silence (Auto-Create Regions)";
         case CommandIDs::regionExportAll: return "Export Regions As Files";
         case CommandIDs::regionBatchRename: return "Batch Rename Regions";

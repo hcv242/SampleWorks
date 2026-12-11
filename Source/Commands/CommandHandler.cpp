@@ -150,8 +150,6 @@ void CommandHandler::getAllCommands(juce::Array<juce::CommandID>& commands)
         CommandIDs::regionDelete,
         CommandIDs::regionNext,
         CommandIDs::regionPrevious,
-        CommandIDs::regionSelectInverse,
-        CommandIDs::regionSelectAll,
         CommandIDs::regionStripSilence,
         CommandIDs::regionExportAll,
         CommandIDs::regionShowList,
@@ -604,16 +602,6 @@ bool CommandHandler::performCommand(MainComponent& mc,
         case CommandIDs::regionPrevious:
             if (!doc) return false;
             mc.m_regionController.jumpToPreviousRegion(doc);
-            return true;
-
-        case CommandIDs::regionSelectInverse:
-            if (!doc) return false;
-            mc.m_regionController.selectInverseOfRegions(doc);
-            return true;
-
-        case CommandIDs::regionSelectAll:
-            if (!doc) return false;
-            mc.m_regionController.selectAllRegions(doc);
             return true;
 
         case CommandIDs::regionStripSilence:

@@ -773,8 +773,6 @@ juce::String KeymapManager::getCommandName(juce::CommandID commandID)
         commandNameMap[CommandIDs::regionDelete] = "regionDelete";
         commandNameMap[CommandIDs::regionNext] = "regionNext";
         commandNameMap[CommandIDs::regionPrevious] = "regionPrevious";
-        commandNameMap[CommandIDs::regionSelectInverse] = "regionSelectInverse";
-        commandNameMap[CommandIDs::regionSelectAll] = "regionSelectAll";
         commandNameMap[CommandIDs::regionStripSilence] = "regionStripSilence";
         commandNameMap[CommandIDs::regionExportAll] = "regionExportAll";
         commandNameMap[CommandIDs::regionShowList] = "regionShowList";
@@ -900,7 +898,6 @@ juce::CommandID KeymapManager::getCommandID(const juce::String& commandName)
             // Region operations (0xB000-0xB0FF)
             CommandIDs::regionAdd, CommandIDs::regionDelete,
             CommandIDs::regionNext, CommandIDs::regionPrevious,
-            CommandIDs::regionSelectInverse, CommandIDs::regionSelectAll,
             CommandIDs::regionStripSilence, CommandIDs::regionExportAll,
             CommandIDs::regionShowList, CommandIDs::regionSnapToZeroCrossing,
             CommandIDs::regionNudgeStartLeft, CommandIDs::regionNudgeStartRight,
