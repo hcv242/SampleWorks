@@ -669,7 +669,10 @@ void CompactTransport::onStopClicked()
     if (m_audioEngine == nullptr || !m_audioEngine->isFileLoaded())
         return;
 
-    m_audioEngine->stop();
+    if (onStopRequested)
+        onStopRequested();   // stops and returns to the edit cursor
+    else
+        m_audioEngine->stop();
     updateButtonStates();
     updatePlayPauseIcon();
 }

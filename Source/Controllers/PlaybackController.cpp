@@ -25,6 +25,7 @@ void PlaybackController::togglePlayback(Document* doc)
     if (engine.isPlaying())
     {
         engine.stop();
+        returnToCursor(doc);
         return;
     }
 
@@ -70,6 +71,20 @@ void PlaybackController::stopPlayback(Document* doc)
     if (! engine.isFileLoaded()) return;
 
     engine.stop();
+    returnToCursor(doc);
+}
+
+void PlaybackController::returnToCursor(Document* doc)
+{
+    // Stop returns to where playback starts: the selection start, else the
+    // edit cursor, else the file start.
+    if (doc == nullptr) return;
+    auto& waveform = doc->getWaveformDisplay();
+    const double pos = waveform.hasSelection()  ? waveform.getSelectionStart()
+                     : waveform.hasEditCursor() ? waveform.getEditCursorPosition()
+                                                : 0.0;
+    doc->getAudioEngine().setPosition(pos);
+    waveform.setPlaybackPosition(pos);
 }
 
 void PlaybackController::pausePlayback(Document* doc)

@@ -41,6 +41,7 @@ public:
 
     /** Hard stop. */
     void stopPlayback(Document* doc);
+    static void returnToCursor(Document* doc);
 
     /** Pause / resume from pause. No-op if stopped. */
     void pausePlayback(Document* doc);

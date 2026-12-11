@@ -240,6 +240,10 @@ public:
             {
                 m_commandManager.invokeDirectly(CommandIDs::navigateEnd, false);
             };
+            transport->onStopRequested = [this]()
+            {
+                m_commandManager.invokeDirectly(CommandIDs::playbackStop, false);
+            };
             transport->onPlayRequested = [this]()
             {
                 m_commandManager.invokeDirectly(CommandIDs::playbackPlay, false);
@@ -1035,7 +1039,18 @@ public:
         }
         else
         {
-            // Future: Reset meters when integrated into Document class
+            // Not playing: the green playhead shows where playback resumes
+            // (paused) or will start (stopped: the selection start, else the
+            // edit cursor). It used to stay wherever playback last stopped,
+            // so Stop, |<< and >>| seemed not to move it.
+            auto& engine = doc->getAudioEngine();
+            auto& wf = doc->getWaveformDisplay();
+            double position = engine.getCurrentPosition();
+            if (engine.getPlaybackState() == PlaybackState::STOPPED)
+                position = wf.hasSelection()  ? wf.getSelectionStart()
+                         : wf.hasEditCursor() ? wf.getEditCursorPosition()
+                                              : 0.0;
+            wf.setPlaybackPosition(position);
         }
 
         // Update preview position indicator (Phase 6 finalization)
