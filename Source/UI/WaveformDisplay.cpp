@@ -712,9 +712,16 @@ double WaveformDisplay::getSnapIncrementInSeconds() const
 {
     int increment = getSnapIncrement();
 
-    // If increment is 0, snap is off - return default 10ms for navigation
+    // Snap off: step by 1% of the visible width (at least one sample), so the
+    // arrow keys move a visible but small amount at every zoom. (A fixed
+    // 10 ms jumped off screen when zoomed in and did not visibly move when
+    // zoomed out.)
     if (increment == 0)
-        return 0.01;
+    {
+        const double step = (m_visibleEnd - m_visibleStart) / 100.0;
+        const double oneSample = m_sampleRate > 0.0 ? 1.0 / m_sampleRate : 0.0;
+        return juce::jmax(oneSample, step > 0.0 ? step : 0.01);
+    }
 
     // Convert increment to seconds based on unit type
     switch (m_snapUnitType)

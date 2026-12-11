@@ -148,13 +148,13 @@ StripSilenceDialog::StripSilenceDialog(RegionManager& regionManager,
     m_bypassButton.setButtonText("Bypass");
     m_bypassButton.setEnabled(false);
     m_bypassButton.setTooltip("Not applicable - Auto Region does not play back audio");
-    addAndMakeVisible(m_bypassButton);
+    addChildComponent(m_bypassButton);   // hidden: this dialog has no preview to bypass
 
     m_loopToggle.setButtonText("Loop");
     m_loopToggle.setToggleState(true, juce::dontSendNotification);
     m_loopToggle.setEnabled(false);
     m_loopToggle.setTooltip("Not applicable - Auto Region does not play back audio");
-    addAndMakeVisible(m_loopToggle);
+    addChildComponent(m_loopToggle);     // hidden: nothing to loop
 
     // Apply button
     m_applyButton.setButtonText("Apply");
