@@ -22,15 +22,11 @@ namespace sampleworks
 {
 
 /**
- * Opens sampler instruments and monoliths -- GigaStudio .gig, Kontakt
- * .nki/.nkm, SoundFont .sf2, DLS, EXS24, SFZ, Akai/E-mu/Roland/Ensoniq/Casio
- * disk images and many more -- by running ConvertWithMoss
- * (https://github.com/git-moss/ConvertWithMoss, LGPL-3.0, by Jürgen Moßgraber)
- * as a separate program: it writes every sample of the instrument as a WAV
- * file (with its loop in the smpl chunk) and SampleWorks opens those.
- *
- * ConvertWithMoss is a Java application, so it is not built into SampleWorks;
- * the user installs it once and SampleWorks finds it (or asks where it is).
+ * Opens sampler instruments -- GigaStudio .gig, DLS, SoundFont .sf2, SFZ and
+ * Akai S1000/S3000 disk images (.iso/.img) -- with the native readers in
+ * InstrumentReaders: every sample is written as a WAV file (root note, tuning
+ * and loop in the smpl chunk) into "<instrument> samples" next to the file,
+ * and SampleWorks opens those.
  */
 class InstrumentImporter
 {
@@ -49,11 +45,6 @@ public:
     /** At most this many extracted samples are opened at once; the rest stay
         in the output folder, which is then shown. */
     static constexpr int kMaxSamplesToOpen = 32;
-
-    /** ConvertWithMoss source-format names (its -s option) for an extension;
-        more than one when the extension is shared (e.g. disk images). Each
-        entry is { cliName, displayName }. Exposed for tests. */
-    static juce::Array<std::pair<juce::String, juce::String>> sourceFormatsFor(const juce::String& extension);
 };
 
 } // namespace sampleworks

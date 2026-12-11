@@ -38,7 +38,7 @@ add_subdirectory(JUCE)
 # CoreAudio-only (open-only, no encoder), so it is advertised on macOS only.
 set(SAMPLEWORKS_DOCUMENT_EXTENSIONS wav flac ogg mp3 aif aiff
     voc au snd iff 8svx svx sd2 caf w64 rf64 avr wve sds aifc vox
-    gig nki nkm sf2 dls sfz exs akp)
+    gig sf2 dls sfz)
 if(APPLE)
     list(APPEND SAMPLEWORKS_DOCUMENT_EXTENSIONS m4a)
 endif()
@@ -616,13 +616,15 @@ else()
 endif()
 
 # Old-school formats (VOC, AU, 8SVX, SD2, VOX, ...) via libsndfile, built from
-# source; and sampler instruments (.gig, Kontakt, SoundFont, ...) opened
-# through the external ConvertWithMoss program.
+# source; and sampler instruments (.gig, .dls, .sf2, .sfz, Akai S1000/S3000
+# images) read natively (Source/Utils/InstrumentReaders.cpp).
 include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/LibSndFile.cmake")
 sampleworks_use_sndfile(SampleWorks PRIVATE)
 target_sources(SampleWorks PRIVATE
     Source/Utils/InstrumentImporter.cpp
-    Source/Utils/InstrumentImporter.h)
+    Source/Utils/InstrumentImporter.h
+    Source/Utils/InstrumentReaders.cpp
+    Source/Utils/InstrumentReaders.h)
 
 # ============================================================================
 # Bundle SoundTouch (LGPL-2.1) for time-stretch / pitch-shift DSP
@@ -1093,7 +1095,9 @@ if(SAMPLEWORKS_BUILD_TESTS)
     sampleworks_use_sndfile(SampleWorksCore PUBLIC)
     target_sources(SampleWorksCore PRIVATE
         Source/Utils/InstrumentImporter.cpp
-        Source/Utils/InstrumentImporter.h)
+        Source/Utils/InstrumentImporter.h
+        Source/Utils/InstrumentReaders.cpp
+        Source/Utils/InstrumentReaders.h)
 
     # Preprocessor definitions for SampleWorksCore
     target_compile_definitions(SampleWorksCore
@@ -1158,6 +1162,7 @@ if(SAMPLEWORKS_BUILD_TESTS)
             Tests/Unit/LoopEngineTests.cpp                      # Loop Engine Tests
             Tests/Unit/LoopFinderTests.cpp                      # Auto-find loop points
             Tests/Unit/LoopEditModelTests.cpp                   # Loop Editor rules, audition, seam
+            Tests/Unit/InstrumentReadersTests.cpp               # GIG/DLS/SF2/SFZ/Akai sample extraction
             Tests/Unit/BWFMetadataTests.cpp                     # Phase 4 ✅ (BWF Metadata System)
             Tests/Unit/BWFEditorDialogTests.cpp                 # Phase 4 ✅ (BWF Editor Dialog)
             Tests/Integration/FileIOTests.cpp                   # Week 3 ✅ (File I/O Integration)

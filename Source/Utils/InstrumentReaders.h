@@ -1,0 +1,76 @@
+/*
+  ==============================================================================
+
+    InstrumentReaders.h
+    SampleWorks (based on WaveEdit by ZQ SFX)
+    Copyright (C) 2025 ZQ SFX
+
+    This program is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    The GigaStudio, DLS, SoundFont 2 and Akai S1000/S3000 readers are C++
+    ports of the corresponding parts of ConvertWithMoss by Jürgen Moßgraber
+    (https://github.com/git-moss/ConvertWithMoss, LGPL-3.0), conveyed here
+    under the GPL-3.0 as LGPL-3.0 section 2 allows.
+
+  ==============================================================================
+*/
+
+#pragma once
+
+#include <juce_audio_formats/juce_audio_formats.h>
+#include <functional>
+
+namespace sampleworks::instruments
+{
+
+/** One sample taken out of a sampler instrument. */
+struct ExtractedSample
+{
+    juce::String name;
+    juce::AudioBuffer<float> audio;
+    double sampleRate = 44100.0;
+    int bitsPerSample = 16;     // resolution of the source, used for the WAV
+    int rootNote = -1;          // MIDI note, -1 = unknown
+    int fineTuneCents = 0;      // -99..99
+    int loopStart = -1;         // first sample of the loop, -1 = no loop
+    int loopEnd = -1;           // last sample of the loop (inclusive)
+    int loopType = 0;           // 0 forward, 1 alternating, 2 backward
+};
+
+/** Receives each sample; return false to stop (cancel). */
+using SampleSink = std::function<bool(ExtractedSample&)>;
+
+/** Progress 0..1 while reading. */
+using ProgressCallback = std::function<void(double)>;
+
+/** File types the native readers open (no dots): gig, dls, sf2, sfz, and
+    Akai S1000/S3000 hard-disk / CD images (iso, img). */
+juce::StringArray supportedExtensions();
+
+/** Reads every sample of `file` and passes it to `sink`. The result says
+    what went wrong if nothing could be read. */
+juce::Result readInstrument(const juce::File& file, const SampleSink& sink,
+                            const ProgressCallback& progress = nullptr);
+
+// The individual readers (exposed for tests).
+juce::Result readSf2(const juce::File& file, const SampleSink& sink, const ProgressCallback& progress);
+juce::Result readDlsOrGig(const juce::File& file, const SampleSink& sink, const ProgressCallback& progress);
+juce::Result readSfz(const juce::File& file, const SampleSink& sink, const ProgressCallback& progress);
+juce::Result readAkaiS1000(const juce::File& file, const SampleSink& sink, const ProgressCallback& progress);
+
+/** GigaStudio's lossless sample compression (exposed for tests): decodes
+    `data` to interleaved little-endian PCM of `bitsPerSample` (16 or 24). */
+bool decompressGig(const juce::uint8* data, size_t size, int channels, int bitsPerSample,
+                   int truncatedBits, std::vector<juce::uint8>& pcm);
+
+/** Writes `sample` as a WAV file with its root note, tuning and loop in the
+    smpl chunk (16 or 24 bit, matching the source). */
+juce::Result writeSampleAsWav(const ExtractedSample& sample, const juce::File& destination);
+
+/** Note name or number as used by SFZ ("c4" = 60, "f#3", "60"); -1 if not one. */
+int parseSfzNote(const juce::String& text);
+
+} // namespace sampleworks::instruments

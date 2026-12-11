@@ -564,9 +564,8 @@ bool FileController::confirmDiscardChanges()
 //==============================================================================
 bool FileController::openInstrumentIfNeeded(const juce::File& file)
 {
-    // Sampler instruments and monoliths (.gig, Kontakt, SoundFont, Akai and
-    // E-mu images, ...) are unpacked by ConvertWithMoss into WAV samples,
-    // which then open like any other file.
+    // Sampler instruments (.gig, .dls, .sf2, .sfz, Akai S1000/S3000 images)
+    // are unpacked into WAV samples, which then open like any other file.
     if (! sampleworks::InstrumentImporter::isInstrumentFile(file)
         || AudioFileManager::getAudioExtensions().contains(file.getFileExtension().substring(1), true))
         return false;

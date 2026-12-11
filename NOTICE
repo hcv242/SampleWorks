@@ -32,6 +32,26 @@ texts are in the JUCE/ submodule and (where applicable) alongside the
 bundled binary.
 
 --------------------------------------------------------------------------------
+libsndfile
+- Used for: reading old-school audio formats (VOC, AU, 8SVX, SD2, VOX, ...)
+- License: LGPL-2.1-or-later (full text: ThirdPartyLicenses/libsndfile-COPYING.txt)
+- Copyright: © 1999-2023 Erik de Castro Lopo and the libsndfile contributors
+- Homepage: https://libsndfile.github.io/libsndfile/
+- How we ship it: version 1.2.2 is built from the upstream source as a
+  static library without external codecs (cmake/LibSndFile.cmake).
+
+--------------------------------------------------------------------------------
+ConvertWithMoss (ported code)
+- Used for: opening GigaStudio, DLS, SoundFont 2 and Akai S1000/S3000 files
+- License: LGPL-3.0 (full text: ThirdPartyLicenses/ConvertWithMoss-LICENSE.txt)
+- Copyright: © 2019-2026 Jürgen Moßgraber
+- Homepage: https://github.com/git-moss/ConvertWithMoss
+- How we ship it: the sample-reading parts of its GIG, DLS, SF2 and Akai
+  S1000 readers (and the GigaStudio decompressor) were ported to C++ in
+  Source/Utils/InstrumentReaders.cpp and are distributed under the GPL v3,
+  as LGPL-3.0 section 2 allows.
+
+--------------------------------------------------------------------------------
 LAME MP3 Encoder
 - Used for: MP3 export
 - License: LGPL-2.0-or-later (full text: ThirdPartyLicenses/LAME-COPYING.txt)

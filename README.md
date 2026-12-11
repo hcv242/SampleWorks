@@ -7,8 +7,8 @@ samples: finding and setting seamless loops, repitching notes the way a sampler 
 saving WAVs whose loops and root note samplers read. Around that it is a complete wave
 editor in the style of Sound Forge, editing one file at a time with sample accuracy and a
 shortcut for every action. It opens WAV, AIFF, FLAC, MP3, OGG and M4A, old formats such as
-VOC, AU, 8SVX, SD2 and VOX, and sampler instruments such as GigaStudio, Kontakt and
-SoundFont (see [Formats](#formats)). Built with JUCE.
+VOC, AU, 8SVX, SD2 and VOX, and sampler instruments such as GigaStudio, SoundFont, SFZ
+and Akai S1000/S3000 (see [Formats](#formats)). Built with JUCE.
 
 SampleWorks is based on [WaveEdit](https://github.com/themightyzq/WaveEdit) by ZQ SFX
 (see [Credits](#credits)).
@@ -32,9 +32,7 @@ The binaries are unsigned on every platform:
 - Linux: `chmod +x SampleWorks` and run it.
 
 Each build bundles the LAME MP3 encoder, SoundTouch, libFLAC, Ogg Vorbis and libsndfile, so no
-extra libraries are needed. Opening sampler instruments needs the free
-[ConvertWithMoss](https://github.com/git-moss/ConvertWithMoss/releases) installed (see
-[Formats](#formats)).
+extra libraries are needed.
 
 SampleWorks keeps its settings, keymaps, plugin scan cache, batch presets, and autosave files
 in one folder, so removing that folder plus the app is a complete uninstall:
@@ -157,15 +155,13 @@ the shortcut reference, or `Cmd+,` and go to the Keyboard Shortcuts tab to remap
 
 Files that are not saved back in their own format are saved as WAV, AIFF, FLAC, OGG or MP3.
 
-**Sampler instruments and monoliths** -- GigaStudio .gig, Kontakt .nki/.nkm (including
-monoliths) and .ncw, SoundFont .sf2, DLS, SFZ, Logic EXS24, Akai (S900 to Z8, MPC), E-mu,
-Roland, Ensoniq, Kurzweil, Casio FZ, Fairlight and Korg disk images and programs, and the
-other formats [ConvertWithMoss](https://github.com/git-moss/ConvertWithMoss) reads -- open
-through ConvertWithMoss by Jürgen Moßgraber (LGPL-3.0). It is a separate program: install it
-once; SampleWorks finds it in Applications (or asks where it is). Opening an instrument
-extracts every sample, with its loop, as a WAV file into an "<instrument> samples" folder next
-to it, and opens up to 32 of them. Disk images used by several samplers (.img, .iso, .hfe)
-ask which sampler they are from.
+**Sampler instruments** open by taking their samples out: GigaStudio/GigaSampler .gig
+(including compressed samples and .gx01 extension files), DLS, SoundFont .sf2, SFZ, and Akai
+S1000/S3000 hard-disk and CD images (.iso, .img). Every sample is saved, with its name, root
+note, tuning and loop, as a WAV file into an "<instrument> samples" folder next to the file,
+and up to 32 of them open (the folder is shown when there are more). These readers are C++
+ports of parts of [ConvertWithMoss](https://github.com/git-moss/ConvertWithMoss) by Jürgen
+Moßgraber.
 
 ## Keyboard shortcuts
 
@@ -431,8 +427,9 @@ SampleWorks links two LGPL libraries, whose upstream licence texts are included 
 - SoundTouch -- LGPL-2.1-or-later -- `ThirdPartyLicenses/SoundTouch-COPYING.txt`
 - LAME -- LGPL-2.0-or-later -- `ThirdPartyLicenses/LAME-COPYING.txt`
 - libsndfile -- LGPL-2.1-or-later -- `ThirdPartyLicenses/libsndfile-COPYING.txt`
-- ConvertWithMoss (LGPL-3.0) is not bundled: it is a separate program SampleWorks runs if it
-  is installed.
+- ConvertWithMoss -- LGPL-3.0 -- `ThirdPartyLicenses/ConvertWithMoss-LICENSE.txt`: the
+  GigaStudio, DLS, SoundFont 2 and Akai S1000/S3000 readers in
+  `Source/Utils/InstrumentReaders.cpp` are ported from it (Jürgen Moßgraber).
 
 Original WaveEdit: ZQ SFX, https://www.zq-sfx.com.
 
