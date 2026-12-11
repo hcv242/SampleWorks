@@ -115,7 +115,7 @@ void CommandHandler::getCommandInfo(juce::CommandID commandID,
                 break;
 
             case CommandIDs::tabCloseAll:
-                result.setInfo("Close All Tabs", "Close all open tabs", "File", 0);
+                result.setInfo("Close All", "Close all open files (asks about unsaved changes)", "File", 0);
                 if (keyPress.isValid())
                     result.addDefaultKeypress(keyPress.getKeyCode(), keyPress.getModifiers());
                 result.setActive((context.currentDoc != nullptr));
