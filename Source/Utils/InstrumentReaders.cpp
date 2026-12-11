@@ -16,7 +16,8 @@
     LGPL-3.0): file/gig/GigFile, GigSample, GigDecompressor, GigChunk;
     file/sf2; format/akai/diskformat and format/akai/s1000;
     format/emu/emulator4 (incl. Emu3DiskImage), emulator3, emulatorx;
-    format/ableton/AbletonDetector; format/bitwig/BitwigMultisampleDetector. Only what is needed to take the samples out is ported
+    format/ableton/AbletonDetector; format/bitwig/BitwigMultisampleDetector;
+    format/akai/akp (AkpDetector, AkpFile, riff/AkpKeygroup, AkpZone, AkmPart). Only what is needed to take the samples out is ported
     (names, audio, root note, tuning, loop); the instrument mapping is not.
 
   ==============================================================================
@@ -1932,10 +1933,235 @@ juce::Result readEmu(const juce::File& file, const SampleSink& sink, const Progr
 }
 
 //==============================================================================
+// Akai S5000/S6000, Z4/Z8, MPC4000 programs (.akp) and multis (.akm)
+// (port of the sample parts of AkpDetector / AkpFile / AkpKeygroup /
+// AkpZone / AkpKeygroupLocation / AkmPart). A program holds no audio: each
+// zone names a WAV file next to it.
+
+namespace
+{
+    /** The chunks of an Akai RIFF file; some files store 0 as the RIFF size. */
+    std::vector<std::pair<juce::String, std::vector<uint8>>> akaiChunks(const juce::MemoryBlock& data, const char* type)
+    {
+        std::vector<std::pair<juce::String, std::vector<uint8>>> chunks;
+        auto* d = static_cast<const uint8*>(data.getData());
+        const size_t n = data.getSize();
+        if (n < 12 || std::memcmp(d, "RIFF", 4) != 0 || std::memcmp(d + 8, type, 4) != 0)
+            return chunks;
+        size_t pos = 12;
+        while (pos + 8 <= n)
+        {
+            const size_t size = std::min<size_t>(le32(d + pos + 4), n - pos - 8);
+            chunks.push_back({ juce::String(reinterpret_cast<const char*>(d + pos), 4),
+                               std::vector<uint8>(d + pos + 8, d + pos + 8 + size) });
+            pos += 8 + size;   // Akai files do not pad their chunks
+        }
+        return chunks;
+    }
+
+    juce::String akaiName(const std::vector<uint8>& c, int maxLen)
+    {
+        if (c.size() < 2)
+            return {};
+        const int len = std::min<int>({ (int) c[1], maxLen, (int) c.size() - 2 });
+        juce::String s;
+        for (int i = 0; i < len; ++i)
+            s += (juce::juce_wchar) c[(size_t) (2 + i)];
+        return s.trim();
+    }
+
+    juce::File findIgnoreCase(const juce::File& dir, const juce::String& name)
+    {
+        const auto exact = dir.getChildFile(name);
+        if (exact.existsAsFile())
+            return exact;
+        for (const auto& entry : juce::RangedDirectoryIterator(dir, false, "*", juce::File::findFiles))
+            if (entry.getFile().getFileName().equalsIgnoreCase(name))
+                return entry.getFile();
+        return {};
+    }
+
+    /** Root note stored by an Akai sampler in the WAV's smpl sampler data. */
+    int akaiRootKey(const juce::File& wav)
+    {
+        juce::FileInputStream in(wav);
+        Chunk top;
+        if (! in.openedOk() || ! readTop(in, top))
+            return -1;
+        auto* smpl = top.sub(fcc("smpl"));
+        if (smpl == nullptr)
+            return -1;
+        auto d = chunkData(in, *smpl);
+        if (d.size() < 36 || le32(d.data()) != 0x01000047)   // manufacturer: Akai
+            return -1;
+        const size_t specific = 36 + (size_t) le32(d.data() + 28) * 24;
+        if (le32(d.data() + 32) < 18 || d.size() < specific + 18)
+            return -1;
+        return juce::jlimit(0, 127, (int) d[specific + 2] - (int) (int8_t) d[specific + 3]);
+    }
+
+    struct AkpZoneInfo { juce::String sample; int lowNote, highNote; double tune; int playback; };
+
+    std::vector<AkpZoneInfo> akpZones(const juce::MemoryBlock& data)
+    {
+        std::vector<AkpZoneInfo> zones;
+        for (auto& [id, kgrp] : akaiChunks(data, "APRG"))
+        {
+            if (id != "kgrp")
+                continue;
+            int low = 0, high = 127;
+            double keygroupTune = 0;
+            size_t pos = 0;
+            while (pos + 8 <= kgrp.size())
+            {
+                const juce::String sub(reinterpret_cast<const char*>(kgrp.data() + pos), 4);
+                const size_t size = le32(kgrp.data() + pos + 4);
+                const size_t start = pos + 8;
+                if (start + size > kgrp.size())
+                    break;
+                std::vector<uint8> c(kgrp.begin() + (long) start, kgrp.begin() + (long) (start + size));
+                if (sub == "kloc" && c.size() >= 8)
+                {
+                    low = c[4]; high = c[5];
+                    keygroupTune = (int8_t) c[6] + (int8_t) c[7] / 100.0;
+                }
+                else if (sub == "zone" && c.size() >= 0x2C)
+                {
+                    const auto name = akaiName(c, 20);
+                    if (name.isNotEmpty())
+                        zones.push_back({ name, low, high,
+                                          keygroupTune + (int8_t) c[0x25] + (int8_t) c[0x24] / 100.0, c[0x28] });
+                }
+                pos = start + size;
+            }
+        }
+        return zones;
+    }
+
+    juce::Result readAkpZones(const juce::File& program, const juce::MemoryBlock& data, std::set<juce::String>& done,
+                              const SampleSink& sink, int& extracted, bool& stopped, juce::StringArray& missing)
+    {
+        const auto zones = akpZones(data);
+        if (zones.empty())
+            return juce::Result::fail(program.getFileName() + " is not an Akai program or has no samples.");
+        const auto dir = program.getParentDirectory();
+        for (const auto& z : zones)
+        {
+            auto wav = findIgnoreCase(dir, z.sample + ".wav");
+            if (wav == juce::File())
+            {
+                // Some names have 1 space before the note name but the files 2 or more:
+                // compare with runs of spaces collapsed
+                auto collapse = [](juce::String t)
+                {
+                    while (t.contains("  "))
+                        t = t.replace("  ", " ");
+                    return t;
+                };
+                const auto wanted = collapse(z.sample + ".wav");
+                for (const auto& entry : juce::RangedDirectoryIterator(dir, false, "*", juce::File::findFiles))
+                    if (collapse(entry.getFile().getFileName()).equalsIgnoreCase(wanted))
+                    {
+                        wav = entry.getFile();
+                        break;
+                    }
+            }
+            if (wav == juce::File())
+            {
+                missing.addIfNotAlreadyThere(z.sample + ".wav");
+                continue;
+            }
+            if (! done.insert(wav.getFullPathName()).second)
+                continue;
+
+            ExtractedSample s;
+            s.name = wav.getFileNameWithoutExtension();
+            if (! loadSampleFile(wav, s))
+            {
+                missing.addIfNotAlreadyThere(wav.getFileName());
+                continue;
+            }
+            const int akaiRoot = akaiRootKey(wav);
+            int root = akaiRoot >= 0 ? akaiRoot : s.rootNote >= 0 ? s.rootNote : z.lowNote;
+            // The zone and key-group tuning is applied on playback: move the root by its whole
+            // semitones (many programs keep C3 as root and transpose with the tuning) and keep
+            // the rest as the recording's offset
+            const int semis = juce::roundToInt(z.tune);
+            s.rootNote = juce::jlimit(0, 127, root - semis);
+            s.fineTuneCents = juce::jlimit(-99, 99, -juce::roundToInt((z.tune - semis) * 100.0));
+            if (z.playback == 0 || z.playback == 1)   // no looping / one shot
+                s.loopStart = s.loopEnd = -1;
+            validateLoop(s);
+            ++extracted;
+            if (! sink(s))
+            {
+                stopped = true;
+                break;
+            }
+        }
+        return juce::Result::ok();
+    }
+}
+
+juce::Result readAkaiProgram(const juce::File& file, const SampleSink& sink, const ProgressCallback& progress)
+{
+    juce::MemoryBlock data;
+    if (! file.loadFileAsData(data))
+        return juce::Result::fail("The file cannot be read.");
+
+    std::set<juce::String> done;
+    juce::StringArray missing;
+    int extracted = 0;
+    bool stopped = false;
+
+    if (file.hasFileExtension("akm"))
+    {
+        // A multi: its parts name the programs (.akp next to it)
+        juce::StringArray programs;
+        for (auto& [id, c] : akaiChunks(data, "AMUL"))
+            if (id == "part")
+            {
+                const auto name = akaiName(c, 32);
+                if (name.isNotEmpty())
+                    programs.addIfNotAlreadyThere(name);
+            }
+        if (programs.isEmpty())
+            return juce::Result::fail("This is not an Akai multi or it uses no programs.");
+        for (int i = 0; i < programs.size() && ! stopped; ++i)
+        {
+            if (progress)
+                progress((i + 1.0) / programs.size());
+            const auto akp = findIgnoreCase(file.getParentDirectory(), programs[i] + ".akp");
+            juce::MemoryBlock programData;
+            if (akp == juce::File() || ! akp.loadFileAsData(programData))
+            {
+                missing.add(programs[i] + ".akp");
+                continue;
+            }
+            readAkpZones(akp, programData, done, sink, extracted, stopped, missing);
+        }
+    }
+    else
+    {
+        auto result = readAkpZones(file, data, done, sink, extracted, stopped, missing);
+        if (result.failed())
+            return result;
+        if (progress)
+            progress(1.0);
+    }
+
+    if (extracted == 0)
+        return juce::Result::fail(missing.isEmpty() ? "The program has no samples."
+                                                    : "The samples were not found next to the program: "
+                                                      + missing.joinIntoString(", "));
+    return juce::Result::ok();
+}
+
+//==============================================================================
 
 juce::StringArray supportedExtensions()
 {
-    return { "gig", "dls", "sf2", "sfz", "adv", "adg", "multisample",
+    return { "gig", "dls", "sf2", "sfz", "adv", "adg", "multisample", "akp", "akm",
              "e4b", "e3b", "e3x", "esi", "exb", "ebl", "iso", "img", "hda" };
 }
 
@@ -1946,6 +2172,7 @@ juce::Result readInstrument(const juce::File& file, const SampleSink& sink, cons
     if (file.hasFileExtension("sfz"))          return readSfz(file, sink, progress);
     if (file.hasFileExtension("adv;adg"))      return readAbleton(file, sink, progress);
     if (file.hasFileExtension("multisample"))  return readBitwig(file, sink, progress);
+    if (file.hasFileExtension("akp;akm"))      return readAkaiProgram(file, sink, progress);
     if (file.hasFileExtension("e4b;e3b;e3x;esi;exb;ebl")) return readEmu(file, sink, progress);
     if (file.hasFileExtension("iso;img;hda"))
     {

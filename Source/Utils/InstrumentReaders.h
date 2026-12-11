@@ -48,7 +48,8 @@ using SampleSink = std::function<bool(ExtractedSample&)>;
 using ProgressCallback = std::function<void(double)>;
 
 /** File types the native readers open (no dots): gig, dls, sf2, sfz,
-    Ableton Sampler/Simpler presets (adv, adg), Bitwig multisample, E-mu
+    Ableton Sampler/Simpler presets (adv, adg), Bitwig multisample, Akai
+    S5000/S6000/Z4/Z8/MPC4000 programs and multis (akp, akm), E-mu
     Emulator IV (e4b), Emulator III/IIIX/ESI (e3b, e3x, esi), Emulator X
     (exb, ebl), and disk images (iso, img, hda) of Akai S1000/S3000 or of the
     E-mu samplers. */
@@ -64,6 +65,8 @@ juce::Result readSf2(const juce::File& file, const SampleSink& sink, const Progr
 juce::Result readDlsOrGig(const juce::File& file, const SampleSink& sink, const ProgressCallback& progress);
 juce::Result readSfz(const juce::File& file, const SampleSink& sink, const ProgressCallback& progress);
 juce::Result readAkaiS1000(const juce::File& file, const SampleSink& sink, const ProgressCallback& progress);
+/** Akai S5000/S6000, Z4/Z8, MPC4000 programs (.akp) and multis (.akm). */
+juce::Result readAkaiProgram(const juce::File& file, const SampleSink& sink, const ProgressCallback& progress);
 juce::Result readBitwig(const juce::File& file, const SampleSink& sink, const ProgressCallback& progress);
 juce::Result readAbleton(const juce::File& file, const SampleSink& sink, const ProgressCallback& progress);
 /** E-mu banks (.e4b, .e3b/.e3x/.esi, .exb, .ebl) and EMU3 disk images. */

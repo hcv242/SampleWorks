@@ -163,15 +163,16 @@ Files that are not saved back in their own format are saved as WAV, AIFF, FLAC, 
 | DLS, SoundFont 2, SFZ | .dls, .sf2, .sfz |
 | Ableton Sampler / Simpler presets (Live 9 and later) | .adv, .adg |
 | Bitwig multisample | .multisample |
+| Akai S5000/S6000, Z4/Z8, MPC4000 programs and multis (WAVs next to them) | .akp, .akm |
 | E-mu Emulator IV family (E4, E5000, E6400, E-Synth, ...) | .e4b |
 | E-mu Emulator III, IIIX, ESI-32/2000/4000 | .e3b, .e3x, .esi |
 | E-mu Emulator X (with its SamplePool folder) | .exb, .ebl |
 | Disk images: E-mu EIII/EIV CD-ROMs and hard disks, Akai S1000/S3000 hard disks and CDs | .iso, .img, .hda |
 
 Every sample is saved, with its name, root note, tuning and loop, as a WAV file into an
-"<instrument> samples" folder next to the file, and up to 32 of them open (the folder is shown
-when there are more). Ableton, SFZ and Bitwig instruments keep their samples as separate
-files, which are looked up next to the preset. These readers are C++ ports of parts of
+"<instrument> samples" folder next to the file, and all of them open. Ableton, SFZ, Akai
+.akp/.akm and Bitwig instruments keep their samples as separate files, which are looked up
+next to the preset. These readers are C++ ports of parts of
 [ConvertWithMoss](https://github.com/git-moss/ConvertWithMoss) by Jürgen Moßgraber.
 
 ## Keyboard shortcuts
@@ -440,7 +441,7 @@ SampleWorks links two LGPL libraries, whose upstream licence texts are included 
 - libsndfile -- LGPL-2.1-or-later -- `ThirdPartyLicenses/libsndfile-COPYING.txt`
 - ConvertWithMoss -- LGPL-3.0 -- `ThirdPartyLicenses/ConvertWithMoss-LICENSE.txt`: the
   instrument readers in `Source/Utils/InstrumentReaders.cpp` (GigaStudio, DLS, SoundFont 2,
-  Ableton, Bitwig, E-mu, Akai S1000/S3000) are ported from it (Jürgen Moßgraber).
+  Ableton, Bitwig, E-mu, Akai S1000/S3000 and S5000/S6000) are ported from it (Jürgen Moßgraber).
 
 Original WaveEdit: ZQ SFX, https://www.zq-sfx.com.
 

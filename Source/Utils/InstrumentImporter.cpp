@@ -99,22 +99,9 @@ namespace
     private:
         void finish()
         {
-            juce::Array<juce::File> toOpen;
-            for (int i = 0; i < juce::jmin(m_samples.size(), InstrumentImporter::kMaxSamplesToOpen); ++i)
-                toOpen.add(m_samples[i]);
-
-            if (m_samples.size() > InstrumentImporter::kMaxSamplesToOpen)
-            {
-                juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::InfoIcon,
-                    m_instrument.getFileName(),
-                    juce::String(m_samples.size()) + " samples were extracted to\n"
-                    + m_outDir.getFullPathName() + "\n\nThe first "
-                    + juce::String(InstrumentImporter::kMaxSamplesToOpen)
-                    + " are opened; the folder is shown so you can open the others.");
-                m_outDir.revealToUser();
-            }
+            // Every extracted sample opens
             if (m_done)
-                m_done(toOpen);
+                m_done(m_samples);
         }
 
         juce::File m_instrument, m_outDir;

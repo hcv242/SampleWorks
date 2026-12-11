@@ -41,7 +41,7 @@ static void putLE32(juce::MemoryBlock& b, size_t o, juce::uint32 v){ putLE16(b,o
 static void putBE32(juce::MemoryBlock& b, size_t o, juce::uint32 v){ auto* p=(juce::uint8*)b.getData(); p[o]=(juce::uint8)(v>>24); p[o+1]=(juce::uint8)(v>>16); p[o+2]=(juce::uint8)(v>>8); p[o+3]=(juce::uint8)v; }
 static void putBE16(juce::MemoryBlock& b, size_t o, int v){ auto* p=(juce::uint8*)b.getData(); p[o]=(juce::uint8)(v>>8); p[o+1]=(juce::uint8)v; }
 static void putText(juce::MemoryBlock& b, size_t o, const char* t){ std::memcpy((char*)b.getData()+o, t, strlen(t)); }
-static void writeWav(const juce::File& f, int n, double per, int root=-1){ juce::WavAudioFormat wav; juce::AudioBuffer<float> b(1,n); for(int i=0;i<n;++i) b.setSample(0,i,sine(i,per)); std::unordered_map<juce::String,juce::String> m; if(root>=0){ m["MidiUnityNote"]=juce::String(root); m["NumSampleLoops"]="0"; } std::unique_ptr<juce::OutputStream> os=std::make_unique<juce::FileOutputStream>(f); auto wr=wav.createWriterFor(os, juce::AudioFormatWriterOptions{}.withSampleRate(44100).withNumChannels(1).withBitsPerSample(16).withMetadataValues(m)); wr->writeFromAudioSampleBuffer(b,0,n); }
+static void writeWav(const juce::File& f, int n, double per, int root=-1){ f.deleteFile(); juce::WavAudioFormat wav; juce::AudioBuffer<float> b(1,n); for(int i=0;i<n;++i) b.setSample(0,i,sine(i,per)); std::unordered_map<juce::String,juce::String> m; if(root>=0){ m["MidiUnityNote"]=juce::String(root); m["NumSampleLoops"]="0"; } std::unique_ptr<juce::OutputStream> os=std::make_unique<juce::FileOutputStream>(f); auto wr=wav.createWriterFor(os, juce::AudioFormatWriterOptions{}.withSampleRate(44100).withNumChannels(1).withBitsPerSample(16).withMetadataValues(m)); wr->writeFromAudioSampleBuffer(b,0,n); }
 /** An E4B bank with one E3S1 sample: 'Piano_C3', looped 100..299, 22050 Hz. */
 static juce::MemoryBlock makeE4Bank(int frames){
   const juce::uint32 chunk=94+(juce::uint32)frames*2; juce::MemoryBlock b(12+8+chunk,true);
@@ -245,6 +245,42 @@ public:
                 CHECK(r.wasOk()); CHECK(v.size()==1);
                 if(v.size()==1){ CHECK(v[0].name=="Organ"); CHECK(v[0].sampleRate==48000); CHECK(v[0].audio.getNumSamples()==300); CHECK(v[0].loopStart==20&&v[0].loopEnd==250); }
                 auto w=readAll(pool.getChildFile("MyBankSL001.ebl"),r);
+                CHECK(r.wasOk()); CHECK(w.size()==1);
+            }
+            // Akai S5000 program (.akp) naming a WAV next to it, and a multi (.akm) using it
+            {
+                writeWav(dir.getChildFile("Pad  C3.wav"),500,50,60);   // two spaces, like many libraries
+                auto le32b=[](juce::MemoryOutputStream& o, juce::uint32 v){ o.writeInt((int)v); };
+                juce::MemoryOutputStream kgrp;
+                kgrp.write("kloc",4); le32b(kgrp,16); { juce::uint8 k[16]={}; k[4]=48; k[5]=72; kgrp.write(k,16); }
+                kgrp.write("zone",4); le32b(kgrp,48); { juce::uint8 z[48]={}; const char* nm="Pad C3"; z[1]=(juce::uint8)strlen(nm); std::memcpy(z+2,nm,strlen(nm)); z[0x24]=(juce::uint8)(juce::int8)-10; z[0x25]=2; z[0x28]=1; kgrp.write(z,48); }
+                kgrp.write("zone",4); le32b(kgrp,48); { juce::uint8 z[48]={}; kgrp.write(z,48); }   // unused
+                juce::MemoryOutputStream akp; akp.write("RIFF",4); le32b(akp,0); akp.write("APRG",4);
+                akp.write("prg ",4); le32b(akp,6); { juce::uint8 p6[6]={0,0,1,0,0,0}; akp.write(p6,6); }
+                akp.write("kgrp",4); le32b(akp,(juce::uint32)kgrp.getDataSize()); akp.write(kgrp.getData(),kgrp.getDataSize());
+                dir.getChildFile("PAD.AKP").replaceWithData(akp.getData(),akp.getDataSize());
+                auto v=readAll(dir.getChildFile("PAD.AKP"),r);
+                CHECK(r.wasOk()); CHECK(v.size()==1);
+                if(v.size()==1){ CHECK(v[0].name=="Pad  C3"); CHECK(v[0].rootNote==58); CHECK(v[0].fineTuneCents==10); CHECK(v[0].loopStart==-1); CHECK(v[0].audio.getNumSamples()==500); }
+
+                // The root key an Akai sampler stores in the WAV's smpl sampler data wins:
+                // note 65 minus a 'semitone' byte of 1 = 64, then the zone tuning (+1.9) moves it to 62
+                {
+                    auto wavFile=dir.getChildFile("Pad  C3.wav"); writeWav(wavFile,500,50);
+                    juce::MemoryBlock w; wavFile.loadFileAsData(w);
+                    juce::MemoryOutputStream smpl; smpl.write("smpl",4); smpl.writeInt(36+18);
+                    smpl.writeInt(0x01000047); for(int k=0;k<6;++k) smpl.writeInt(0); smpl.writeInt(0); smpl.writeInt(18);
+                    juce::uint8 sd[18]={}; sd[2]=65; sd[3]=1; smpl.write(sd,18);
+                    w.append(smpl.getData(),smpl.getDataSize()); putLE32(w,4,(juce::uint32)w.getSize()-8);
+                    wavFile.replaceWithData(w.getData(),w.getSize());
+                    auto v2=readAll(dir.getChildFile("PAD.AKP"),r);
+                    CHECK(v2.size()==1); if(v2.size()==1) { CHECK(v2[0].rootNote==62); }
+                }
+
+                juce::MemoryOutputStream akm; akm.write("RIFF",4); le32b(akm,0); akm.write("AMUL",4);
+                for(int part=0; part<2; ++part){ akm.write("part",4); le32b(akm,0x30); juce::uint8 pd[0x30]={}; if(part==0){ pd[1]=3; std::memcpy(pd+2,"PAD",3);} akm.write(pd,0x30); }
+                dir.getChildFile("multi.akm").replaceWithData(akm.getData(),akm.getDataSize());
+                auto w=readAll(dir.getChildFile("multi.akm"),r);
                 CHECK(r.wasOk()); CHECK(w.size()==1);
             }
             dir.deleteRecursively();

@@ -41,10 +41,6 @@ public:
         files to open. Shows its own messages on failure. */
     static void import(const juce::File& instrument,
                        std::function<void(const juce::Array<juce::File>&)> openSamples);
-
-    /** At most this many extracted samples are opened at once; the rest stay
-        in the output folder, which is then shown. */
-    static constexpr int kMaxSamplesToOpen = 32;
 };
 
 } // namespace sampleworks

@@ -43,12 +43,13 @@ libsndfile
 --------------------------------------------------------------------------------
 ConvertWithMoss (ported code)
 - Used for: opening GigaStudio, DLS, SoundFont 2, Ableton Sampler, Bitwig
-  multisample, E-mu (Emulator III/IV/X) and Akai S1000/S3000 files
+  multisample, E-mu (Emulator III/IV/X), Akai S1000/S3000 and Akai
+  S5000/S6000/Z4/Z8 (.akp/.akm) files
 - License: LGPL-3.0 (full text: ThirdPartyLicenses/ConvertWithMoss-LICENSE.txt)
 - Copyright: © 2019-2026 Jürgen Moßgraber
 - Homepage: https://github.com/git-moss/ConvertWithMoss
 - How we ship it: the sample-reading parts of its GIG, DLS, SF2, Ableton,
-  Bitwig, E-mu and Akai S1000 readers (and the GigaStudio decompressor and
+  Bitwig, E-mu, Akai S1000 and Akai AKP/AKM readers (and the GigaStudio decompressor and
   the EMU3 disk-image filesystem) were ported to C++ in
   Source/Utils/InstrumentReaders.cpp and are distributed under the GPL v3,
   as LGPL-3.0 section 2 allows.

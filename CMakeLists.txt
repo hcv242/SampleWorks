@@ -38,7 +38,7 @@ add_subdirectory(JUCE)
 # CoreAudio-only (open-only, no encoder), so it is advertised on macOS only.
 set(SAMPLEWORKS_DOCUMENT_EXTENSIONS wav flac ogg mp3 aif aiff
     voc au snd iff 8svx svx sd2 caf w64 rf64 avr wve sds aifc vox
-    gig sf2 dls sfz adv adg multisample e4b e3b esi exb)
+    gig sf2 dls sfz adv adg multisample e4b e3b esi exb akp akm)
 if(APPLE)
     list(APPEND SAMPLEWORKS_DOCUMENT_EXTENSIONS m4a)
 endif()
