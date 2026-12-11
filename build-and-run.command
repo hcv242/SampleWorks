@@ -353,7 +353,7 @@ check_cmake() {
         local cmake_major=$(echo "$cmake_version" | cut -d. -f1)
         local cmake_minor=$(echo "$cmake_version" | cut -d. -f2)
 
-        if [ "$cmake_major" -ge 3 ] && [ "$cmake_minor" -ge 15 ]; then
+        if [ "$cmake_major" -gt 3 ] || { [ "$cmake_major" -eq 3 ] && [ "$cmake_minor" -ge 15 ]; }; then
             print_msg "$GREEN" "✓ CMake $cmake_version found (meets minimum 3.15)"
             return 0
         else
