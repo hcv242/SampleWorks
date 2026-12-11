@@ -124,6 +124,9 @@ public:
      */
     CompactTransport* getCompactTransport() { return m_compactTransport.get(); }
 
+    /** Called with each transport the toolbar creates (it is recreated on every rebuild). */
+    std::function<void(CompactTransport*)> onTransportCreated;
+
     //==============================================================================
     // Plugin Callback
 

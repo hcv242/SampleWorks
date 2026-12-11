@@ -228,6 +228,8 @@ void CustomizableToolbar::rebuildToolbar()
             // Create compact transport widget
             m_compactTransport = std::make_unique<CompactTransport>();
             addAndMakeVisible(m_compactTransport.get());
+            if (onTransportCreated)
+                onTransportCreated(m_compactTransport.get());
 
             // Set document context if available
             if (m_currentDocument != nullptr)

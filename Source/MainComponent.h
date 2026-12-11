@@ -225,8 +225,11 @@ public:
         m_toolbar = std::make_unique<CustomizableToolbar>(m_commandManager, m_toolbarManager);
         addAndMakeVisible(*m_toolbar);
 
-        // Wire CompactTransport record button to command system
-        if (auto* transport = m_toolbar->getCompactTransport())
+        // Wire the toolbar transport to the command system. The toolbar
+        // creates a NEW transport whenever it is rebuilt (layout load,
+        // customisation), so this runs for every transport it creates;
+        // wiring only the first one left |<<, >>|, Stop and Loop dead.
+        m_toolbar->onTransportCreated = [this](CompactTransport* transport)
         {
             transport->onRecordRequested = [this]()
             {
@@ -257,7 +260,9 @@ public:
                 auto* doc = getCurrentDocument();
                 return doc != nullptr && doc->getTransportControls().isLoopEnabled();
             };
-        }
+        };
+        if (auto* transport = m_toolbar->getCompactTransport())
+            m_toolbar->onTransportCreated(transport);
 
         // Initialize command palette overlay
         m_commandPalette = std::make_unique<CommandPalette>(m_commandManager);
