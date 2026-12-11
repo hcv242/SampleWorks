@@ -629,6 +629,7 @@ target_sources(SampleWorks PRIVATE
     Source/Instrument/InstrumentModel.h
     Source/Instrument/InstrumentWriters.cpp
     Source/Instrument/InstrumentWriters.h
+    Source/Instrument/AbletonTemplates.h
     Source/Instrument/SamplerEngine.cpp
     Source/Instrument/SamplerEngine.h
     Source/Instrument/InstrumentEditorWindow.cpp
@@ -1110,6 +1111,7 @@ if(SAMPLEWORKS_BUILD_TESTS)
         Source/Instrument/InstrumentModel.h
         Source/Instrument/InstrumentWriters.cpp
         Source/Instrument/InstrumentWriters.h
+        Source/Instrument/AbletonTemplates.h
         Source/Instrument/SamplerEngine.cpp
         Source/Instrument/SamplerEngine.h
         Source/Instrument/InstrumentEditorWindow.cpp

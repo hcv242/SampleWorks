@@ -29,6 +29,10 @@ juce::Result write(const Instrument& instrument, const juce::File& destination);
 
 juce::Result writeSfz(const Instrument& instrument, const juce::File& destination);
 juce::Result writeBitwig(const Instrument& instrument, const juce::File& destination);
+juce::Result writeSf2(const Instrument& instrument, const juce::File& destination);
+juce::Result writeDls(const Instrument& instrument, const juce::File& destination);
+juce::Result writeAkp(const Instrument& instrument, const juce::File& destination);
+juce::Result writeAbleton(const Instrument& instrument, const juce::File& destination);
 
 /** A name usable as a file name everywhere. */
 juce::String safeName(const juce::String& name);

@@ -321,22 +321,44 @@ public:
             inst.zones.push_back(zone("loud.wav",36,59,81,127,48,0,0.0,0.0,1,"Loud",-1,-1));
             inst.zones.push_back(zone("rr2.wav",36,59,81,127,48,0,0.0,0.0,2,"Loud",-1,-1));
             inst.zones.push_back(zone("soft.wav",60,96,1,127,72,1250,-6.0,-0.5,0,"Soft",100,500));
-            for (auto ext : { "sfz", "multisample" })
+            // What each format keeps: pan, round robin, group names; volume/pan resolution
+            struct Keeps { const char* ext; bool pan, rr, group; double volTol, panTol; };
+            const Keeps formats[] = { { "sfz", true, true, true, 0.01, 0.01 }, { "multisample", false, true, true, 0.01, 0 },
+                                      { "sf2", true, false, true, 0.1, 0.01 }, { "dls", false, false, true, 0.01, 0 },
+                                      { "akp", true, false, false, 0.07, 0.021 }, { "adv", true, false, false, 0.01, 0.01 } };
+            for (auto& fk : formats)
             {
-                auto f=dir.getChildFile("saved").getChildFile(juce::String("Test Piano.")+ext); f.getParentDirectory().createDirectory();
-                CHECK(saveInstrument(inst,f).wasOk());
+                const juce::String ext(fk.ext);
+                auto f=dir.getChildFile("saved "+ext).getChildFile("Test Piano."+ext); f.getParentDirectory().createDirectory();
+                auto saved=saveInstrument(inst,f);
+                CHECK(saved.wasOk()); if(saved.failed()) logMessage(ext+": "+saved.getErrorMessage());
                 auto back=readAll(f,r);
-                CHECK(r.wasOk());
-                std::vector<ZoneMapping> zs; for(auto& smp: back) for(auto& z: smp.zones) zs.push_back(z);
-                CHECK(zs.size()==4);
+                CHECK(r.wasOk()); if(r.failed()) logMessage(ext+": "+r.getErrorMessage());
+                size_t count=0; for(auto& smp: back) count+=smp.zones.size();
+                CHECK(count==4); if(count!=4) logMessage(ext+": zones "+juce::String((int)count));
                 int matched=0;
-                for(auto& want: inst.zones) for(size_t i=0;i<back.size();++i) for(auto& z: back[i].zones)
-                    if(z.keyLow==want.keyLow && z.keyHigh==want.keyHigh && z.velLow==want.velLow && z.velHigh==want.velHigh
-                       && (z.root<0? back[i].rootNote : z.root)==want.root && z.tuneCents-back[i].fineTuneCents==want.tuneCents
-                       && std::abs(z.volumeDb-want.volumeDb)<0.01 && (juce::String(ext)=="multisample" /* no pan in Bitwig's format */ || std::abs(z.pan-want.pan)<0.01) && z.roundRobin==want.roundRobin && z.group==want.group) ++matched;
+                for(auto& want: inst.zones)
+                {
+                    bool found=false;
+                    for(size_t i=0;i<back.size() && !found;++i) for(auto& z: back[i].zones)
+                    {
+                        const int root = z.root<0 ? back[i].rootNote : z.root;
+                        const int tune = z.tuneCents - back[i].fineTuneCents;
+                        // The same pitch at the root key: some formats move the root by whole semitones
+                        const bool samePitch = std::abs((root*100 - tune) - (want.root*100 - want.tuneCents)) <= 1;
+                        if(z.keyLow==want.keyLow && z.keyHigh==want.keyHigh && z.velLow==want.velLow && z.velHigh==want.velHigh && samePitch
+                           && std::abs(z.volumeDb-want.volumeDb)<=fk.volTol
+                           && (!fk.pan || std::abs(z.pan-want.pan)<=fk.panTol)
+                           && (!fk.rr || z.roundRobin==want.roundRobin)
+                           && (!fk.group || z.group==want.group)) { found=true; break; }
+                    }
+                    if(found) ++matched;
+                }
                 CHECK(matched==4);
-                if(matched!=4) logMessage(juce::String(ext)+": matched "+juce::String(matched));
-                for(auto& smp: back) if(smp.name=="soft"){ CHECK(smp.loopStart==100 && smp.loopEnd==500); }
+                if(matched!=4) logMessage(ext+": matched "+juce::String(matched));
+                bool loopOk=false;
+                for(auto& smp: back) if(smp.loopStart==100 && smp.loopEnd==500) loopOk=true;
+                CHECK(loopOk); if(!loopOk) logMessage(ext+": loop lost");
             }
             dir.deleteRecursively();
         }

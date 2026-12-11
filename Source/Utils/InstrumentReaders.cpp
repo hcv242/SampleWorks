@@ -424,9 +424,9 @@ namespace
             {
                 const uint32 cbSize = le32(d.data());
                 s.rootNote = le16(d.data() + 4);
-                // sFineTune is applied on playback (1/65536 semitone), so
-                // the recording is that much the other way
-                s.fineTuneCents = -juce::roundToInt(s16(d.data() + 6) / 65536.0 * 100.0);
+                // sFineTune (cents) is applied on playback, so the recording is
+                // that much the other way
+                s.fineTuneCents = juce::jlimit(-99, 99, -s16(d.data() + 6));
                 if (le32(d.data() + 16) > 0 && d.size() >= cbSize + 16)
                 {
                     const uint8* loop = d.data() + cbSize;
@@ -600,9 +600,9 @@ juce::Result readDlsOrGig(const juce::File& file, const SampleSink& sink, const 
                     if (ws.size() >= 12)
                     {
                         z.root = juce::jlimit(0, 127, (int) le16(ws.data() + 4));
-                        z.tuneCents = juce::roundToInt(s16(ws.data() + 6) / 65536.0 * 100.0);
-                        // Attenuation in 1/65536 dB
-                        z.volumeDb = -std::abs((int32_t) le32(ws.data() + 8) / 65536.0) / 10.0;
+                        z.tuneCents = s16(ws.data() + 6);   // cents
+                        // Gain: 200 * log10(v) * 65536, i.e. dB * 655360
+                        z.volumeDb = (int32_t) le32(ws.data() + 8) / 655360.0;
                     }
                 }
                 z.group = instName;
@@ -1679,7 +1679,8 @@ juce::Result readAbleton(const juce::File& file, const SampleSink& sink, const P
                 z.root = juce::jlimit(0, 127, abletonValue(p, "RootKey").getIntValue());
             z.tuneCents = abletonValue(p, "Detune").getIntValue() + s.fineTuneCents;
             const double volume = abletonValue(p, "Volume").isNotEmpty() ? abletonValue(p, "Volume").getDoubleValue() : 1.0;
-            z.volumeDb = volume > 0.0 ? juce::Decibels::gainToDecibels(volume) : -100.0;
+            // Live's convention (as ConvertWithMoss): 6 dB per doubling of the volume value
+            z.volumeDb = volume > 0.0 ? std::log2(volume) * 6.0 : -100.0;
             z.pan = juce::jlimit(-1.0, 1.0, abletonValue(p, "Panorama").getDoubleValue());
             s.zones.push_back(z);
         }
@@ -2268,7 +2269,7 @@ namespace
         return juce::jlimit(0, 127, (int) d[specific + 2] - (int) (int8_t) d[specific + 3]);
     }
 
-    struct AkpZoneInfo { juce::String sample; int lowNote, highNote; double tune; int playback; int velLow, velHigh; double pan; };
+    struct AkpZoneInfo { juce::String sample; int lowNote, highNote; double tune; int playback; int velLow, velHigh; double pan; double levelDb; };
 
     std::vector<AkpZoneInfo> akpZones(const juce::MemoryBlock& data)
     {
@@ -2300,7 +2301,8 @@ namespace
                         zones.push_back({ name, low, high,
                                           keygroupTune + (int8_t) c[0x25] + (int8_t) c[0x24] / 100.0, c[0x28],
                                           juce::jlimit(1, 127, (int) c[0x22]), juce::jlimit(1, 127, (int) c[0x23]),
-                                          juce::jlimit(-1.0, 1.0, (int8_t) c[0x27] / 50.0) });
+                                          juce::jlimit(-1.0, 1.0, (int8_t) c[0x27] / 50.0),
+                                          (int8_t) c[0x2A] / 100.0 * 6.0 });   // level -100..100 = -6..6 dB
                 }
                 pos = start + size;
             }
@@ -2386,6 +2388,7 @@ namespace
                 // Same tuning as the first zone of the sample, plus the difference
                 m.tuneCents = juce::roundToInt((zi->tune - z.tune) * 100.0);
                 m.pan = zi->pan;
+                m.volumeDb = zi->levelDb;
                 m.group = program.getFileNameWithoutExtension();
                 s.zones.push_back(m);
             }

@@ -175,6 +175,27 @@ Every sample is saved, with its name, root note, tuning and loop, as a WAV file 
 next to the preset. These readers are C++ ports of parts of
 [ConvertWithMoss](https://github.com/git-moss/ConvertWithMoss) by Jürgen Moßgraber.
 
+## Instrument Editor
+
+Opening an instrument opens the Instrument Editor with its mapping (also **Tools >
+Instrument Editor**, `Cmd+Shift+I`, to build one from the open files):
+
+- Zones sit over a keyboard: keys across, velocity up. Overlapping zones layer; click the
+  same spot again to pick the zone below. Drag a zone to move it, drag its edges to resize it.
+- The panel on the right edits the selected zone: key and velocity range, root key, tuning,
+  volume, pan, round-robin position, group, and loop. Double-click a zone (or **Show in
+  Editor**) to open its sample in the main window.
+- Play the instrument with the keys under the map or any MIDI keyboard: layers, velocity
+  layers, round robin and loops sound as mapped.
+- **Add Open Files** / **Add Files...** add samples, placed by the root note in their WAV;
+  **Auto Map** spreads all zones by root note.
+- **Save As** writes SFZ, SoundFont 2, DLS, Akai S5000/S6000 (.akp), Ableton Sampler (.adv)
+  or Bitwig multisample. Not every format keeps everything: round robin is kept by SFZ and
+  Bitwig only, pan is not kept by DLS and Bitwig, and group names are not kept by .akp and .adv.
+
+GIG dimensions, E-mu presets and Akai S1000/S3000 programs are not read as mappings: their
+samples are spread by their root notes.
+
 ## Keyboard shortcuts
 
 Every shortcut is remappable. The defaults come from `Templates/Keymaps/Default.json`,
