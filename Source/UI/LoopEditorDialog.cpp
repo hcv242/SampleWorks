@@ -15,6 +15,7 @@
 
 #include "LoopEditorDialog.h"
 #include "ThemeManager.h"
+#include "ChannelColours.h"
 #include "UIConstants.h"
 #include "../DSP/LoopFinder.h"
 #include <algorithm>
@@ -28,10 +29,7 @@ namespace
     const juce::Colour kFlagStart  { 0xff3fae49 };
     const juce::Colour kFlagLoop   { 0xffe8cf3a };
     const juce::Colour kFlagEnd    { 0xffe0603a };
-    const juce::Colour kChannel[]  { juce::Colour(0xff5b8fe0), juce::Colour(0xffe05a5a),
-                                     juce::Colour(0xff5ec27a), juce::Colour(0xffd8a24a) };
-
-    juce::Colour channelColour(int ch) { return kChannel[ch % 4]; }
+    juce::Colour channelColour(int ch) { return sampleworks::channelColour(ch); }
 
     juce::String channelName(int ch, int numChannels)
     {

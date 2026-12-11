@@ -21,6 +21,7 @@
 */
 
 #include "WaveformDisplay.h"
+#include "ChannelColours.h"
 #include "../Utils/AudioBufferInputSource.h"
 #include "../Utils/RegionManager.h"
 #include "../Utils/Region.h"
@@ -1263,7 +1264,15 @@ juce::Colour WaveformDisplay::getChannelWaveformColour(int channel) const
     const auto override_ = getChannelWaveformOverride(channel);
     if (override_.getARGB() != kNoOverride)
         return override_;
-    return resolveGlobalWaveformColour();
+
+    // A colour chosen in Settings (legacy single colour) still wins; the
+    // High Contrast theme keeps its own waveform colour for legibility.
+    // Otherwise each channel has its own colour, as in the Loop Editor.
+    const auto& theme = sampleworks::ThemeManager::getInstance().getCurrent();
+    if (Settings::getInstance().getSetting("display.waveformColor", "").toString().isNotEmpty()
+        || theme.id == "high-contrast")
+        return resolveGlobalWaveformColour();
+    return sampleworks::channelColour(channel);
 }
 
 void WaveformDisplay::setChannelWaveformOverride(int channel, juce::Colour colour)

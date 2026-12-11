@@ -215,6 +215,7 @@ target_sources(SampleWorks
         Source/UI/StripSilenceDialog.h
         Source/UI/TrimSilenceDialog.cpp
         Source/UI/TrimSilenceDialog.h
+        Source/UI/ChannelColours.h
         Source/UI/TimePitchDialog.cpp
         Source/UI/TimePitchDialog.h
         Source/UI/LoopEditorDialog.cpp
@@ -900,6 +901,7 @@ if(SAMPLEWORKS_BUILD_TESTS)
         Source/UI/StripSilenceDialog.h
         Source/UI/TrimSilenceDialog.cpp
         Source/UI/TrimSilenceDialog.h
+        Source/UI/ChannelColours.h
         Source/UI/TimePitchDialog.cpp
         Source/UI/TimePitchDialog.h
         Source/Utils/Document.cpp

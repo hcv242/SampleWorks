@@ -15,6 +15,7 @@
 
 #include "TrimSilenceDialog.h"
 #include "ThemeManager.h"
+#include "ChannelColours.h"
 #include "UIConstants.h"
 #include "../Audio/AudioEngine.h"
 #include "../DSP/HeadTailEngine.h"
@@ -51,9 +52,9 @@ public:
         {
             buildCache(r.getWidth());
             const float laneH = (float) r.getHeight() / (float) numCh;
-            g.setColour(theme.waveformLine.withAlpha(0.9f));
             for (int ch = 0; ch < numCh; ++ch)
             {
+                g.setColour(sampleworks::channelColour(ch));
                 const float mid = r.getY() + laneH * (ch + 0.5f);
                 const float half = laneH * 0.5f - 1.0f;
                 const auto& col = m_cache[(size_t) ch];
