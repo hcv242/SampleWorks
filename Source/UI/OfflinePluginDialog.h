@@ -156,7 +156,6 @@ private:
 
     //==============================================================================
     // UI Components - Plugin Browser (replaces ComboBox with searchable table)
-    juce::Label m_titleLabel;
     juce::TextEditor m_searchBox;
     juce::TableListBox m_pluginTable;
     juce::TextButton m_rescanButton;

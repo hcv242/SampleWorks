@@ -149,6 +149,7 @@ private:
         juce::Rectangle<int> editorArea() const;
 
         bool m_fittingToEditor = false;
+        juce::uint32 m_createdAt = juce::Time::getMillisecondCounter();
         static const int kMinWidth = 300;   // room for the toolbar
 
         PluginEditorWindow& m_owner;

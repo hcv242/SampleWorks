@@ -19,6 +19,7 @@
 #include "../Plugins/PluginChainNode.h"
 #include "ThemeManager.h"
 #include "../Plugins/PluginUIScale.h"
+#include "WindowPlacement.h"
 
 // Static member initialization
 juce::Array<PluginEditorWindow*> PluginEditorWindow::s_openWindows;
@@ -137,7 +138,13 @@ void PluginEditorWindow::ContentComponent::childBoundsChanged(juce::Component* c
     // GUI-size setting. Follow it, so the window never stays at a stale size
     // with an unpainted area beside the plugin.
     if (child == m_editor.get() && ! m_fittingToEditor)
+    {
         fitToEditor();
+        // A correction right after opening: keep the window centred (later
+        // changes leave it where the user put it)
+        if (juce::Time::getMillisecondCounter() - m_createdAt < 3000)
+            sampleworks::centreParentWindowOnScreen(*this);
+    }
 }
 
 PluginEditorWindow::ContentComponent::~ContentComponent()
@@ -265,6 +272,8 @@ void PluginEditorWindow::ContentComponent::applyUIScale(float scale)
 
     m_editor->setScaleFactor(scale);
     fitToEditor();
+    // The window grew or shrank from its top-left corner: centre it again
+    sampleworks::centreParentWindowOnScreen(*this);
 }
 
 void PluginEditorWindow::ContentComponent::showSizeMenu()

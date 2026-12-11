@@ -21,6 +21,7 @@
 #include "../Plugins/PluginChainRenderer.h"
 #include "ThemeManager.h"
 #include "UIConstants.h"
+#include "WindowPlacement.h"
 
 juce::Colour OfflinePluginDialog::backgroundColour() const
 {
@@ -65,10 +66,7 @@ OfflinePluginDialog::OfflinePluginDialog(AudioEngine* audioEngine,
     m_previewStopWatcher.start();
 
     // Title label
-    m_titleLabel.setText("Offline Plugin", juce::dontSendNotification);
-    m_titleLabel.setFont(juce::FontOptions(18.0f).withStyle("Bold"));
-    m_titleLabel.setJustificationType(juce::Justification::centred);
-    addAndMakeVisible(m_titleLabel);
+    // The window's title bar names the dialog: no title inside it
 
     // Search box
     m_searchBox.setTextToShowWhenEmpty("Filter plugins...",
@@ -237,7 +235,7 @@ std::optional<OfflinePluginDialog::Result> OfflinePluginDialog::showDialog(
     options.dialogTitle = "Offline Plugin";
     options.dialogBackgroundColour = sampleworks::ThemeManager::getInstance().getCurrent().panel;
     options.escapeKeyTriggersCloseButton = false;
-    options.useNativeTitleBar = false;
+    options.useNativeTitleBar = true;
     options.resizable = true;
     options.componentToCentreAround = nullptr;
 
@@ -277,14 +275,6 @@ void OfflinePluginDialog::resized()
 {
     auto bounds = getLocalBounds().reduced(kPadding);
 
-    // Title row at top
-    bool nativeTitleBar = false;
-    if (auto* topLevel = findParentComponentOfClass<juce::TopLevelWindow>())
-        nativeTitleBar = topLevel->isUsingNativeTitleBar();
-    m_titleLabel.setVisible(!nativeTitleBar);
-    if (!nativeTitleBar)
-        m_titleLabel.setBounds(bounds.removeFromTop(30));
-    bounds.removeFromTop(kSpacing);
 
     // Button row at bottom
     auto buttonRow = bounds.removeFromBottom(kButtonRowHeight);
@@ -652,8 +642,6 @@ void OfflinePluginDialog::resizeToFitEditor()
     // Height: title + main content (max of editor height and browser) + render options + buttons
     int mainContentHeight = juce::jmax(editorHeight, 250);  // Min height for browser
     int dialogHeight = kPadding +                    // Top padding
-                       30 +                          // Title
-                       kSpacing +
                        mainContentHeight +           // Main content area
                        kSpacing +
                        kRenderOptionsHeight +        // Render options
@@ -666,6 +654,10 @@ void OfflinePluginDialog::resizeToFitEditor()
 
     // Force a resize to update layout
     resized();
+
+    // The window grew from its top-left corner: centre it on the screen again
+    // (and keep it on the screen; the editor scrolls if it is bigger)
+    sampleworks::centreParentWindowOnScreen(*this);
 }
 
 //==============================================================================
