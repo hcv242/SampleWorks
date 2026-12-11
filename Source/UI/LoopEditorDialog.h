@@ -97,6 +97,9 @@ public:
     void resized() override;
     bool keyPressed(const juce::KeyPress& key) override;
 
+    /** Stops the audition and closes without applying (Cancel, close button, Esc). */
+    void cancel();
+
     // For tests / automation.
     const LoopEdit::State& getState() const { return m_state; }
     void setState(const LoopEdit::State& s);

@@ -58,6 +58,7 @@
 #include "../Utils/UndoActions/RegionEditUndoActions.h"
 #include "../Utils/UndoActions/RegionLifecycleUndoActions.h"
 #include "../UI/ThemeManager.h"
+#include "../UI/ClosableDialogWindow.h"
 #include "../Plugins/PluginManager.h"
 #include "../Plugins/PluginChainRenderer.h"
 
@@ -1065,7 +1066,7 @@ void DSPController::showLoopEditor(Document* doc, juce::Component* /*parent*/)
             });
     };
 
-    auto* window = new juce::DialogWindow("Loop Editor - " + info.name,
+    auto* window = new sampleworks::ClosableDialogWindow("Loop Editor - " + info.name,
                                           sampleworks::ThemeManager::getInstance().getCurrent().panel,
                                           true, true);
     window->setUsingNativeTitleBar(true);
@@ -1080,6 +1081,8 @@ void DSPController::showLoopEditor(Document* doc, juce::Component* /*parent*/)
         if (auto* w = windowPtr.getComponent())
             w->exitModalState(0);
     };
+    // The close button and Esc cancel, like the Cancel button
+    window->onClose = [dialog]() { dialog->cancel(); };
     window->enterModalState(true, nullptr, true);   // deleted when dismissed (Esc / close)
     dialog->grabKeyboardFocus();
 }

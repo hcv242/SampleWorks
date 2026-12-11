@@ -841,7 +841,7 @@ LoopEditorDialog::LoopEditorDialog(juce::AudioBuffer<float> source, const Info& 
     m_resetButton.onClick = [this] { reset(); };
     m_exportButton.setTooltip("Save the edited sample, with its loop, as a new WAV file (E)");
     m_exportButton.onClick = [this] { doExport(); };
-    m_cancelButton.onClick = [this] { stopPlaying(); if (onClose) onClose(); };
+    m_cancelButton.onClick = [this] { cancel(); };
     m_applyButton.setTooltip("Write the loop (WAV smpl chunk), the crossfade and the sample "
                              "start / end into the file. One undo step");
     m_applyButton.onClick = [this] { doApply(); };
@@ -1088,6 +1088,13 @@ void LoopEditorDialog::doExport()
     const auto edited = LoopEdit::renderEdited(m_source, m_state);
     if (edited.getNumSamples() > 0)
         onExport(edited, m_state);
+}
+
+void LoopEditorDialog::cancel()
+{
+    stopPlaying();
+    if (onClose)
+        onClose();
 }
 
 void LoopEditorDialog::doApply()

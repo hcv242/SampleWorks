@@ -15,6 +15,7 @@
 
 #include "PluginScanDialogs.h"
 #include "../UI/ThemeManager.h"
+#include "../UI/ClosableDialogWindow.h"
 
 //==============================================================================
 // PluginScanErrorDialog Implementation
@@ -172,7 +173,7 @@ PluginScanErrorDialog::Result PluginScanErrorDialog::showDialog(
     auto dialog = std::make_unique<PluginScanErrorDialog>(pluginName, errorMessage, isCrash);
 
     // Create the dialog window
-    juce::DialogWindow dlg(isCrash ? "Plugin Crashed" : "Plugin Scan Error",
+    sampleworks::ClosableDialogWindow dlg(isCrash ? "Plugin Crashed" : "Plugin Scan Error",
                            sampleworks::ThemeManager::getInstance().getCurrent().panel, true, false);
     dlg.setContentOwned(dialog.release(), true);
     dlg.centreWithSize(450, 220);
@@ -505,7 +506,7 @@ void PluginScanSummaryDialog::showDialog(const PluginScanSummary& summary)
     auto dialog = std::make_unique<PluginScanSummaryDialog>(summary);
 
     // Create the dialog window
-    juce::DialogWindow dlg("Scan Summary",
+    sampleworks::ClosableDialogWindow dlg("Scan Summary",
                            sampleworks::ThemeManager::getInstance().getCurrent().panel, true, false);
     dlg.setContentOwned(dialog.release(), true);
     dlg.centreWithSize(500, 450);
@@ -664,7 +665,7 @@ PluginTimeoutDialog::Result PluginTimeoutDialog::showDialog(
     auto dialog = std::make_unique<PluginTimeoutDialog>(pluginName, timeoutSeconds);
 
     // Create the dialog window
-    juce::DialogWindow dlg("Plugin Timeout",
+    sampleworks::ClosableDialogWindow dlg("Plugin Timeout",
                            sampleworks::ThemeManager::getInstance().getCurrent().panel, true, false);
     dlg.setContentOwned(dialog.release(), true);
     dlg.centreWithSize(500, 260);

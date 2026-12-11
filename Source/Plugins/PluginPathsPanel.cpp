@@ -15,6 +15,7 @@
 
 #include "PluginPathsPanel.h"
 #include "../UI/ThemeManager.h"
+#include "../UI/ClosableDialogWindow.h"
 
 PluginPathsPanel::PluginPathsPanel()
 {
@@ -389,7 +390,7 @@ void PluginPathsPanel::showDialog()
     std::unique_ptr<PluginPathsPanel> panel(new PluginPathsPanel());
 
     // Create the dialog window
-    juce::DialogWindow dlg("VST3 Plugin Paths",
+    sampleworks::ClosableDialogWindow dlg("VST3 Plugin Paths",
                            sampleworks::ThemeManager::getInstance().getCurrent().panel, true, false);
     dlg.setContentOwned(panel.release(), true);
     dlg.centreWithSize(500, 400);

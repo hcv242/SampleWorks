@@ -20,6 +20,7 @@
 #include "../Utils/RegionExporter.h"
 #include "../Audio/AudioFileManager.h"
 #include <optional>
+#include "ClosableDialogWindow.h"
 
 namespace
 {
@@ -271,7 +272,7 @@ std::optional<BatchExportDialog::ExportSettings> BatchExportDialog::showDialog(
     std::unique_ptr<BatchExportDialog> dialog(new BatchExportDialog(sourceFile, regionManager));
 
     // Create the dialog window
-    juce::DialogWindow dlg("Batch Export Regions",
+    sampleworks::ClosableDialogWindow dlg("Batch Export Regions",
                            sampleworks::ThemeManager::getInstance().getCurrent().panel, true, false);
     dlg.setContentOwned(dialog.release(), true);
     dlg.centreWithSize(500, 780);  // Height for format/bit-depth/scope rows
