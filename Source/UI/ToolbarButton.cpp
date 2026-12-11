@@ -94,6 +94,7 @@ static juce::CommandID getCommandIDForName(const juce::String& commandName)
         commandMap["pluginAddPlugin"] = CommandIDs::pluginAddPlugin;
         commandMap["pluginApplyChain"] = CommandIDs::pluginApplyChain;
         commandMap["pluginBypassAll"] = CommandIDs::pluginBypassAll;
+        commandMap["pluginOffline"] = CommandIDs::pluginOffline;
     }
 
     auto it = commandMap.find(commandName);
