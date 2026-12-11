@@ -183,6 +183,13 @@ juce::AudioFormatManager& AudioEngine::getFormatManager()
 //==============================================================================
 // File Loading
 
+namespace
+{
+    // The sample rates audio can be opened at
+    constexpr double kMinSampleRate = 2000.0;
+    constexpr double kMaxSampleRate = 384000.0;
+}
+
 bool AudioEngine::loadAudioFile(const juce::File& file)
 {
     // Validate file exists
@@ -262,7 +269,7 @@ bool AudioEngine::loadFromBuffer(const juce::AudioBuffer<float>& buffer, double 
     }
 
     // Validate sample rate is in reasonable range
-    if (sampleRate <= 0.0 || sampleRate < 8000.0 || sampleRate > 192000.0)
+    if (! (sampleRate >= kMinSampleRate && sampleRate <= kMaxSampleRate))
     {
         return false;
     }
@@ -367,7 +374,7 @@ bool AudioEngine::reloadBufferPreservingPlayback(const juce::AudioBuffer<float>&
         return false;
     }
 
-    if (sampleRate <= 0.0 || sampleRate < 8000.0 || sampleRate > 192000.0)
+    if (! (sampleRate >= kMinSampleRate && sampleRate <= kMaxSampleRate))
     {
         return false;
     }
@@ -1236,25 +1243,12 @@ bool AudioEngine::validateAudioFormat(juce::AudioFormatReader* reader)
         return false;
     }
 
-    // Check sample rate is supported
-    double sampleRate = reader->sampleRate;
-    const double supportedRates[] = { 8000.0, 11025.0, 16000.0, 22050.0, 32000.0,
-                                      44100.0, 48000.0, 88200.0, 96000.0, 176400.0, 192000.0 };
-    bool sampleRateSupported = false;
-
-    for (double rate : supportedRates)
-    {
-        if (std::abs(sampleRate - rate) < 0.1) // Allow small floating point differences
-        {
-            sampleRateSupported = true;
-            break;
-        }
-    }
-
-    if (!sampleRateSupported)
-    {
+    // Any sample rate a sound can be played at: old samplers and their
+    // libraries use rates such as 29400, 31250 or 39062 Hz, which play
+    // resampled to the device's rate like any other
+    const double sampleRate = reader->sampleRate;
+    if (! (sampleRate >= kMinSampleRate && sampleRate <= kMaxSampleRate))
         return false;
-    }
 
     // Check channel count (mono, stereo, or multichannel up to 8 channels)
     int numChannels = static_cast<int>(reader->numChannels);
@@ -1264,8 +1258,9 @@ bool AudioEngine::validateAudioFormat(juce::AudioFormatReader* reader)
     }
 
     // Check bit depth (8, 16, 24, or 32-bit)
+    // (and the odd sizes of old formats, such as 12 or 20 bits, read as floats)
     int bitDepth = static_cast<int>(reader->bitsPerSample);
-    if (bitDepth != 8 && bitDepth != 16 && bitDepth != 24 && bitDepth != 32)
+    if (bitDepth < 1 || bitDepth > 64)
     {
         return false;
     }

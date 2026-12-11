@@ -100,18 +100,9 @@ bool AudioFileManager::isValidAudioFile(const juce::File& file)
 
     // Check sample rate is supported
     double sampleRate = reader->sampleRate;
-    const double supportedRates[] = { 8000.0, 11025.0, 16000.0, 22050.0, 32000.0,
-                                      44100.0, 48000.0, 88200.0, 96000.0, 176400.0, 192000.0 };
-    bool sampleRateSupported = false;
-
-    for (double rate : supportedRates)
-    {
-        if (std::abs(sampleRate - rate) < 0.1)
-        {
-            sampleRateSupported = true;
-            break;
-        }
-    }
+    // Any rate a sound can be played at (old samplers used rates such as
+    // 29400 or 31250 Hz); a format that cannot store a rate says so itself
+    const bool sampleRateSupported = sampleRate >= 2000.0 && sampleRate <= 384000.0;
 
     if (!sampleRateSupported)
     {
@@ -129,9 +120,10 @@ bool AudioFileManager::isValidAudioFile(const juce::File& file)
 
     // Check bit depth
     int bitDepth = static_cast<int>(reader->bitsPerSample);
-    if (bitDepth != 8 && bitDepth != 16 && bitDepth != 24 && bitDepth != 32)
+    // (odd sizes of old formats, such as 12 or 20 bits, are read as floats)
+    if (bitDepth < 1 || bitDepth > 64)
     {
-        setError("Unsupported bit depth: " + juce::String(bitDepth) + " bits (only 8/16/24/32-bit supported)");
+        setError("Unsupported bit depth: " + juce::String(bitDepth) + " bits");
         return false;
     }
 
@@ -518,18 +510,9 @@ bool AudioFileManager::validateBufferForSaving(const juce::AudioBuffer<float>& b
     }
 
     // Check sample rate
-    const double supportedRates[] = { 8000.0, 11025.0, 16000.0, 22050.0, 32000.0,
-                                      44100.0, 48000.0, 88200.0, 96000.0, 176400.0, 192000.0 };
-    bool sampleRateSupported = false;
-
-    for (double rate : supportedRates)
-    {
-        if (std::abs(sampleRate - rate) < 0.1)
-        {
-            sampleRateSupported = true;
-            break;
-        }
-    }
+    // Any rate a sound can be played at (old samplers used rates such as
+    // 29400 or 31250 Hz); a format that cannot store a rate says so itself
+    const bool sampleRateSupported = sampleRate >= 2000.0 && sampleRate <= 384000.0;
 
     if (!sampleRateSupported)
     {

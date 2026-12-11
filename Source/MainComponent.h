@@ -1586,7 +1586,9 @@ public:
                         m_documentManager.setCurrentDocument(doc);
                         return;
                     }
-                m_documentManager.openDocument(file);
+                if (m_documentManager.openDocument(file) == nullptr)
+                    juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::WarningIcon,
+                        "Could not open the sample", file.getFullPathName());
             };
             callbacks.openFiles = [this]()
             {

@@ -579,9 +579,17 @@ bool FileController::openInstrumentIfNeeded(const juce::File& file)
         // leaves the extracted samples in their folder).
         if (! closeAllFiles())
             return;
+        juce::StringArray failed;
         for (const auto& sample : samples)
-            m_documentManager.openDocument(sample);
+            if (m_documentManager.openDocument(sample) == nullptr)
+                failed.add(sample.getFileName());
         requestUIRefresh();
+        if (! failed.isEmpty())
+            juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::WarningIcon,
+                "Some samples could not be opened",
+                juce::String(failed.size()) + " of " + juce::String(samples.size())
+                    + " samples could not be opened in the wave editor (they are still in the instrument):\n\n"
+                    + failed.joinIntoString("\n"));
         if (onInstrumentImported)
             onInstrumentImported(instrument);
     });
