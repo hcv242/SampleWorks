@@ -383,7 +383,7 @@ juce::String iXMLMetadata::toUCSFilename(const juce::String& creatorID) const
     filename << "_" << creatorID;
 
     // SourceID (Project)
-    juce::String sourceID = m_project.isNotEmpty() ? m_project : "WaveEdit";
+    juce::String sourceID = m_project.isNotEmpty() ? m_project : "SampleWorks";
     sourceID = sourceID.replaceCharacters(",.-_", "    ").trim();
     filename << "_" << sourceID;
 

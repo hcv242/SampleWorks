@@ -28,7 +28,7 @@ PluginPathsPanel::PluginPathsPanel()
 
     // Description
     m_descriptionLabel.setText(
-        "WaveEdit searches these directories for VST3 plugins. "
+        "SampleWorks searches these directories for VST3 plugins. "
         "Default paths are always searched. You can add custom directories below.",
         juce::dontSendNotification);
     m_descriptionLabel.setFont(juce::FontOptions(11.0f));

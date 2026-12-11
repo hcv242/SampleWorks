@@ -16,7 +16,7 @@
  *   - HAVE_XMMINTRIN_H / HAVE_NASM / MMX_choose_table: these gate x86 SSE
  *     intrinsics and hand-written x86 asm. Leaving them undefined makes
  *     every source file take LAME's portable C fallback path on both arches.
- *   - HAVE_MPGLIB: gates LAME's own MP3 *decoder*. WaveEdit only uses LAME
+ *   - HAVE_MPGLIB: gates LAME's own MP3 *decoder*. SampleWorks only uses LAME
  *     as an ENCODER -- Source/Audio/LameMP3AudioFormat.cpp calls lame_init,
  *     lame_set_*, lame_init_params, lame_encode_buffer_ieee_float,
  *     lame_encode_flush, lame_close only (verified by grepping for lame_*

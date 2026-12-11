@@ -3,7 +3,7 @@
 ## Document Purpose
 
 This document lists every keyboard shortcut in the **Classic Editor** keymap
-template (`Templates/Keymaps/Classic.json`), mapped to WaveEdit commands, with
+template (`Templates/Keymaps/Classic.json`), mapped to SampleWorks commands, with
 notes on the reasoning behind non-obvious bindings.
 
 ---
@@ -12,7 +12,7 @@ notes on the reasoning behind non-obvious bindings.
 
 ### FILE OPERATIONS
 
-| WaveEdit Command | Shortcut | Notes |
+| SampleWorks Command | Shortcut | Notes |
 |-------------------|-------------|-------|
 | fileNew | Cmd+N | Industry standard |
 | fileOpen | Cmd+O | Industry standard |
@@ -27,7 +27,7 @@ notes on the reasoning behind non-obvious bindings.
 
 ### EDIT OPERATIONS
 
-| WaveEdit Command | Shortcut | Notes |
+| SampleWorks Command | Shortcut | Notes |
 |-------------------|-------------|-------|
 | editUndo | Cmd+Z | Universal |
 | editRedo | Cmd+Shift+Z | Universal |
@@ -43,7 +43,7 @@ notes on the reasoning behind non-obvious bindings.
 
 ### PLAYBACK OPERATIONS
 
-| WaveEdit Command | Shortcut | Notes |
+| SampleWorks Command | Shortcut | Notes |
 |-------------------|-------------|-------|
 | playbackPlay | Space | Universal transport control |
 | playbackPause | Enter | Distinct key from Play/Stop |
@@ -58,7 +58,7 @@ notes on the reasoning behind non-obvious bindings.
 
 ### VIEW/ZOOM OPERATIONS
 
-| WaveEdit Command | Shortcut | Notes |
+| SampleWorks Command | Shortcut | Notes |
 |-------------------|-------------|-------|
 | viewZoomIn | Up Arrow | Arrow-key zoom |
 | viewZoomOut | Down Arrow | Arrow-key zoom |
@@ -77,7 +77,7 @@ notes on the reasoning behind non-obvious bindings.
 
 ### PROCESSING OPERATIONS
 
-| WaveEdit Command | Shortcut | Notes |
+| SampleWorks Command | Shortcut | Notes |
 |-------------------|-------------|-------|
 | processGain | Shift+G | Opens the Gain dialog |
 | processIncreaseGain | Shift+Up | +1 dB |
@@ -93,7 +93,7 @@ notes on the reasoning behind non-obvious bindings.
 
 ### NAVIGATION OPERATIONS
 
-| WaveEdit Command | Shortcut | Notes |
+| SampleWorks Command | Shortcut | Notes |
 |-------------------|-------------|-------|
 | navigateLeft | Left Arrow | Universal |
 | navigateRight | Right Arrow | Universal |
@@ -110,7 +110,7 @@ notes on the reasoning behind non-obvious bindings.
 
 ### SELECTION OPERATIONS
 
-| WaveEdit Command | Shortcut | Notes |
+| SampleWorks Command | Shortcut | Notes |
 |-------------------|-------------|-------|
 | selectExtendLeft | Shift+Left | Universal |
 | selectExtendRight | Shift+Right | Universal |
@@ -123,7 +123,7 @@ notes on the reasoning behind non-obvious bindings.
 
 ### SNAP OPERATIONS
 
-| WaveEdit Command | Shortcut | Notes |
+| SampleWorks Command | Shortcut | Notes |
 |-------------------|-------------|-------|
 | snapCycleMode | T | Mnemonic: Toggle |
 | snapToggleZeroCrossing | Z | Mnemonic: Zero crossing |
@@ -132,7 +132,7 @@ notes on the reasoning behind non-obvious bindings.
 
 ### TAB OPERATIONS (Multi-file Support)
 
-| WaveEdit Command | Shortcut | Notes |
+| SampleWorks Command | Shortcut | Notes |
 |-------------------|-------------|-------|
 | tabClose | Cmd+W | Browser/OS standard |
 | tabCloseAll | Cmd+Shift+W | Browser/OS standard |
@@ -147,7 +147,7 @@ switching follows modern browser conventions that users already expect.
 
 ### REGION OPERATIONS
 
-| WaveEdit Command | Shortcut | Notes |
+| SampleWorks Command | Shortcut | Notes |
 |-------------------|-------------|-------|
 | regionAdd | R | Mnemonic: Region |
 | regionDelete | Cmd+Delete | Destructive action requires modifier |
@@ -176,7 +176,7 @@ switching follows modern browser conventions that users already expect.
 
 ### MARKER OPERATIONS
 
-| WaveEdit Command | Shortcut | Notes |
+| SampleWorks Command | Shortcut | Notes |
 |-------------------|-------------|-------|
 | markerAdd | M | Mnemonic: Marker |
 | markerDelete | Cmd+Shift+Delete | Destructive action, requires modifier |
@@ -191,7 +191,7 @@ on the same bracket keys.
 
 ### HELP OPERATIONS
 
-| WaveEdit Command | Shortcut | Notes |
+| SampleWorks Command | Shortcut | Notes |
 |-------------------|-------------|-------|
 | helpAbout | Cmd+Shift+A | About dialog |
 | helpShortcuts | Cmd+/ | macOS "Show Help Menu" convention |
@@ -217,12 +217,12 @@ on the same bracket keys.
 - **Classic.json** ("Classic Editor") - the shortcuts documented above.
 - **Session.json** ("Session Style") - an alternate mapping familiar to
   editors coming from multitrack DAWs.
-- **Default.json** - WaveEdit's own hybrid template, optimized for
+- **Default.json** - SampleWorks's own hybrid template, optimized for
   discoverability by new users.
 
 ---
 
 **Document Version**: 2.0
-**Author**: WaveEdit Development Team
+**Author**: SampleWorks (originally the SampleWorks Development Team)
 **License**: GPL v3
 **Copyright**: (c) 2025 ZQ SFX

@@ -36,10 +36,10 @@ juce::File PluginPresetManager::getPresetDirectory()
 {
 #if JUCE_MAC
     auto appSupport = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory);
-    return appSupport.getChildFile("WaveEdit/Presets/PluginChains");
+    return appSupport.getChildFile("SampleWorks/Presets/PluginChains");
 #elif JUCE_WINDOWS
     auto appData = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory);
-    return appData.getChildFile("WaveEdit/Presets/PluginChains");
+    return appData.getChildFile("SampleWorks/Presets/PluginChains");
 #else
     auto home = juce::File::getSpecialLocation(juce::File::userHomeDirectory);
     return home.getChildFile(".waveedit/presets/plugin_chains");

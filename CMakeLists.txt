@@ -4,7 +4,7 @@ cmake_minimum_required(VERSION 3.15)
 # macOS: universal (arm64 + x86_64) binary targeting macOS 11.0, mandatory per
 # the workspace rule (JUCE/CLAUDE.md section 5; Soundminer will not load
 # anything else). Must be set before project() so the initial compiler checks
-# pick it up. This used to be a backlog item: WaveEdit linked LAME and
+# pick it up. This used to be a backlog item: SampleWorks linked LAME and
 # SoundTouch from Homebrew, and Homebrew ships those as thin dylibs for the
 # host architecture only, so forcing "arm64;x86_64" made the x86_64 slice
 # fail to link (`ld: symbol(s) not found for architecture x86_64:
@@ -17,7 +17,7 @@ if(APPLE)
     set(CMAKE_OSX_ARCHITECTURES "arm64;x86_64" CACHE STRING "Build architectures for macOS")
 endif()
 
-project(WaveEdit VERSION 0.10.1 LANGUAGES C CXX)
+project(SampleWorks VERSION 0.1.0 LANGUAGES C CXX)
 
 # One version string for every target (app, core library, tests): the About box,
 # --version and crash reports read it, so they cannot drift from the bundle version.
@@ -34,7 +34,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 # Add JUCE as a subdirectory
 add_subdirectory(JUCE)
 
-# Formats WaveEdit can open, registered with the OS below. m4a decoding is
+# Formats SampleWorks can open, registered with the OS below. m4a decoding is
 # CoreAudio-only (open-only, no encoder), so it is advertised on macOS only.
 set(WAVEEDIT_DOCUMENT_EXTENSIONS wav flac ogg mp3 aif aiff)
 if(APPLE)
@@ -42,15 +42,14 @@ if(APPLE)
 endif()
 
 # If you want to use JUCE's bundled modules
-juce_add_gui_app(WaveEdit
-    COMPANY_NAME "ZQ SFX"
-    COMPANY_WEBSITE "https://www.zq-sfx.com"
-    COMPANY_EMAIL "connect@zq-sfx.com"
-    COMPANY_COPYRIGHT "Copyright (c) 2026 ZQ SFX"
-    PRODUCT_NAME "WaveEdit"
-    BUNDLE_ID "com.zqsfx.waveedit"
+juce_add_gui_app(SampleWorks
+    COMPANY_NAME "hcv242"
+    COMPANY_WEBSITE "https://github.com/hcv242/SampleWorks"
+    COMPANY_COPYRIGHT "Copyright (c) 2026 hcv242. Based on WaveEdit, Copyright (c) 2025-2026 ZQ SFX. GPL-3.0"
+    PRODUCT_NAME "SampleWorks"
+    BUNDLE_ID "com.hcv242.sampleworks"
 
-    # Register the audio formats WaveEdit can open so the OS offers it for
+    # Register the audio formats SampleWorks can open so the OS offers it for
     # "Open With" / double-click and passes the file path to the app
     # (macOS CFBundleDocumentTypes, Windows file associations).
     DOCUMENT_EXTENSIONS ${WAVEEDIT_DOCUMENT_EXTENSIONS}
@@ -61,7 +60,7 @@ juce_add_gui_app(WaveEdit
 )
 
 # Target sources
-target_sources(WaveEdit
+target_sources(SampleWorks
     PRIVATE
         Source/Main.cpp
         Source/MainComponent.h
@@ -347,7 +346,7 @@ target_sources(WaveEdit
 )
 
 # JUCE modules required for audio editing application
-target_link_libraries(WaveEdit
+target_link_libraries(SampleWorks
     PRIVATE
         juce::juce_audio_basics
         juce::juce_audio_devices
@@ -368,14 +367,14 @@ target_link_libraries(WaveEdit
 )
 
 # Preprocessor definitions
-target_compile_definitions(WaveEdit
+target_compile_definitions(SampleWorks
     PRIVATE
         # JUCE settings
         JUCE_WEB_BROWSER=0
         JUCE_USE_CURL=0
         JUCE_USE_MP3AUDIOFORMAT=1  # Enable MP3 encoding with LAME
-        JUCE_APPLICATION_NAME_STRING="$<TARGET_PROPERTY:WaveEdit,JUCE_PRODUCT_NAME>"
-        JUCE_APPLICATION_VERSION_STRING="$<TARGET_PROPERTY:WaveEdit,JUCE_VERSION>"
+        JUCE_APPLICATION_NAME_STRING="$<TARGET_PROPERTY:SampleWorks,JUCE_PRODUCT_NAME>"
+        JUCE_APPLICATION_VERSION_STRING="$<TARGET_PROPERTY:SampleWorks,JUCE_VERSION>"
 
         # Enable modal loops for dialogs (required for BatchExportDialog, FilePropertiesDialog, etc.)
         JUCE_MODAL_LOOPS_PERMITTED=1
@@ -391,7 +390,7 @@ target_compile_definitions(WaveEdit
 # Done BEFORE target_include_directories / target_link_libraries so the
 # variables are populated when those calls evaluate ${SOUNDTOUCH_*} on a
 # fresh CMake configure (CI does no-cache builds). Bundle/install copy
-# steps live further down once the WaveEdit target exists.
+# steps live further down once the SampleWorks target exists.
 #
 # macOS builds SoundTouch from pinned upstream source as a static library
 # (cmake/ThirdPartyAudioLibs.cmake) so the app can be a universal
@@ -436,34 +435,34 @@ message(STATUS "Found SoundTouch library: ${SOUNDTOUCH_LIBRARY}")
 message(STATUS "Found SoundTouch headers:  ${SOUNDTOUCH_INCLUDE_DIR}")
 
 # Include directories
-target_include_directories(WaveEdit
+target_include_directories(SampleWorks
     PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/Source
         ${SOUNDTOUCH_INCLUDE_DIR}
 )
 
 # Link SoundTouch (LGPL-2.1) for time-stretch / pitch-shift DSP.
-target_link_libraries(WaveEdit PRIVATE ${SOUNDTOUCH_LIBRARY})
+target_link_libraries(SampleWorks PRIVATE ${SOUNDTOUCH_LIBRARY})
 
 # Platform-specific settings
 if(APPLE)
-    target_compile_definitions(WaveEdit PRIVATE
+    target_compile_definitions(SampleWorks PRIVATE
         JUCE_COREAUDIO_ENABLED=1
     )
     # macOS 10.13+ required
-    set_target_properties(WaveEdit PROPERTIES
+    set_target_properties(SampleWorks PROPERTIES
         MACOSX_BUNDLE_GUI_IDENTIFIER "com.zqsfx.waveedit"
-        MACOSX_BUNDLE_BUNDLE_NAME "WaveEdit"
+        MACOSX_BUNDLE_BUNDLE_NAME "SampleWorks"
         MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}"
         MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}"
     )
 elseif(WIN32)
-    target_compile_definitions(WaveEdit PRIVATE
+    target_compile_definitions(SampleWorks PRIVATE
         JUCE_WASAPI_ENABLED=1
         JUCE_DIRECTSOUND_ENABLED=0
     )
 elseif(UNIX)
-    target_compile_definitions(WaveEdit PRIVATE
+    target_compile_definitions(SampleWorks PRIVATE
         JUCE_ALSA_ENABLED=1
         JUCE_JACK_ENABLED=1
     )
@@ -480,7 +479,7 @@ endif()
 if(APPLE)
     # Nothing to bundle: LAME is built from pinned source as a static
     # library (cmake/ThirdPartyAudioLibs.cmake, LAME_LIBRARY is the
-    # "lame_enc" target) and linked directly into the WaveEdit binary, so
+    # "lame_enc" target) and linked directly into the SampleWorks binary, so
     # there is no dylib to copy into Contents/Frameworks and no rpath to
     # relink. This used to bundle a Homebrew dylib here; that only worked
     # for the host architecture, which is exactly what blocked universal
@@ -501,10 +500,10 @@ elseif(WIN32)
         message(STATUS "Found LAME DLL: ${LAME_DLL}")
 
         if(CMAKE_BUILD_TYPE STREQUAL "Release")
-            add_custom_command(TARGET WaveEdit POST_BUILD
+            add_custom_command(TARGET SampleWorks POST_BUILD
                 COMMAND ${CMAKE_COMMAND} -E copy
                     "${LAME_DLL}"
-                    "$<TARGET_FILE_DIR:WaveEdit>"
+                    "$<TARGET_FILE_DIR:SampleWorks>"
                 COMMENT "Bundling LAME MP3 encoder DLL"
             )
             message(STATUS "LAME DLL will be bundled in Release builds")
@@ -529,10 +528,10 @@ elseif(UNIX)
         message(STATUS "Found LAME library: ${LAME_LIBRARY}")
 
         if(CMAKE_BUILD_TYPE STREQUAL "Release")
-            add_custom_command(TARGET WaveEdit POST_BUILD
+            add_custom_command(TARGET SampleWorks POST_BUILD
                 COMMAND ${CMAKE_COMMAND} -E copy
                     "${LAME_LIBRARY}"
-                    "$<TARGET_FILE_DIR:WaveEdit>"
+                    "$<TARGET_FILE_DIR:SampleWorks>"
                 COMMENT "Bundling LAME MP3 encoder library"
             )
             message(STATUS "LAME will be bundled in Release builds")
@@ -543,7 +542,7 @@ elseif(UNIX)
     endif()
 
     # Set rpath to find bundled libraries
-    set_target_properties(WaveEdit PROPERTIES
+    set_target_properties(SampleWorks PROPERTIES
         BUILD_WITH_INSTALL_RPATH TRUE
         INSTALL_RPATH "$ORIGIN"
     )
@@ -561,13 +560,13 @@ endif()
 # nothing is ever copied into Contents/Frameworks and no rpath is needed.
 # ----------------------------------------------------------------------------
 if(UNIX AND NOT APPLE)
-    set_target_properties(WaveEdit PROPERTIES
+    set_target_properties(SampleWorks PROPERTIES
         BUILD_WITH_INSTALL_RPATH TRUE
         INSTALL_RPATH "$ORIGIN")
 endif()
 
 # ----------------------------------------------------------------------------
-# Make LAME actually USED. JUCE's MP3AudioFormat is decode-only, so WaveEdit
+# Make LAME actually USED. JUCE's MP3AudioFormat is decode-only, so SampleWorks
 # ships its own LAME-backed encoder (Source/Audio/LameMP3AudioFormat.cpp).
 # On macOS, LAME_INCLUDE_DIR/LAME_LIBRARY are already set by
 # cmake/ThirdPartyAudioLibs.cmake (built from source, statically linked) --
@@ -596,13 +595,13 @@ if(NOT APPLE)
             "${CMAKE_SOURCE_DIR}/ThirdParty/lame/lib"
     )
 endif()
-target_sources(WaveEdit PRIVATE
+target_sources(SampleWorks PRIVATE
     Source/Audio/LameMP3AudioFormat.cpp
     Source/Audio/LameMP3AudioFormat.h)
 if(LAME_LIBRARY AND LAME_INCLUDE_DIR)
-    target_include_directories(WaveEdit PRIVATE ${LAME_INCLUDE_DIR})
-    target_link_libraries(WaveEdit PRIVATE ${LAME_LIBRARY})
-    target_compile_definitions(WaveEdit PRIVATE WAVEEDIT_HAVE_LAME=1)
+    target_include_directories(SampleWorks PRIVATE ${LAME_INCLUDE_DIR})
+    target_link_libraries(SampleWorks PRIVATE ${LAME_LIBRARY})
+    target_compile_definitions(SampleWorks PRIVATE WAVEEDIT_HAVE_LAME=1)
     message(STATUS "LAME MP3 encoder: ENABLED (${LAME_LIBRARY})")
     set(WAVEEDIT_MP3_ENABLED TRUE CACHE INTERNAL "")
 else()
@@ -626,7 +625,7 @@ if(SOUNDTOUCH_LIBRARY AND SOUNDTOUCH_INCLUDE_DIR)
     if(APPLE AND CMAKE_BUILD_TYPE STREQUAL "Release")
         # Nothing to bundle: SoundTouch is built from pinned source as a
         # static library (cmake/ThirdPartyAudioLibs.cmake, SOUNDTOUCH_LIBRARY
-        # is the "SoundTouch" target) and linked directly into the WaveEdit
+        # is the "SoundTouch" target) and linked directly into the SampleWorks
         # binary. This used to bundle a Homebrew dylib here, which only
         # worked for the host architecture -- exactly what blocked universal
         # builds (see the top-of-file comment).
@@ -644,19 +643,19 @@ if(SOUNDTOUCH_LIBRARY AND SOUNDTOUCH_INCLUDE_DIR)
         )
         if(SOUNDTOUCH_DLL)
             message(STATUS "Found SoundTouch DLL: ${SOUNDTOUCH_DLL}")
-            add_custom_command(TARGET WaveEdit POST_BUILD
+            add_custom_command(TARGET SampleWorks POST_BUILD
                 COMMAND ${CMAKE_COMMAND} -E copy
                     "${SOUNDTOUCH_DLL}"
-                    "$<TARGET_FILE_DIR:WaveEdit>"
+                    "$<TARGET_FILE_DIR:SampleWorks>"
                 COMMENT "Bundling SoundTouch DLL")
         else()
             message(WARNING "SoundTouch.dll not found — runtime will need it on PATH")
         endif()
     elseif(UNIX AND CMAKE_BUILD_TYPE STREQUAL "Release")
-        add_custom_command(TARGET WaveEdit POST_BUILD
+        add_custom_command(TARGET SampleWorks POST_BUILD
             COMMAND ${CMAKE_COMMAND} -E copy
                 "${SOUNDTOUCH_LIBRARY}"
-                "$<TARGET_FILE_DIR:WaveEdit>"
+                "$<TARGET_FILE_DIR:SampleWorks>"
             COMMENT "Bundling SoundTouch library")
     endif()
 endif()
@@ -666,32 +665,32 @@ endif()
 # ============================================================================
 if(APPLE)
     # On macOS, copy templates to app bundle Resources directory
-    add_custom_command(TARGET WaveEdit POST_BUILD
+    add_custom_command(TARGET SampleWorks POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E make_directory
-            "$<TARGET_BUNDLE_DIR:WaveEdit>/Contents/Resources/Keymaps"
+            "$<TARGET_BUNDLE_DIR:SampleWorks>/Contents/Resources/Keymaps"
         COMMAND ${CMAKE_COMMAND} -E copy_directory
             "${CMAKE_CURRENT_SOURCE_DIR}/Templates/Keymaps"
-            "$<TARGET_BUNDLE_DIR:WaveEdit>/Contents/Resources/Keymaps"
+            "$<TARGET_BUNDLE_DIR:SampleWorks>/Contents/Resources/Keymaps"
         COMMENT "Copying keyboard templates to app bundle"
     )
 elseif(WIN32)
     # On Windows, copy templates next to executable
-    add_custom_command(TARGET WaveEdit POST_BUILD
+    add_custom_command(TARGET SampleWorks POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E make_directory
-            "$<TARGET_FILE_DIR:WaveEdit>/Keymaps"
+            "$<TARGET_FILE_DIR:SampleWorks>/Keymaps"
         COMMAND ${CMAKE_COMMAND} -E copy_directory
             "${CMAKE_CURRENT_SOURCE_DIR}/Templates/Keymaps"
-            "$<TARGET_FILE_DIR:WaveEdit>/Keymaps"
+            "$<TARGET_FILE_DIR:SampleWorks>/Keymaps"
         COMMENT "Copying keyboard templates to executable directory"
     )
 else()
     # On Linux, copy templates next to executable
-    add_custom_command(TARGET WaveEdit POST_BUILD
+    add_custom_command(TARGET SampleWorks POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E make_directory
-            "$<TARGET_FILE_DIR:WaveEdit>/Keymaps"
+            "$<TARGET_FILE_DIR:SampleWorks>/Keymaps"
         COMMAND ${CMAKE_COMMAND} -E copy_directory
             "${CMAKE_CURRENT_SOURCE_DIR}/Templates/Keymaps"
-            "$<TARGET_FILE_DIR:WaveEdit>/Keymaps"
+            "$<TARGET_FILE_DIR:SampleWorks>/Keymaps"
         COMMENT "Copying keyboard templates to executable directory"
     )
 endif()
@@ -701,32 +700,32 @@ endif()
 # ============================================================================
 if(APPLE)
     # On macOS, copy templates to app bundle Resources directory
-    add_custom_command(TARGET WaveEdit POST_BUILD
+    add_custom_command(TARGET SampleWorks POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E make_directory
-            "$<TARGET_BUNDLE_DIR:WaveEdit>/Contents/Resources/Toolbars"
+            "$<TARGET_BUNDLE_DIR:SampleWorks>/Contents/Resources/Toolbars"
         COMMAND ${CMAKE_COMMAND} -E copy_directory
             "${CMAKE_CURRENT_SOURCE_DIR}/Templates/Toolbars"
-            "$<TARGET_BUNDLE_DIR:WaveEdit>/Contents/Resources/Toolbars"
+            "$<TARGET_BUNDLE_DIR:SampleWorks>/Contents/Resources/Toolbars"
         COMMENT "Copying toolbar templates to app bundle"
     )
 elseif(WIN32)
     # On Windows, copy templates next to executable
-    add_custom_command(TARGET WaveEdit POST_BUILD
+    add_custom_command(TARGET SampleWorks POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E make_directory
-            "$<TARGET_FILE_DIR:WaveEdit>/Toolbars"
+            "$<TARGET_FILE_DIR:SampleWorks>/Toolbars"
         COMMAND ${CMAKE_COMMAND} -E copy_directory
             "${CMAKE_CURRENT_SOURCE_DIR}/Templates/Toolbars"
-            "$<TARGET_FILE_DIR:WaveEdit>/Toolbars"
+            "$<TARGET_FILE_DIR:SampleWorks>/Toolbars"
         COMMENT "Copying toolbar templates to executable directory"
     )
 else()
     # On Linux, copy templates next to executable
-    add_custom_command(TARGET WaveEdit POST_BUILD
+    add_custom_command(TARGET SampleWorks POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E make_directory
-            "$<TARGET_FILE_DIR:WaveEdit>/Toolbars"
+            "$<TARGET_FILE_DIR:SampleWorks>/Toolbars"
         COMMAND ${CMAKE_COMMAND} -E copy_directory
             "${CMAKE_CURRENT_SOURCE_DIR}/Templates/Toolbars"
-            "$<TARGET_FILE_DIR:WaveEdit>/Toolbars"
+            "$<TARGET_FILE_DIR:SampleWorks>/Toolbars"
         COMMENT "Copying toolbar templates to executable directory"
     )
 endif()
@@ -739,8 +738,8 @@ endif()
 # launch ("Killed: 9"). Re-sign ad-hoc here, after every other bundle edit.
 # (Release notarization, when cut, re-signs with the real cert afterwards.)
 if(APPLE AND CMAKE_BUILD_TYPE STREQUAL "Release")
-    add_custom_command(TARGET WaveEdit POST_BUILD
-        COMMAND codesign --force --deep --sign - "$<TARGET_BUNDLE_DIR:WaveEdit>"
+    add_custom_command(TARGET SampleWorks POST_BUILD
+        COMMAND codesign --force --deep --sign - "$<TARGET_BUNDLE_DIR:SampleWorks>"
         COMMENT "Re-signing app bundle (ad-hoc) after all bundle edits")
 endif()
 
@@ -749,7 +748,7 @@ endif()
 #      DESTINATION ${CMAKE_CURRENT_BINARY_DIR})
 
 # Installation rules (optional)
-install(TARGETS WaveEdit
+install(TARGETS SampleWorks
     BUNDLE DESTINATION .
     RUNTIME DESTINATION bin
 )
@@ -759,10 +758,10 @@ install(TARGETS WaveEdit
 # ============================================================================
 
 # Option to enable/disable test building
-option(WAVEEDIT_BUILD_TESTS "Build WaveEdit automated tests" ON)
+option(WAVEEDIT_BUILD_TESTS "Build SampleWorks automated tests" ON)
 
 if(WAVEEDIT_BUILD_TESTS)
-    message(STATUS "Building WaveEdit automated tests")
+    message(STATUS "Building SampleWorks automated tests")
 
     # Create a static library from Source/ files for test linking
     # This avoids having Main.cpp's main() function conflict with test runner
@@ -1060,7 +1059,7 @@ if(WAVEEDIT_BUILD_TESTS)
             ${SOUNDTOUCH_INCLUDE_DIR}
     )
 
-    # Link SoundTouch (LGPL-2.1) — same library used by the WaveEdit binary.
+    # Link SoundTouch (LGPL-2.1) — same library used by the SampleWorks binary.
     target_link_libraries(WaveEditCore PUBLIC ${SOUNDTOUCH_LIBRARY})
 
     # LAME encoder for the core lib / test target (mirrors the app target).
@@ -1079,7 +1078,7 @@ if(WAVEEDIT_BUILD_TESTS)
             JUCE_WEB_BROWSER=0
             JUCE_USE_CURL=0
             JUCE_USE_MP3AUDIOFORMAT=1  # Enable MP3 encoding with LAME
-            JUCE_APPLICATION_NAME_STRING="WaveEdit"
+            JUCE_APPLICATION_NAME_STRING="SampleWorks"
             JUCE_APPLICATION_VERSION_STRING="${PROJECT_VERSION}"
             # Enable modal loops for dialogs (required for DSPController dialog methods)
             JUCE_MODAL_LOOPS_PERMITTED=1
@@ -1110,13 +1109,13 @@ if(WAVEEDIT_BUILD_TESTS)
     # OPTIONAL: Automated Tests (only if Tests/ directory exists)
     # ==============================================================================
     if(EXISTS "${CMAKE_SOURCE_DIR}/Tests/TestRunner.cpp")
-        message(STATUS "Building WaveEdit automated tests")
+        message(STATUS "Building SampleWorks automated tests")
 
         # Create test console application using JUCE's console app macro
         juce_add_console_app(WaveEditTests
-        COMPANY_NAME "ZQ SFX"
-        PRODUCT_NAME "WaveEdit Tests"
-        BUNDLE_ID "com.zqsfx.waveedittests"
+        COMPANY_NAME "hcv242"
+        PRODUCT_NAME "SampleWorks Tests"
+        BUNDLE_ID "com.hcv242.sampleworkstests"
     )
 
     # Test source files
@@ -1242,9 +1241,9 @@ if(WAVEEDIT_BUILD_TESTS)
         # Register with CTest
         add_test(NAME WaveEditTests COMMAND WaveEditTests)
 
-        message(STATUS "WaveEdit automated tests configured successfully")
+        message(STATUS "SampleWorks automated tests configured successfully")
         message(STATUS "Build tests with: cmake --build . --target WaveEditTests")
-        message(STATUS "Run tests with: ./WaveEdit_artefacts/Debug/WaveEditTests (or Release)")
+        message(STATUS "Run tests with: ./SampleWorks_artefacts/Debug/WaveEditTests (or Release)")
         message(STATUS "CTest: ctest --test-dir build-review -V")
     else()
         message(STATUS "Tests/ directory not found - skipping test build")

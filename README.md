@@ -1,42 +1,46 @@
-# WaveEdit
+# SampleWorks
 
-WaveEdit is a standalone audio file editor for macOS, Windows, and Linux, inspired by classic
-wave editors such as Sound Forge. It edits one file at a time: there is no project format, no timeline of clips,
-and no multi-track mixing. Editing is sample-accurate and keyboard-first, with every action
-bound to a shortcut. It opens WAV, AIFF, FLAC, MP3, OGG, and M4A. Built with JUCE.
+SampleWorks is a full audio file editor for macOS, Windows, and Linux, built for preparing
+samples: finding and setting seamless loops, repitching notes the way a sampler does, and
+saving WAVs whose loops and root note samplers read. Around that it is a complete wave
+editor in the style of Sound Forge, editing one file at a time with sample accuracy and a
+shortcut for every action. It opens WAV, AIFF, FLAC, MP3, OGG, and M4A. Built with JUCE.
+
+SampleWorks is based on [WaveEdit](https://github.com/themightyzq/WaveEdit) by ZQ SFX
+(see [Credits](#credits)).
 
 ## Install
 
 Download a build from the Releases page:
-https://github.com/themightyzq/WaveEdit/releases
+https://github.com/hcv242/SampleWorks/releases
 
-The latest release is v0.10.1 (2026-10-01), with archives for each platform:
-`WaveEdit-macOS-universal.zip`, `WaveEdit-Windows-x64.zip`, `WaveEdit-Linux-x64.tar.gz`.
+Each release has archives for each platform:
+`SampleWorks-macOS-universal.zip`, `SampleWorks-Windows-x64.zip`, `SampleWorks-Linux-x64.tar.gz`.
 The macOS build is universal (Apple Silicon and Intel) and needs macOS 11.0 or newer.
 
 The binaries are unsigned on every platform:
 
-- macOS: right-click `WaveEdit.app`, choose Open, then Open again. macOS remembers the
-  choice after that. (Or run `xattr -dr com.apple.quarantine /Applications/WaveEdit.app`
+- macOS: right-click `SampleWorks.app`, choose Open, then Open again. macOS remembers the
+  choice after that. (Or run `xattr -dr com.apple.quarantine /Applications/SampleWorks.app`
   from a terminal.)
 - Windows: SmartScreen will say "Windows protected your PC". Click "More info", then
   "Run anyway".
-- Linux: `chmod +x WaveEdit` and run it.
+- Linux: `chmod +x SampleWorks` and run it.
 
 Each build bundles the LAME MP3 encoder, SoundTouch, libFLAC, and Ogg Vorbis, so no extra
 libraries are needed.
 
-WaveEdit keeps its settings, keymaps, plugin scan cache, batch presets, and autosave files
+SampleWorks keeps its settings, keymaps, plugin scan cache, batch presets, and autosave files
 in one folder, so removing that folder plus the app is a complete uninstall:
 
-- macOS: `~/Library/Application Support/WaveEdit/`
-- Windows: `%APPDATA%\WaveEdit\`
-- Linux: `~/.config/WaveEdit/`
+- macOS: `~/Library/Application Support/SampleWorks/`
+- Windows: `%APPDATA%\SampleWorks\`
+- Linux: `~/.config/SampleWorks/`
 
 ## Use
 
 1. Open a file: drag and drop it onto the window, press `Cmd+O`, or double-click a
-   WAV/AIFF/FLAC/OGG/MP3 file with WaveEdit set as the handler ("Open With -> WaveEdit").
+   WAV/AIFF/FLAC/OGG/MP3 file with SampleWorks set as the handler ("Open With -> SampleWorks").
    On macOS, M4A/AAC files open too, read only; saving one re-encodes to WAV, AIFF, FLAC,
    OGG, or MP3. Each open file is its own tab in one window.
 2. Select audio by clicking and dragging on the waveform.
@@ -47,7 +51,7 @@ in one folder, so removing that folder plus the app is a complete uninstall:
    change only that channel. Double-click it again to work on all channels. Operations that
    change the length of the file, such as Trim or Time Stretch, need all channels.
 4. Play with `Space`, stop with `Escape`.
-5. Save with `Cmd+S`. There are no project files: WaveEdit edits the file itself, and
+5. Save with `Cmd+S`. There are no project files: SampleWorks edits the file itself, and
    nothing is written to disk until you save.
 
 What it does, beyond basic cut and paste:
@@ -131,7 +135,7 @@ The rest of the shortcuts (there are several dozen more, covering navigation, zo
 processing, regions, markers, and plugins) are listed inside the app: press `Cmd+/` to open
 the shortcut reference, or `Cmd+,` and go to the Keyboard Shortcuts tab to remap any of them.
 
-![WaveEdit main window](Docs/screenshots/01-main-window.png)
+![SampleWorks main window](Docs/screenshots/01-main-window.png)
 
 ## Keyboard shortcuts
 
@@ -333,8 +337,8 @@ first configure).
 JUCE is included as a submodule, so fetch it along with the clone:
 
 ```
-git clone https://github.com/themightyzq/WaveEdit.git
-cd WaveEdit
+git clone https://github.com/hcv242/SampleWorks.git
+cd SampleWorks
 git submodule update --init --recursive
 ```
 
@@ -346,7 +350,7 @@ cmake .. -DCMAKE_BUILD_TYPE=Release
 cmake --build . --config Release
 ```
 
-The app is written to `build/WaveEdit_artefacts/Release/`. On macOS, `./build-and-run.command`
+The app is written to `build/SampleWorks_artefacts/Release/`. On macOS, `./build-and-run.command`
 runs the same steps and launches it; pass `clean` or `debug` for a clean or debug build. macOS
 builds are always universal (arm64 + x86_64) targeting macOS 11.0 or newer, regardless of which
 Mac you build on.
@@ -391,9 +395,18 @@ The runner exits non-zero if any test fails.
 
 GPL-3.0-or-later. Built with JUCE. See `LICENSE`.
 
-WaveEdit links two LGPL libraries, whose upstream licence texts are included verbatim in
+SampleWorks links two LGPL libraries, whose upstream licence texts are included verbatim in
 `ThirdPartyLicenses/` (GPL-3.0-or-later permits linking LGPL code):
 - SoundTouch -- LGPL-2.1-or-later -- `ThirdPartyLicenses/SoundTouch-COPYING.txt`
 - LAME -- LGPL-2.0-or-later -- `ThirdPartyLicenses/LAME-COPYING.txt`
 
-ZQ SFX, https://www.zq-sfx.com, connect@zq-sfx.com.
+Original WaveEdit: ZQ SFX, https://www.zq-sfx.com.
+
+## Credits
+
+SampleWorks is a modified version of [WaveEdit](https://github.com/themightyzq/WaveEdit),
+Copyright (C) 2025-2026 ZQ SFX, forked from WaveEdit 0.10.1 in December 2026. Both are
+free software under the GNU General Public License v3 (see `LICENSE` and `NOTICE`);
+source files keep their original copyright notices. The Loop Editor is modelled on the loop
+editor of Extreme Sample Converter.
+

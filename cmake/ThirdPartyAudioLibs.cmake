@@ -1,7 +1,7 @@
 # ThirdPartyAudioLibs.cmake -- macOS only.
 #
 # Builds SoundTouch and LAME from pinned upstream source as STATIC libraries
-# so WaveEdit.app can be a single universal (arm64 + x86_64) binary targeting
+# so SampleWorks.app can be a single universal (arm64 + x86_64) binary targeting
 # macOS 11.0 with no bundled third-party dylibs. Homebrew's bottles for both
 # libraries are thin (host-architecture only) and dynamic-only, which is what
 # blocked universal builds before (see the git history of CMakeLists.txt's
@@ -9,7 +9,7 @@
 # this file: CMakeLists.txt still finds SoundTouch/LAME there via vcpkg /
 # distro packages as dynamic libraries, exactly as before.
 #
-# Included from CMakeLists.txt only inside `if(APPLE)`, after the WaveEdit
+# Included from CMakeLists.txt only inside `if(APPLE)`, after the SampleWorks
 # target already exists (juce_add_gui_app ran) but before anything reads
 # SOUNDTOUCH_*/LAME_* variables. On return, sets those variables exactly as
 # the find_library()/find_path() calls it replaces would have:
@@ -37,9 +37,9 @@ set(CMAKE_POLICY_VERSION_MINIMUM 3.5)
 # add_library(SoundTouch ...) in SoundTouch's CMakeLists has no STATIC/SHARED
 # keyword, so it follows BUILD_SHARED_LIBS, which is OFF by default -- i.e.
 # static already. These three options just turn off the parts we don't need.
-set(SOUNDSTRETCH OFF CACHE BOOL "Disable SoundTouch's soundstretch CLI utility (WaveEdit only needs the library)" FORCE)
+set(SOUNDSTRETCH OFF CACHE BOOL "Disable SoundTouch's soundstretch CLI utility (SampleWorks only needs the library)" FORCE)
 set(SOUNDTOUCH_DLL OFF CACHE BOOL "Disable SoundTouch's C DLL wrapper (unused)" FORCE)
-set(OPENMP OFF CACHE BOOL "Disable OpenMP in SoundTouch (not needed for WaveEdit's usage)" FORCE)
+set(OPENMP OFF CACHE BOOL "Disable OpenMP in SoundTouch (not needed for SampleWorks's usage)" FORCE)
 
 FetchContent_Declare(soundtouch_src
     GIT_REPOSITORY https://codeberg.org/soundtouch/soundtouch.git
@@ -104,7 +104,7 @@ add_library(lame_enc STATIC
 # LameMP3AudioFormat.cpp does `#include <lame/lame.h>` (matching Homebrew's
 # install layout: <prefix>/include/lame/lame.h), but upstream's tarball has
 # a flat include/lame.h with no "lame/" subdirectory. Rather than patch the
-# fetched source tree, copy the one header WaveEdit actually includes into a
+# fetched source tree, copy the one header SampleWorks actually includes into a
 # small generated "lame/" shim directory. lame.h itself only includes
 # <stddef.h>/<stdarg.h>/<stdio.h> (verified), so a single-file copy is
 # sufficient -- no other headers are pulled in transitively.

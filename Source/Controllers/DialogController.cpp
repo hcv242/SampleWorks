@@ -15,16 +15,18 @@
 void DialogController::showAboutDialog(juce::Component* parent)
 {
     const juce::String aboutText =
-        "WaveEdit - Professional Audio Editor\n"
+        "SampleWorks - audio editor for samples\n"
         "Version " + juce::JUCEApplication::getInstance()->getApplicationVersion() + "\n\n"
-        "Copyright (C) 2025 ZQ SFX\n"
-        "Licensed under GNU GPL v3\n\n"
+        "Copyright (C) 2026 hcv242\n"
+        "Based on WaveEdit, Copyright (C) 2025-2026 ZQ SFX\n"
+        "(github.com/themightyzq/WaveEdit)\n\n"
+        "Licensed under the GNU GPL v3\n\n"
         "Built with JUCE " + juce::String(JUCE_MAJOR_VERSION) + "."
         + juce::String(JUCE_MINOR_VERSION) + "."
         + juce::String(JUCE_BUILDNUMBER);
 
     juce::AlertWindow::showMessageBox(juce::AlertWindow::InfoIcon,
-                                      "About WaveEdit",
+                                      "About SampleWorks",
                                       aboutText,
                                       "OK",
                                       parent);

@@ -66,9 +66,9 @@ juce::File BatchPresetManager::getPresetDirectory()
         juce::File::userApplicationDataDirectory);
 
 #if JUCE_MAC
-    return appData.getChildFile("Application Support/WaveEdit/Presets/Batch");
+    return appData.getChildFile("Application Support/SampleWorks/Presets/Batch");
 #elif JUCE_WINDOWS
-    return appData.getChildFile("WaveEdit/Presets/Batch");
+    return appData.getChildFile("SampleWorks/Presets/Batch");
 #else
     return appData.getChildFile(".waveedit/presets/batch");
 #endif

@@ -909,7 +909,7 @@ juce::String ShortcutEditorPanel::getCommandName(juce::CommandID commandID)
         case CommandIDs::snapPreferences: return "Snap Preferences...";
 
         // Help Operations
-        case CommandIDs::helpAbout: return "About WaveEdit";
+        case CommandIDs::helpAbout: return "About SampleWorks";
         case CommandIDs::helpShortcuts: return "Keyboard Shortcuts";
 
         // Tab Operations

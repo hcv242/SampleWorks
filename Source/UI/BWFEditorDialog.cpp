@@ -113,7 +113,7 @@ BWFEditorDialog::BWFEditorDialog(BWFMetadata& metadata, std::function<void()> on
     setupHint(m_dateFormatLabel, "(yyyy-mm-dd)");
     setupHint(m_timeFormatLabel, "(hh:mm:ss)");
     setupHint(m_timeReferenceHint, "(samples from midnight, typically 0)");
-    setupHint(m_codingHistoryHint, "(e.g., A=PCM,F=44100,W=16,M=stereo,T=WaveEdit)");
+    setupHint(m_codingHistoryHint, "(e.g., A=PCM,F=44100,W=16,M=stereo,T=SampleWorks)");
 
     // Setup "Set Current" button
     m_setCurrentButton.setButtonText("Set Current");

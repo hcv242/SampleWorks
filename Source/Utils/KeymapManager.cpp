@@ -568,11 +568,11 @@ juce::File KeymapManager::getTemplatesDirectory()
     juce::File appDataDir = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory);
 
 #if JUCE_MAC
-    juce::File templatesDir = appDataDir.getChildFile("Application Support/WaveEdit/Keymaps");
+    juce::File templatesDir = appDataDir.getChildFile("Application Support/SampleWorks/Keymaps");
 #elif JUCE_WINDOWS
-    juce::File templatesDir = appDataDir.getChildFile("WaveEdit/Keymaps");
+    juce::File templatesDir = appDataDir.getChildFile("SampleWorks/Keymaps");
 #else
-    juce::File templatesDir = appDataDir.getChildFile(".config/WaveEdit/Keymaps");
+    juce::File templatesDir = appDataDir.getChildFile(".config/SampleWorks/Keymaps");
 #endif
 
     if (!templatesDir.exists())

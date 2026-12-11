@@ -62,7 +62,7 @@ static InfrastructureTest infrastructureTest;
 int main(int, char**)
 {
     juce::ConsoleApplication app;
-    app.addVersionCommand("--version", "WaveEdit Test Suite v0.9.1");
+    app.addVersionCommand("--version", "SampleWorks Test Suite");
 
     juce::UnitTestRunner testRunner;
 
@@ -152,8 +152,7 @@ int main(int, char**)
 
     std::cout << "\n";
     std::cout << "╔══════════════════════════════════════════════════════════════╗\n";
-    std::cout << "║         WaveEdit Automated Test Suite by ZQ SFX             ║\n";
-    std::cout << "║                    Version 0.9.1                             ║\n";
+    std::cout << "║              SampleWorks Automated Test Suite                ║\n";
     std::cout << "╚══════════════════════════════════════════════════════════════╝\n";
     if (isCI)
         std::cout << "Mode: CI (device-dependent tests will be skipped)\n";

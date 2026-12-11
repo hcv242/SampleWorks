@@ -1,6 +1,6 @@
 {
   "name": "Classic Editor",
-  "description": "Comprehensive classic-editor-style keyboard shortcuts, mapped for all WaveEdit commands",
+  "description": "Comprehensive classic-editor-style keyboard shortcuts, mapped for all SampleWorks commands",
   "version": "1.1",
   "shortcuts": {
     "_comment_file": "=== FILE OPERATIONS ===",

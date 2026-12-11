@@ -270,11 +270,11 @@ juce::File ToolbarManager::getToolbarsDirectory()
     juce::File appDataDir = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory);
 
 #if JUCE_MAC
-    juce::File toolbarsDir = appDataDir.getChildFile("Application Support/WaveEdit/Toolbars");
+    juce::File toolbarsDir = appDataDir.getChildFile("Application Support/SampleWorks/Toolbars");
 #elif JUCE_WINDOWS
-    juce::File toolbarsDir = appDataDir.getChildFile("WaveEdit/Toolbars");
+    juce::File toolbarsDir = appDataDir.getChildFile("SampleWorks/Toolbars");
 #else
-    juce::File toolbarsDir = appDataDir.getChildFile(".config/WaveEdit/Toolbars");
+    juce::File toolbarsDir = appDataDir.getChildFile(".config/SampleWorks/Toolbars");
 #endif
 
     if (!toolbarsDir.exists())

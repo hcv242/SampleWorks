@@ -38,7 +38,7 @@
 static void waveeditCrashHandler(void* /*platformData*/) noexcept
 {
     auto crashesDir = juce::FileLogger::getSystemLogFileFolder()
-                         .getChildFile("WaveEdit")
+                         .getChildFile("SampleWorks")
                          .getChildFile("crashes");
     crashesDir.createDirectory();
 
@@ -46,7 +46,7 @@ static void waveeditCrashHandler(void* /*platformData*/) noexcept
     auto crashFile = crashesDir.getChildFile("crash-" + stamp + ".txt");
 
     juce::String body;
-    body << "WaveEdit crash report\n";
+    body << "SampleWorks crash report\n";
     body << "=====================\n";
     body << "Time:        " << juce::Time::getCurrentTime().toString(true, true, true) << "\n";
     body << "Version:     " << WAVEEDIT_VERSION_STRING << "\n";
@@ -72,7 +72,7 @@ public:
 
     const juce::String getApplicationName() override
     {
-        return "WaveEdit";
+        return "SampleWorks";
     }
 
     const juce::String getApplicationVersion() override
@@ -140,11 +140,11 @@ public:
         // %APPDATA%\WaveEdit\WaveEdit.log on Windows,
         // ~/.config/WaveEdit/WaveEdit.log on Linux.
         m_fileLogger.reset(juce::FileLogger::createDefaultAppLogger(
-            "WaveEdit",
-            "WaveEdit.log",
-            "WaveEdit " + getApplicationVersion() + " session log"));
+            "SampleWorks",
+            "SampleWorks.log",
+            "SampleWorks " + getApplicationVersion() + " session log"));
         juce::Logger::setCurrentLogger(m_fileLogger.get());
-        juce::Logger::writeToLog("WaveEdit " + getApplicationVersion() + " starting up");
+        juce::Logger::writeToLog("SampleWorks " + getApplicationVersion() + " starting up");
 
         // Install crash handler so we capture a backtrace alongside the
         // session log when the OS terminates the process.
@@ -198,7 +198,7 @@ public:
         mainWindow = nullptr;
 
         // Detach the file logger before destroying it.
-        juce::Logger::writeToLog("WaveEdit shutting down cleanly");
+        juce::Logger::writeToLog("SampleWorks shutting down cleanly");
         juce::Logger::setCurrentLogger(nullptr);
         m_fileLogger.reset();
     }
@@ -345,24 +345,24 @@ static bool handleCommandLineFlags(const juce::String& commandLine, int& exitCod
         || trimmed == "/?" || trimmed == "help")
     {
         std::printf(
-            "WaveEdit - Professional Audio Editor\n"
+            "SampleWorks - Professional Audio Editor\n"
             "\n"
-            "Usage: WaveEdit [options] [file.wav]\n"
+            "Usage: SampleWorks [options] [file.wav]\n"
             "\n"
             "Options:\n"
             "  -h, --help       Show this help message and exit\n"
             "  -v, --version    Print the version and exit\n"
             "\n"
-            "Without arguments, WaveEdit launches its GUI. Pass a path to a\n"
+            "Without arguments, SampleWorks launches its GUI. Pass a path to a\n"
             "WAV/FLAC/OGG/MP3 file to open it on launch.\n"
             "\n"
-            "See https://github.com/themightyzq/WaveEdit for more.\n");
+            "See https://github.com/hcv242/SampleWorks for more.\n");
         exitCode = 0;
         return true;
     }
     if (trimmed.startsWithIgnoreCase("--version") || trimmed.startsWithIgnoreCase("-v"))
     {
-        std::printf("WaveEdit %s\n", WAVEEDIT_VERSION_STRING);
+        std::printf("SampleWorks %s\n", WAVEEDIT_VERSION_STRING);
         exitCode = 0;
         return true;
     }

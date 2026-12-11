@@ -922,7 +922,7 @@ void FileController::offerUntitledCrashRecovery()
     const auto when     = newest.getLastModificationTime().toString(true, true, true, true);
 
     juce::String body;
-    body << "WaveEdit found " << takes.size() << " unsaved recording"
+    body << "SampleWorks found " << takes.size() << " unsaved recording"
          << (takes.size() == 1 ? "" : "s") << " from a previous session.\n\n"
          << "The most recent is from " << when << ".\n\n"
          << "Recover into new tabs? You can then Save As to keep them.";
@@ -979,7 +979,7 @@ void FileController::offerCrashRecovery(Document* doc, const juce::File& origina
     const auto when    = newest.getLastModificationTime().toString(true, true, true, true);
 
     juce::String body;
-    body << "WaveEdit found unsaved changes for \"" << originalFile.getFileName() << "\".\n\n"
+    body << "SampleWorks found unsaved changes for \"" << originalFile.getFileName() << "\".\n\n"
          << "The most recent auto-save is from " << when << ".\n\n"
          << "What would you like to do?";
 

@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# WaveEdit - Build and Run Script
+# SampleWorks - Build and Run Script
 # This is the source of truth for building and launching the application
 #
 # Usage: ./build-and-run.command [options]
@@ -96,7 +96,7 @@ parse_args() {
 # Show help message
 show_help() {
     cat << EOF
-WaveEdit - Build and Run Script
+SampleWorks - Build and Run Script
 
 Usage: ./build-and-run.command [options]
 
@@ -579,8 +579,8 @@ install_lame() {
 # ============================================================================
 
 run_setup() {
-    print_header "WaveEdit First-Time Setup"
-    print_msg "$BLUE" "This will install all necessary dependencies for building WaveEdit."
+    print_header "SampleWorks First-Time Setup"
+    print_msg "$BLUE" "This will install all necessary dependencies for building SampleWorks."
     echo ""
 
     detect_platform
@@ -667,7 +667,7 @@ run_setup() {
     # Setup complete
     print_header "Setup Complete!"
     print_msg "$GREEN" "✓ All prerequisites are installed."
-    print_msg "$GREEN" "✓ You can now build WaveEdit with: ./build-and-run.command"
+    print_msg "$GREEN" "✓ You can now build SampleWorks with: ./build-and-run.command"
     echo ""
 }
 
@@ -775,7 +775,7 @@ configure_cmake() {
 # ============================================================================
 
 build_project() {
-    print_header "Building WaveEdit ($BUILD_TYPE)"
+    print_header "Building SampleWorks ($BUILD_TYPE)"
 
     cd "$BUILD_DIR"
 
@@ -812,7 +812,7 @@ build_project() {
 # ============================================================================
 
 run_application() {
-    print_header "Launching WaveEdit"
+    print_header "Launching SampleWorks"
 
     cd "$BUILD_DIR"
 
@@ -821,10 +821,10 @@ run_application() {
 
     case $PLATFORM in
         macos)
-            executable="WaveEdit_artefacts/${BUILD_TYPE}/WaveEdit.app/Contents/MacOS/WaveEdit"
+            executable="SampleWorks_artefacts/${BUILD_TYPE}/SampleWorks.app/Contents/MacOS/SampleWorks"
             ;;
         linux)
-            executable="WaveEdit_artefacts/${BUILD_TYPE}/WaveEdit"
+            executable="SampleWorks_artefacts/${BUILD_TYPE}/SampleWorks"
             ;;
         *)
             error_exit "Unsupported platform: $PLATFORM"
@@ -838,7 +838,7 @@ run_application() {
     fi
 
     print_msg "$GREEN" "✓ Found executable: $executable"
-    print_msg "$BLUE" "Launching WaveEdit..."
+    print_msg "$BLUE" "Launching SampleWorks..."
     echo ""
 
     # Run the executable
@@ -857,7 +857,7 @@ print_summary() {
     echo "  Build Directory: $BUILD_DIR"
     echo "  Project Root:    $PROJECT_ROOT"
     echo ""
-    print_msg "$GREEN" "✓ WaveEdit is ready to use!"
+    print_msg "$GREEN" "✓ SampleWorks is ready to use!"
     echo ""
 }
 
@@ -873,7 +873,7 @@ main() {
     clear
     print_msg "$BLUE" "╔═══════════════════════════════════════════════════════╗"
     print_msg "$BLUE" "║                                                       ║"
-    print_msg "$BLUE" "║               WaveEdit Build System                   ║"
+    print_msg "$BLUE" "║               SampleWorks Build System                   ║"
     print_msg "$BLUE" "║          Professional Audio Editor - v0.1.0           ║"
     print_msg "$BLUE" "║                                                       ║"
     print_msg "$BLUE" "╚═══════════════════════════════════════════════════════╝"
@@ -914,7 +914,7 @@ main() {
     fi
 
     echo ""
-    read -p "Do you want to run WaveEdit now? (Y/n): " -n 1 -r
+    read -p "Do you want to run SampleWorks now? (Y/n): " -n 1 -r
     echo ""
 
     if [[ $REPLY =~ ^[Yy]$ ]] || [[ -z $REPLY ]]; then

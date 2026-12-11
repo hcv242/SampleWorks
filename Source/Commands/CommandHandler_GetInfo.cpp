@@ -968,7 +968,7 @@ void CommandHandler::getCommandInfo(juce::CommandID commandID,
 
             // Help commands
             case CommandIDs::helpAbout:
-                result.setInfo("About WaveEdit", "Show application information", "Help", 0);
+                result.setInfo("About SampleWorks", "Show application information", "Help", 0);
                 // No keyboard shortcut (standard macOS About accessed via menu)
                 result.setActive(true);
                 break;

@@ -33,10 +33,10 @@ juce::File EQPresetManager::getPresetDirectory()
 {
 #if JUCE_MAC
     auto appSupport = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory);
-    return appSupport.getChildFile("WaveEdit/Presets/EQ");
+    return appSupport.getChildFile("SampleWorks/Presets/EQ");
 #elif JUCE_WINDOWS
     auto appData = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory);
-    return appData.getChildFile("WaveEdit/Presets/EQ");
+    return appData.getChildFile("SampleWorks/Presets/EQ");
 #else
     auto home = juce::File::getSpecialLocation(juce::File::userHomeDirectory);
     return home.getChildFile(".waveedit/presets/eq");

@@ -1,6 +1,12 @@
-WaveEdit by ZQ SFX
-Copyright © 2025-2026 ZQ SFX
+SampleWorks
+Copyright © 2026 hcv242
 Licensed under GPL v3
+
+SampleWorks is a modified version of WaveEdit by ZQ SFX
+(https://github.com/themightyzq/WaveEdit), Copyright © 2025-2026 ZQ SFX,
+licensed under GPL v3. It was forked from WaveEdit 0.10.1 in December 2026
+and changed from then on (loop finding, repitch, sampler loops, the Loop
+Editor and fixes). Source files keep their original copyright notices.
 
 ================================================================================
 
@@ -20,7 +26,7 @@ Note: JUCE is used under the AGPLv3 free license. Its licence text is shipped as
 THIRD-PARTY LIBRARIES BUNDLED OR LINKED IN RELEASE BUILDS
 
 The following third-party components are compiled into, dynamically
-linked against, or bundled inside Release builds of WaveEdit. Each is
+linked against, or bundled inside Release builds of SampleWorks. Each is
 listed with its license, copyright, and upstream URL. Full license
 texts are in the JUCE/ submodule and (where applicable) alongside the
 bundled binary.

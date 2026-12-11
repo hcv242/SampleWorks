@@ -433,7 +433,7 @@ bool AudioFileManager::readCueChunks(const juce::File& file, WavCueData& outData
                     juce::Logger::writeToLog(
                         "AudioFileManager::readCueChunks - cue id " + juce::String(cid)
                         + " does not reference the data chunk at offset 0; skipped "
-                          "(non-WaveEdit cue layout)");
+                          "(non-SampleWorks cue layout)");
                 }
 
                 p += 24;

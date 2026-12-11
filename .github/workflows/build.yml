@@ -54,23 +54,23 @@ jobs:
 
       - name: Build
         # App target only: the test suite builds and runs in the test job below.
-        run: cmake --build build --config Release --target WaveEdit --parallel 2
+        run: cmake --build build --config Release --target SampleWorks --parallel 2
 
       - name: Verify build output
         run: |
           echo "Checking build artifacts..."
-          if [ -e "build/WaveEdit_artefacts/Release/WaveEdit.app" ]; then
+          if [ -e "build/SampleWorks_artefacts/Release/SampleWorks.app" ]; then
             echo "✅ Build artifact found"
-            ls -lh build/WaveEdit_artefacts/Release/WaveEdit.app
+            ls -lh build/SampleWorks_artefacts/Release/SampleWorks.app
           else
             echo "❌ Build artifact not found"
-            find build -type f -name "WaveEdit*"
+            find build -type f -name "SampleWorks*"
             exit 1
           fi
 
       - name: Verify universal binary and no bundled third-party dylibs
         run: |
-          BIN="build/WaveEdit_artefacts/Release/WaveEdit.app/Contents/MacOS/WaveEdit"
+          BIN="build/SampleWorks_artefacts/Release/SampleWorks.app/Contents/MacOS/SampleWorks"
 
           ARCHS="$(lipo -archs "$BIN")"
           echo "Architectures: $ARCHS"
@@ -101,7 +101,7 @@ jobs:
             exit 1
           fi
 
-          FRAMEWORKS_DIR="build/WaveEdit_artefacts/Release/WaveEdit.app/Contents/Frameworks"
+          FRAMEWORKS_DIR="build/SampleWorks_artefacts/Release/SampleWorks.app/Contents/Frameworks"
           if [ -d "$FRAMEWORKS_DIR" ] && find "$FRAMEWORKS_DIR" -iname "*soundtouch*" -o -iname "*mp3lame*" | grep -q .; then
             echo "::error::found a bundled SoundTouch/LAME dylib in Contents/Frameworks -- both must be statically linked"
             exit 1
@@ -111,14 +111,14 @@ jobs:
 
       - name: Package macOS app
         run: |
-          cd build/WaveEdit_artefacts/Release
-          zip -r ../../../WaveEdit-macOS-universal.zip WaveEdit.app
+          cd build/SampleWorks_artefacts/Release
+          zip -r ../../../SampleWorks-macOS-universal.zip SampleWorks.app
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: WaveEdit-macOS-universal
-          path: WaveEdit-macOS-universal.zip
+          name: SampleWorks-macOS-universal
+          path: SampleWorks-macOS-universal.zip
           retention-days: 30
 
   # ============================================================================
@@ -182,32 +182,32 @@ jobs:
 
       - name: Build
         # App target only: the test suite builds and runs in the test job below.
-        run: cmake --build build --config Release --target WaveEdit --parallel 2
+        run: cmake --build build --config Release --target SampleWorks --parallel 2
 
       - name: Verify build output
         shell: bash
         run: |
           echo "Checking build artifacts..."
-          if [ -e "build/WaveEdit_artefacts/Release/WaveEdit.exe" ]; then
+          if [ -e "build/SampleWorks_artefacts/Release/SampleWorks.exe" ]; then
             echo "✅ Build artifact found"
-            ls -lh build/WaveEdit_artefacts/Release/WaveEdit.exe
+            ls -lh build/SampleWorks_artefacts/Release/SampleWorks.exe
           else
             echo "❌ Build artifact not found"
-            find build -type f -name "WaveEdit*"
+            find build -type f -name "SampleWorks*"
             exit 1
           fi
 
       - name: Package Windows executable
         shell: bash
         run: |
-          cd build/WaveEdit_artefacts/Release
-          7z a ../../../WaveEdit-Windows-x64.zip WaveEdit.exe
+          cd build/SampleWorks_artefacts/Release
+          7z a ../../../SampleWorks-Windows-x64.zip SampleWorks.exe
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: WaveEdit-Windows-x64
-          path: WaveEdit-Windows-x64.zip
+          name: SampleWorks-Windows-x64
+          path: SampleWorks-Windows-x64.zip
           retention-days: 30
 
   # ============================================================================
@@ -269,30 +269,30 @@ jobs:
 
       - name: Build
         # App target only: the test suite builds and runs in the test job below.
-        run: cmake --build build --config Release --target WaveEdit --parallel 2
+        run: cmake --build build --config Release --target SampleWorks --parallel 2
 
       - name: Verify build output
         run: |
           echo "Checking build artifacts..."
-          if [ -e "build/WaveEdit_artefacts/Release/WaveEdit" ]; then
+          if [ -e "build/SampleWorks_artefacts/Release/SampleWorks" ]; then
             echo "✅ Build artifact found"
-            ls -lh build/WaveEdit_artefacts/Release/WaveEdit
+            ls -lh build/SampleWorks_artefacts/Release/SampleWorks
           else
             echo "❌ Build artifact not found"
-            find build -type f -name "WaveEdit*"
+            find build -type f -name "SampleWorks*"
             exit 1
           fi
 
       - name: Package Linux binary
         run: |
-          cd build/WaveEdit_artefacts/Release
-          tar -czf ../../../WaveEdit-Linux-x64.tar.gz WaveEdit
+          cd build/SampleWorks_artefacts/Release
+          tar -czf ../../../SampleWorks-Linux-x64.tar.gz SampleWorks
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: WaveEdit-Linux-x64
-          path: WaveEdit-Linux-x64.tar.gz
+          name: SampleWorks-Linux-x64
+          path: SampleWorks-Linux-x64.tar.gz
           retention-days: 30
 
   # ============================================================================
@@ -431,26 +431,26 @@ jobs:
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          name: WaveEdit ${{ github.ref_name }}
+          name: SampleWorks ${{ github.ref_name }}
           generate_release_notes: true
           files: |
-            artifacts/WaveEdit-macOS-universal/WaveEdit-macOS-universal.zip
-            artifacts/WaveEdit-Windows-x64/WaveEdit-Windows-x64.zip
-            artifacts/WaveEdit-Linux-x64/WaveEdit-Linux-x64.tar.gz
+            artifacts/SampleWorks-macOS-universal/SampleWorks-macOS-universal.zip
+            artifacts/SampleWorks-Windows-x64/SampleWorks-Windows-x64.zip
+            artifacts/SampleWorks-Linux-x64/SampleWorks-Linux-x64.tar.gz
           body: |
             Pre-built binaries for macOS, Windows, and Linux.
 
             **macOS** — unsigned `.app` bundle. On first launch macOS will
-            say "WaveEdit can't be opened because Apple cannot check it
+            say "SampleWorks can't be opened because Apple cannot check it
             for malicious software." Right-click the app → **Open** →
             **Open**. You only need to do this once.
 
             **Windows** — unsigned `.exe`. Windows SmartScreen may warn
             on first launch; click **More info** → **Run anyway**.
 
-            **Linux** — tarball containing the `WaveEdit` binary.
-            `chmod +x WaveEdit` and run.
+            **Linux** — tarball containing the `SampleWorks` binary.
+            `chmod +x SampleWorks` and run.
 
             All builds bundle the LAME MP3 encoder; no extra install is
-            required. See the [README](https://github.com/themightyzq/WaveEdit/blob/main/README.md)
+            required. See the [README](https://github.com/hcv242/SampleWorks/blob/main/README.md)
             for build-from-source instructions and keyboard shortcuts.

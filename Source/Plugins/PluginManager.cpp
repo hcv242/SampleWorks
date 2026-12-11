@@ -1044,7 +1044,7 @@ private:
                 // Worker crashed while scanning this plugin
                 // With out-of-process scanning, WaveEdit survives but we record the failure
                 DBG("ExtendedScannerThread: Worker crashed scanning " + pluginPath +
-                    " - recording failure (WaveEdit continues)");
+                    " - recording failure (SampleWorks continues)");
                 scanState.recordFailure(pluginPath, "Plugin crashed during scan (isolated in worker process)");
 
                 // Auto-blacklist crashed plugins so they don't crash again on next scan

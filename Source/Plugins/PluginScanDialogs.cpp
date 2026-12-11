@@ -423,14 +423,14 @@ void PluginScanSummaryDialog::onViewLogClicked()
 {
     // Generate a scan log file and open it with the system default text editor
     juce::File logDir = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
-                            .getChildFile("WaveEdit");
+                            .getChildFile("SampleWorks");
     logDir.createDirectory();
 
     juce::File logFile = logDir.getChildFile("scan_log.txt");
 
     // Generate log content
     juce::String logContent;
-    logContent << "=== WaveEdit Plugin Scan Report ===" << juce::newLine;
+    logContent << "=== SampleWorks Plugin Scan Report ===" << juce::newLine;
     logContent << "Generated: " << juce::Time::getCurrentTime().toString(true, true) << juce::newLine;
     logContent << juce::newLine;
 

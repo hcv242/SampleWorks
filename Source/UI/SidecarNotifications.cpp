@@ -82,11 +82,11 @@ namespace SidecarNotifications
         auto options =
             juce::MessageBoxOptions()
                 .withIconType(juce::MessageBoxIconType::QuestionIcon)
-                .withTitle("Markers Changed Outside WaveEdit")
-                .withMessage("This file's markers changed outside WaveEdit -- use the "
-                             "file's embedded markers or WaveEdit's sidecar?")
+                .withTitle("Markers Changed Outside SampleWorks")
+                .withMessage("This file's markers changed outside SampleWorks -- use the "
+                             "file's embedded markers or SampleWorks's sidecar?")
                 .withButton("Use File's Markers")   // result 1
-                .withButton("Use WaveEdit's")       // result 2
+                .withButton("Use SampleWorks's")       // result 2
                 .withButton("Cancel")               // result 0
                 .withAssociatedComponent(parent);
 

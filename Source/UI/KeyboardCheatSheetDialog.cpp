@@ -515,7 +515,7 @@ juce::String KeyboardCheatSheetDialog::getCommandName(int commandID,
         case CommandIDs::markerShowList: return "Show Marker List";
 
         // Help commands
-        case CommandIDs::helpAbout: return "About WaveEdit";
+        case CommandIDs::helpAbout: return "About SampleWorks";
         case CommandIDs::helpShortcuts: return "Keyboard Shortcuts";
 
         default:

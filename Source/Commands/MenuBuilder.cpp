@@ -305,7 +305,7 @@ juce::PopupMenu MenuBuilder::getMenuForIndex(int menuIndex,
         menu.addCommandItem(context.commandManager, CommandIDs::helpCommandPalette);
         menu.addCommandItem(context.commandManager, CommandIDs::helpShortcuts);
         menu.addSeparator();
-        menu.addItem("About WaveEdit", [context] { if (context.onShowAbout) context.onShowAbout(); });
+        menu.addItem("About SampleWorks", [context] { if (context.onShowAbout) context.onShowAbout(); });
     }
 
     return menu;

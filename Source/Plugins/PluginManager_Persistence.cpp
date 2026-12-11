@@ -24,7 +24,7 @@ juce::File PluginManager::getPluginCacheFile() const
 {
     // Use app data directory
     auto appDataDir = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
-                          .getChildFile("WaveEdit");
+                          .getChildFile("SampleWorks");
 
     if (!appDataDir.exists())
     {
@@ -187,7 +187,7 @@ bool PluginManager::clearCache()
 juce::File PluginManager::getBlacklistFile() const
 {
     auto appDataDir = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
-                          .getChildFile("WaveEdit");
+                          .getChildFile("SampleWorks");
 
     if (!appDataDir.exists())
     {
@@ -228,7 +228,7 @@ void PluginManager::saveBlacklist()
     auto blacklistFile = getBlacklistFile();
 
     juce::String content;
-    content += "# WaveEdit Plugin Blacklist\n";
+    content += "# SampleWorks Plugin Blacklist\n";
     content += "# Plugins listed here will be skipped during scanning\n";
     content += "# (usually because they caused crashes)\n";
     content += "#\n";
@@ -330,7 +330,7 @@ bool PluginManager::hasNewlyBlacklistedPlugins() const
 juce::File PluginManager::getCustomPathsFile() const
 {
     auto appDataDir = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
-                          .getChildFile("WaveEdit");
+                          .getChildFile("SampleWorks");
 
     if (!appDataDir.exists())
         appDataDir.createDirectory();
@@ -355,7 +355,7 @@ void PluginManager::saveCustomSearchPaths()
     auto pathsFile = getCustomPathsFile();
     juce::String content;
 
-    content += "# WaveEdit Custom Plugin Search Paths\n";
+    content += "# SampleWorks Custom Plugin Search Paths\n";
     content += "# One path per line\n";
     content += "#\n";
 
@@ -406,7 +406,7 @@ void PluginManager::loadCustomSearchPaths()
 juce::File PluginManager::getIncrementalCacheFile() const
 {
     auto appDataDir = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
-                          .getChildFile("WaveEdit");
+                          .getChildFile("SampleWorks");
 
     if (!appDataDir.exists())
         appDataDir.createDirectory();

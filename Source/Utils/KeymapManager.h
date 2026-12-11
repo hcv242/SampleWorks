@@ -35,7 +35,7 @@ class Settings;
  * Template Format (JSON):
  * {
  *   "name": "Default",
- *   "description": "WaveEdit family-based shortcuts",
+ *   "description": "SampleWorks family-based shortcuts",
  *   "version": "1.0",
  *   "shortcuts": {
  *     "playbackPlay": { "key": "Space", "modifiers": [] },

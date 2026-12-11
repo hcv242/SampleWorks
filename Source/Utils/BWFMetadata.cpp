@@ -159,13 +159,13 @@ BWFMetadata BWFMetadata::createDefault(const juce::String& description)
         metadata.setDescription(description);
 
     // Set originator to WaveEdit by ZQ SFX
-    metadata.setOriginator("ZQ SFX WaveEdit");
+    metadata.setOriginator("SampleWorks");
 
     // Set current date/time
     metadata.setOriginationDateTime(juce::Time::getCurrentTime());
 
     // Add WaveEdit to coding history
-    metadata.setCodingHistory("A=PCM,F=44100,W=16,M=stereo,T=ZQ SFX WaveEdit");
+    metadata.setCodingHistory("A=PCM,F=44100,W=16,M=stereo,T=SampleWorks");
 
     return metadata;
 }

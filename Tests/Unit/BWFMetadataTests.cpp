@@ -198,8 +198,8 @@ private:
         expect(metadata.hasMetadata(), "Default metadata should exist");
         expect(metadata.getDescription() == "Test description",
                "Should use provided description");
-        expect(metadata.getOriginator() == "ZQ SFX WaveEdit",
-               "Should have ZQ SFX originator");
+        expect(metadata.getOriginator() == "SampleWorks",
+               "Should name the app as originator");
         expect(metadata.getOriginationDate().isNotEmpty(),
                "Should have current date");
         expect(metadata.getOriginationTime().isNotEmpty(),

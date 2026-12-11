@@ -965,9 +965,9 @@ void BatchProcessorDialog::onBrowsePluginPresetClicked()
     // Get the plugin chain presets directory
     auto appData = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory);
 #if JUCE_MAC
-    auto presetsDir = appData.getChildFile("Application Support/WaveEdit/Presets/PluginChains");
+    auto presetsDir = appData.getChildFile("Application Support/SampleWorks/Presets/PluginChains");
 #elif JUCE_WINDOWS
-    auto presetsDir = appData.getChildFile("WaveEdit/Presets/PluginChains");
+    auto presetsDir = appData.getChildFile("SampleWorks/Presets/PluginChains");
 #else
     auto presetsDir = appData.getChildFile(".waveedit/presets/pluginchains");
 #endif

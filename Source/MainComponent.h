@@ -272,7 +272,7 @@ public:
                 juce::NativeMessageBox::showYesNoBox(
                     juce::MessageBoxIconType::QuestionIcon,
                     "Scan for VST3 Plugins?",
-                    "WaveEdit can scan your system for VST3 plugins.\n\n"
+                    "SampleWorks can scan your system for VST3 plugins.\n\n"
                     "This allows you to apply effects to your audio files.\n\n"
                     "Would you like to scan for plugins now?\n\n"
                     "(You can also do this later from Plugins > Rescan Plugins)",
@@ -1348,7 +1348,7 @@ public:
                 juce::AlertWindow::WarningIcon,
                 "Cache Clear Warning",
                 "Some cache files could not be deleted. The rescan will still run; "
-                "manual deletion of the WaveEdit config folder may be needed for "
+                "manual deletion of the SampleWorks config folder may be needed for "
                 "a complete reset.");
         }
         startPluginScan(true);
@@ -1533,12 +1533,13 @@ public:
     {
         juce::AlertWindow::showMessageBoxAsync(
             juce::AlertWindow::InfoIcon,
-            "About WaveEdit",
-            juce::String ("WaveEdit v") + WAVEEDIT_VERSION_STRING + "\n\n"
-            "Professional Audio Editor\n"
-            "Built with JUCE\n\n"
-            "Copyright (C) 2025 ZQ SFX\n"
-            "Licensed under GPL v3",
+            "About SampleWorks",
+            juce::String ("SampleWorks v") + WAVEEDIT_VERSION_STRING + "\n\n"
+            "Audio editor for samples: loops, repitch, sampler-ready WAVs\n\n"
+            "Copyright (C) 2026 hcv242\n"
+            "Based on WaveEdit, Copyright (C) 2025-2026 ZQ SFX\n"
+            "(github.com/themightyzq/WaveEdit)\n\n"
+            "Licensed under the GNU GPL v3. Built with JUCE",
             "OK");
     }
 
@@ -1923,9 +1924,9 @@ private:
 
     /**
      * Updates the window title to reflect current document and modified state.
-     * Format: "filename.wav * - WaveEdit" (when modified)
-     *         "filename.wav - WaveEdit" (when not modified)
-     *         "WaveEdit" (when no document)
+     * Format: "filename.wav * - SampleWorks" (when modified)
+     *         "filename.wav - SampleWorks" (when not modified)
+     *         "SampleWorks" (when no document)
      */
     void updateWindowTitle()
     {
@@ -1947,14 +1948,14 @@ private:
 
             // Add modified indicator
             if (doc->isModified())
-                title = filename + " * - WaveEdit";
+                title = filename + " * - SampleWorks";
             else
-                title = filename + " - WaveEdit";
+                title = filename + " - SampleWorks";
         }
         else
         {
             // No document loaded
-            title = "WaveEdit";
+            title = "SampleWorks";
         }
 
         // Only update if title changed (avoid unnecessary redraws)

@@ -129,18 +129,18 @@ juce::File Settings::getSettingsDirectory() const
    #if JUCE_MAC
     // macOS: ~/Library/Application Support/WaveEdit/. Note that JUCE's
     // userApplicationDataDirectory resolves to ~/Library/, so we append
-    // the canonical "Application Support/WaveEdit" segment ourselves.
+    // the canonical "Application Support/SampleWorks" segment ourselves.
     // This now matches where KeymapManager/ToolbarManager/Batch presets
     // live, so the entire user state is under one folder.
-    return appDataDir.getChildFile("Application Support/WaveEdit");
+    return appDataDir.getChildFile("Application Support/SampleWorks");
    #elif JUCE_WINDOWS
     // Windows: %APPDATA%/WaveEdit/
-    return appDataDir.getChildFile("WaveEdit");
+    return appDataDir.getChildFile("SampleWorks");
    #else
     // Linux: ~/.config/WaveEdit/
     auto configDir = juce::File::getSpecialLocation(juce::File::userHomeDirectory)
                          .getChildFile(".config");
-    return configDir.getChildFile("WaveEdit");
+    return configDir.getChildFile("SampleWorks");
    #endif
 }
 
@@ -154,7 +154,7 @@ juce::File Settings::getLegacySettingsDirectory() const
     // Application Support path; this helper exposes the old path so
     // we can copy any pre-existing data forward.
     auto appDataDir = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory);
-    return appDataDir.getChildFile("WaveEdit");
+    return appDataDir.getChildFile("SampleWorks");
    #else
     // Other platforms never had a separate legacy path — return an
     // empty File so the migration step is a no-op.

@@ -26,7 +26,7 @@ public:
     DialogController() = default;
     ~DialogController() = default;
 
-    /** Modal "About WaveEdit" dialog. */
+    /** Modal "About SampleWorks" dialog. */
     void showAboutDialog(juce::Component* parent);
 
     /** Searchable keyboard cheat-sheet (F1). */

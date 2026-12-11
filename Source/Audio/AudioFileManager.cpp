@@ -953,7 +953,7 @@ bool AudioFileManager::saveAudioFile(const juce::File& file,
         format = &lameMP3Format;
 #else
         setError("MP3 encoding is not available in this build.\n\n"
-                 "This copy of WaveEdit was compiled without the LAME MP3 encoder. "
+                 "This copy of SampleWorks was compiled without the LAME MP3 encoder. "
                  "Save to WAV, FLAC, or OGG instead.");
         return false;
 #endif
@@ -962,7 +962,7 @@ bool AudioFileManager::saveAudioFile(const juce::File& file,
     {
         // Defense-in-depth: FileController::saveFile redirects m4a documents
         // to Save As before reaching here.
-        setError("M4A/AAC files are read-only in WaveEdit (no AAC encoder).\n\n"
+        setError("M4A/AAC files are read-only in SampleWorks (no AAC encoder).\n\n"
                  "Use Save As to save a copy as WAV, FLAC, OGG, or MP3.");
         return false;
     }
