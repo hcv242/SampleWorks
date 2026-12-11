@@ -427,18 +427,30 @@ void RegionController::selectInverseOfRegions(Document* doc)
         return;
     }
 
-    // For MVP: Select the first inverse range
-    // Future: Support multi-range selection for advanced editing workflows
-    auto firstRange = inverseRanges[0];
-    double startTime = doc->getBufferManager().sampleToTime(firstRange.first);
-    double endTime = doc->getBufferManager().sampleToTime(firstRange.second);
+    // The editor has one continuous selection, so the gaps can't all be
+    // selected at once: each press selects the next gap (wrapping round),
+    // starting with the first. It used to always select the first gap.
+    auto& bm = doc->getBufferManager();
+    auto& wf = doc->getWaveformDisplay();
+    int next = 0;
+    if (wf.hasSelection())
+    {
+        const int64_t selStart = bm.timeToSample(wf.getSelectionStart());
+        const int64_t selEnd   = bm.timeToSample(wf.getSelectionEnd());
+        for (int i = 0; i < inverseRanges.size(); ++i)
+        {
+            if (std::abs(selStart - inverseRanges[i].first) <= 1
+                && std::abs(selEnd - inverseRanges[i].second) <= 1)
+            {
+                next = (i + 1) % inverseRanges.size();
+                break;
+            }
+        }
+    }
 
-    doc->getWaveformDisplay().setSelection(startTime, endTime);
-
-    DBG(juce::String::formatted(
-        "Selected inverse of regions (%d gap%s found, showing first)",
-        inverseRanges.size(),
-        inverseRanges.size() == 1 ? "" : "s"));
+    const auto range = inverseRanges[next];
+    wf.setSelection(bm.sampleToTime(range.first), bm.sampleToTime(range.second));
+    doc->getRegionManager().setSelectedRegionIndex(-1);
 }
 
 void RegionController::selectAllRegions(Document* doc)
