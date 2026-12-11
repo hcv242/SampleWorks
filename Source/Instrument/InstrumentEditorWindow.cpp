@@ -27,6 +27,16 @@ InstrumentEditorWindow* InstrumentEditorWindow::s_instance = nullptr;
 
 namespace
 {
+    /** The instrument as the editor was left, so reopening it shows it again. */
+    Instrument& lastInstrument()
+    {
+        static Instrument instrument;
+        return instrument;
+    }
+}
+
+namespace
+{
     const sampleworks::Theme& theme() { return sampleworks::ThemeManager::getInstance().getCurrent(); }
 
     juce::String noteName(int note)
@@ -537,6 +547,8 @@ public:
         setSize(1180, 660);
     }
 
+    const Instrument& getInstrument() const { return m_instrument; }
+
     void setInstrument(const Instrument& instrument)
     {
         m_engine.allNotesOff();
@@ -747,6 +759,9 @@ InstrumentEditorWindow::InstrumentEditorWindow(juce::AudioDeviceManager& deviceM
 
 InstrumentEditorWindow::~InstrumentEditorWindow()
 {
+    // Keep the instrument (with every edit) for when the editor is opened again
+    if (m_content != nullptr)
+        lastInstrument() = m_content->getInstrument();
     if (s_instance == this)
         s_instance = nullptr;
 }
@@ -771,7 +786,10 @@ void InstrumentEditorWindow::showCurrent(juce::AudioDeviceManager& deviceManager
     if (s_instance == nullptr)
     {
         s_instance = new InstrumentEditorWindow(deviceManager, std::move(callbacks));
-        s_instance->m_content->setInstrument({});
+        const auto& last = lastInstrument();
+        s_instance->m_content->setInstrument(last);
+        if (last.name.isNotEmpty())
+            s_instance->setName("Instrument Editor - " + last.name);
     }
     s_instance->setVisible(true);
     s_instance->toFront(true);
