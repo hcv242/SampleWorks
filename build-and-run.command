@@ -29,6 +29,7 @@ BUILD_DIR="${PROJECT_ROOT}/build"
 BUILD_TYPE="Release"
 DO_CLEAN=false
 RUN_ONLY=false
+UNIVERSAL=false
 DO_SETUP=false
 
 # JUCE configuration
@@ -82,6 +83,9 @@ parse_args() {
             run-only)
                 RUN_ONLY=true
                 ;;
+            universal)
+                UNIVERSAL=true
+                ;;
             help|--help|-h)
                 show_help
                 exit 0
@@ -105,6 +109,8 @@ Options:
     clean       - Clean build directory before building
     debug       - Build in Debug mode (default is Release)
     run-only    - Skip build, just run the existing binary
+    universal   - macOS: build for Apple Silicon and Intel (twice as slow);
+                  by default only this Mac's own architecture is built
     help        - Show this help message
 
 Examples:
@@ -757,7 +763,18 @@ configure_cmake() {
     cd "$BUILD_DIR"
 
     # Configure with better error output
-    if ! cmake .. -DCMAKE_BUILD_TYPE="$BUILD_TYPE" 2>&1; then
+    # On macOS build only this Mac's architecture unless 'universal' was given:
+    # a universal build compiles everything twice.
+    local arch_args=()
+    if [[ "$OSTYPE" == "darwin"* ]]; then
+        if [[ "$UNIVERSAL" == true ]]; then
+            arch_args=(-DCMAKE_OSX_ARCHITECTURES="arm64;x86_64")
+        else
+            arch_args=(-DCMAKE_OSX_ARCHITECTURES="$(uname -m)")
+        fi
+    fi
+
+    if ! cmake .. -DCMAKE_BUILD_TYPE="$BUILD_TYPE" "${arch_args[@]}" 2>&1; then
         echo ""
         print_msg "$RED" "CMake configuration failed!"
         print_msg "$YELLOW" "Common fixes:"
