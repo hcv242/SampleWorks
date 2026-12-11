@@ -573,9 +573,14 @@ bool FileController::openInstrumentIfNeeded(const juce::File& file)
     Settings::getInstance().addRecentFile(file);
     sampleworks::InstrumentImporter::import(file, [this](const juce::Array<juce::File>& samples)
     {
+        // Only the instrument's samples stay open: close what was open before
+        // (asking about unsaved changes; Cancel keeps everything as it was and
+        // leaves the extracted samples in their folder).
+        if (! closeAllFiles())
+            return;
         for (const auto& sample : samples)
-            if (auto* doc = m_documentManager.openDocument(sample))
-                juce::ignoreUnused(doc);
+            m_documentManager.openDocument(sample);
+        requestUIRefresh();
     });
     return true;
 }
