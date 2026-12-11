@@ -30,7 +30,9 @@ namespace sampleworks
         they default to 200%; every other plugin defaults to 100%. */
     inline float defaultPluginUIScale(const juce::PluginDescription& d)
     {
-        return d.manufacturerName.containsIgnoreCase("Analog Obsession") ? 2.0f : 1.0f;
+        // The maker is written "AnalogObsession", "Analog Obsession", ...
+        const auto maker = d.manufacturerName.removeCharacters(" _-.").toLowerCase();
+        return maker.contains("analogobsession") ? 2.0f : 1.0f;
     }
 
     inline float pluginUIScale(const juce::PluginDescription& d)
