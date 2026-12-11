@@ -54,9 +54,9 @@ juce_add_gui_app(SampleWorks
     # (macOS CFBundleDocumentTypes, Windows file associations).
     DOCUMENT_EXTENSIONS ${WAVEEDIT_DOCUMENT_EXTENSIONS}
 
-    # Icon files (optional, can add later)
-    # ICON_BIG ...
-    # ICON_SMALL ...
+    # App icon (source: Resources/Icon/SampleWorks.svg)
+    ICON_BIG "${CMAKE_CURRENT_SOURCE_DIR}/Resources/Icon/SampleWorks.png"
+    ICON_SMALL "${CMAKE_CURRENT_SOURCE_DIR}/Resources/Icon/SampleWorks-small.png"
 )
 
 # Target sources

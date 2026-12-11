@@ -1,3 +1,5 @@
+<img src="Resources/Icon/SampleWorks-small.png" width="128" alt="SampleWorks icon">
+
 # SampleWorks
 
 SampleWorks is a full audio file editor for macOS, Windows, and Linux, built for preparing
