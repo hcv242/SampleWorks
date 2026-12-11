@@ -501,7 +501,10 @@ std::unique_ptr<juce::Drawable> ToolbarButton::createIconForCommand(const juce::
     }
 
     drawable->setPath(path);
-    drawable->setFill(juce::FillType());
+    // Outline icons: no fill. (A default FillType is opaque BLACK, which
+    // painted the inside of every closed shape -- page, disk, clipboard --
+    // black instead of the button's colour.)
+    drawable->setFill(juce::Colours::transparentBlack);
     // Use the theme's text colour so icons recolour with the active
     // theme (white icons would vanish on the Light theme).
     drawable->setStrokeFill(sampleworks::ThemeManager::getInstance().getCurrent().text);

@@ -96,7 +96,7 @@ std::unique_ptr<juce::Drawable> TransportControls::createLoopIcon(juce::Colour c
     path.closeSubPath();
 
     drawable->setPath(path);
-    drawable->setFill(juce::FillType());
+    drawable->setFill(juce::Colours::transparentBlack);   // outline icon (a default FillType is opaque black)
     drawable->setStrokeFill(colour);
     drawable->setStrokeThickness(2.0f);
 
