@@ -61,6 +61,8 @@ public:
 private:
     /** Next (@p forward) or previous marker from the cursor / playhead. */
     void jumpToMarker(Document* doc, bool forward);
+    /** Cursor (and playhead) to marker @p index, scrolled into view, marker selected. */
+    static void goToMarker(Document* doc, int index);
 
 public:
 

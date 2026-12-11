@@ -245,7 +245,10 @@ void TransportControls::timerCallback()
         }
     }
     // Full file loop mode - restart playback when it reaches the end
-    else if (m_loopEnabled && m_audioEngine.isPlaying())
+    // (Skipped when the engine loops by itself -- loop points, or the
+    // in-memory player's own looping: this 50 ms-early fallback would cut it.)
+    else if (m_loopEnabled && m_audioEngine.isPlaying() && !m_audioEngine.hasLoopPoints()
+             && !m_audioEngine.isLooping())
     {
         // Check if playback has reached the end (within 50ms tolerance)
         if (totalLength > 0.0 && currentPosition >= (totalLength - 0.05))

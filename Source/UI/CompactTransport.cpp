@@ -211,7 +211,9 @@ CompactTransport::CompactTransport()
     m_loopButton->onClick = [this] { onLoopClicked(); };
     m_loopButton->setTooltip("Toggle Loop (L)");
     m_loopButton->setTitle("Loop"); // Accessible name for screen readers
-    m_loopButton->setClickingTogglesState(true);
+    // The button shows the document's loop state (synced in timerCallback);
+    // clicking runs the Loop command rather than flipping a private flag.
+    m_loopButton->setClickingTogglesState(false);
     addAndMakeVisible(m_loopButton.get());
 
     // Create compact time display.
@@ -410,33 +412,18 @@ void CompactTransport::timerCallback()
 
     auto currentState = m_audioEngine->getPlaybackState();
     double currentPosition = m_audioEngine->getCurrentPosition();
-    double totalLength = m_audioEngine->getTotalLength();
 
-    // Selection-bounded playback handling
-    if (m_audioEngine->isPlaying() && m_waveformDisplay != nullptr && m_waveformDisplay->hasSelection() &&
-        m_audioEngine->getPreviewMode() == PreviewMode::DISABLED)
-    {
-        double selectionStart = m_waveformDisplay->getSelectionStart();
-        double selectionEnd = m_waveformDisplay->getSelectionEnd();
+    // Selection end and looping are handled by the engine itself, exactly
+    // at the selection / file end (PlaybackController sets its loop points).
+    // This timer used to stop or jump back 50 ms early on its own, cutting
+    // the end off every loop pass.
 
-        if (currentPosition >= (selectionEnd - 0.05))
-        {
-            if (m_loopEnabled)
-            {
-                m_audioEngine->setPosition(selectionStart);
-            }
-            else
-            {
-                m_audioEngine->stop();
-            }
-        }
-    }
-    else if (m_loopEnabled && m_audioEngine->isPlaying())
+    // Keep the Loop button in step with the document's loop state.
+    if (getLoopState)
     {
-        if (totalLength > 0.0 && currentPosition >= (totalLength - 0.05))
-        {
-            m_audioEngine->setPosition(0.0);
-        }
+        const bool loopOn = getLoopState();
+        if (loopOn != m_loopEnabled)
+            setLoopEnabled(loopOn);
     }
 
     // Check if state or position changed
@@ -730,9 +717,18 @@ void CompactTransport::onForwardClicked()
 
 void CompactTransport::onLoopClicked()
 {
-    toggleLoop();
+    // One loop switch for the whole app: the same command as L / the menu.
+    if (onLoopToggleRequested)
+    {
+        onLoopToggleRequested();
+        if (getLoopState)
+            setLoopEnabled(getLoopState());
+    }
+    else
+    {
+        toggleLoop();
+    }
     updateButtonStates();
-    DBG("Loop " + juce::String(m_loopEnabled ? "enabled" : "disabled"));
 }
 
 void CompactTransport::onTimeLabelClicked()

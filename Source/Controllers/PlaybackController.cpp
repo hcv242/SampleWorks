@@ -54,6 +54,12 @@ void PlaybackController::togglePlayback(Document* doc)
         engine.setPosition(0.0);
     }
 
+    // No selection: with Loop on, the in-memory player loops the whole file
+    // itself, wrapping at its exact last sample (it used to be a timer that
+    // jumped back 50 ms before the end).
+    if (! waveform.hasSelection() && doc->getTransportControls().isLoopEnabled())
+        engine.setLooping(true);
+
     engine.play();
 }
 

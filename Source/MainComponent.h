@@ -244,6 +244,15 @@ public:
             {
                 m_commandManager.invokeDirectly(CommandIDs::playbackPlay, false);
             };
+            transport->onLoopToggleRequested = [this]()
+            {
+                m_commandManager.invokeDirectly(CommandIDs::playbackLoop, false);
+            };
+            transport->getLoopState = [this]()
+            {
+                auto* doc = getCurrentDocument();
+                return doc != nullptr && doc->getTransportControls().isLoopEnabled();
+            };
         }
 
         // Initialize command palette overlay

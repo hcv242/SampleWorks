@@ -189,10 +189,21 @@ void MarkerController::jumpToMarker(Document* doc, bool forward)
     if (index < 0)
         return;   // no marker in that direction
 
+    goToMarker(doc, index);
+}
+
+void MarkerController::goToMarker(Document* doc, int index)
+{
+    if (!doc)
+        return;
+    auto& engine = doc->getAudioEngine();
+    auto& waveform = doc->getWaveformDisplay();
+    auto& markers = doc->getMarkerManager();
+
     const Marker* marker = markers.getMarker(index);
     if (!marker)
         return;
-    const double markerSeconds = buffers.sampleToTime(marker->getPosition());
+    const double markerSeconds = doc->getBufferManager().sampleToTime(marker->getPosition());
 
     // Move the cursor there (like the other navigation commands), and the
     // playhead with it while playing.
@@ -228,21 +239,9 @@ void MarkerController::setupMarkerCallbacks(Document* doc)
             return;
         }
 
-        // C2: marker position is SAMPLES; setPosition expects SECONDS.
-        doc->getAudioEngine().setPosition(
-            doc->getBufferManager().sampleToTime(marker->getPosition()));
-
-        // Select the marker
-        doc->getMarkerManager().setSelectedMarkerIndex(markerIndex);
-
-        DBG(juce::String::formatted(
-            "Jumped to marker '%s' at sample %lld",
-            marker->getName().toRawUTF8(),
-            marker->getPosition()
-        ));
-
-        // Repaint to show selection
-        doc->getMarkerDisplay().repaint();
+        // Move the visible cursor (where Play starts) to the marker, not just
+        // the engine's position.
+        goToMarker(doc, markerIndex);
     };
 
     // onMarkerRenamed: Update marker name with undo support (C4)
@@ -639,17 +638,7 @@ void MarkerController::handleMarkerListJumpToMarker(Document* doc, int markerInd
     const auto* marker = doc->getMarkerManager().getMarker(markerIndex);
     if (marker)
     {
-        // C2: marker position is SAMPLES; setPosition expects SECONDS.
-        doc->getAudioEngine().setPosition(
-            doc->getBufferManager().sampleToTime(marker->getPosition()));
-
-        // Select the marker
-        doc->getMarkerManager().setSelectedMarkerIndex(markerIndex);
-
-        // Repaint to show visual feedback
-        doc->getMarkerDisplay().repaint();
-
-        DBG("Jumped to marker: " + marker->getName());
+        goToMarker(doc, markerIndex);   // cursor, view and playhead
     }
 }
 

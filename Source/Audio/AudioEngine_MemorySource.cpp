@@ -13,6 +13,7 @@
 */
 
 #include "AudioEngine.h"
+#include <algorithm>
 #include "AudioEngineMemorySource.h"
 
 //==============================================================================
@@ -115,62 +116,46 @@ void AudioEngine::MemoryAudioSource::getNextAudioBlock(const juce::AudioSourceCh
         return;
     }
 
-    juce::int64 startSample = m_readPosition.load();
-    int numSamplesToRead = bufferToFill.numSamples;
-    int numSamplesAvailable = static_cast<int>(src.getNumSamples() - startSample);
+    // Fill the block; when looping, carry on from the start of the buffer
+    // inside the same block, so the loop wraps at its exact last sample.
+    // (It used to stop the block short at the end and wrap only on the
+    // next block, leaving a gap of silence at every loop.)
+    const juce::int64 length = src.getNumSamples();
+    const int sourceChannels = src.getNumChannels();
+    const int outputChannels = bufferToFill.buffer->getNumChannels();
+    juce::int64 position = m_readPosition.load();
+    int written = 0;
 
-    if (numSamplesAvailable <= 0)
+    while (written < bufferToFill.numSamples)
     {
-        // Reached end of buffer
-        if (m_isLooping)
+        if (position >= length)
         {
-            // Reset position and recalculate - avoid recursion
-            m_readPosition.store(0);
-            startSample = 0;
-            numSamplesAvailable = src.getNumSamples();
+            if (! m_isLooping)
+                break;
+            position = 0;
+        }
+
+        const int numSamples = static_cast<int>(std::min<juce::int64>(
+            bufferToFill.numSamples - written, length - position));
+        const int destStart = bufferToFill.startSample + written;
+
+        if (sourceChannels == 1 && outputChannels == 2)
+        {
+            // Mono plays centred: the one channel on both L and R.
+            bufferToFill.buffer->copyFrom(0, destStart, src, 0, static_cast<int>(position), numSamples);
+            bufferToFill.buffer->copyFrom(1, destStart, src, 0, static_cast<int>(position), numSamples);
         }
         else
         {
-            return;
+            for (int ch = 0; ch < juce::jmin(sourceChannels, outputChannels); ++ch)
+                bufferToFill.buffer->copyFrom(ch, destStart, src, ch, static_cast<int>(position), numSamples);
         }
+
+        position += numSamples;
+        written += numSamples;
     }
 
-    int numSamples = juce::jmin(numSamplesToRead, numSamplesAvailable);
-
-    // Additional safety: Ensure we don't read past buffer end
-    if (startSample + numSamples > src.getNumSamples())
-    {
-        numSamples = static_cast<int>(src.getNumSamples() - startSample);
-        if (numSamples <= 0)
-            return;
-    }
-
-    // Copy audio data from buffer to output
-    // IMPORTANT: Handle mono-to-stereo conversion professionally
-    // Mono files should play centered (equal on both channels), not just left channel
-    int sourceChannels = src.getNumChannels();
-    int outputChannels = bufferToFill.buffer->getNumChannels();
-
-    if (sourceChannels == 1 && outputChannels == 2)
-    {
-        // Mono to stereo: duplicate mono channel to both L and R for center-panned playback
-        // This matches the behaviour of professional wave editors.
-        bufferToFill.buffer->copyFrom(0, bufferToFill.startSample,
-                                      src, 0, static_cast<int>(startSample), numSamples);
-        bufferToFill.buffer->copyFrom(1, bufferToFill.startSample,
-                                      src, 0, static_cast<int>(startSample), numSamples);
-    }
-    else
-    {
-        // Standard channel mapping: match channels one-to-one up to minimum of source/output
-        for (int ch = 0; ch < juce::jmin(sourceChannels, outputChannels); ++ch)
-        {
-            bufferToFill.buffer->copyFrom(ch, bufferToFill.startSample,
-                                          src, ch, static_cast<int>(startSample), numSamples);
-        }
-    }
-
-    m_readPosition.store(startSample + numSamples);
+    m_readPosition.store(position);
 }
 
 void AudioEngine::MemoryAudioSource::setNextReadPosition(juce::int64 newPosition)

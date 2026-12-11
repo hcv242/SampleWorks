@@ -131,6 +131,10 @@ public:
     std::function<void()> onGoToEndRequested;
     /** Play from stopped, as Space does (selection, else edit cursor). */
     std::function<void()> onPlayRequested;
+    /** Loop button: toggle looping (the owner runs the Loop command), and
+        report the current loop state so the button shows it. */
+    std::function<void()> onLoopToggleRequested;
+    std::function<bool()> getLoopState;
 
     //==============================================================================
     // Recording State
