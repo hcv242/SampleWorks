@@ -25,6 +25,19 @@
 #include <cmath>
 #include <juce_gui_extra/juce_gui_extra.h>
 
+double WaveformDisplay::zoomFocusTime() const
+{
+    // Zoom In / Out (keys, menu, toolbar) centre on what the user is working
+    // on: the selection, else the edit cursor if it is on screen, else the
+    // middle of the view. (They always used the middle of the view, so a
+    // selection elsewhere slid away or off screen while zooming in.)
+    if (m_hasSelection)
+        return (m_selectionStart + m_selectionEnd) * 0.5;
+    if (m_hasEditCursor && m_editCursorPosition >= m_visibleStart && m_editCursorPosition <= m_visibleEnd)
+        return m_editCursorPosition;
+    return (m_visibleStart + m_visibleEnd) * 0.5;
+}
+
 void WaveformDisplay::zoomIn()
 {
     if (!m_fileLoaded)
@@ -32,7 +45,7 @@ void WaveformDisplay::zoomIn()
         return;
     }
 
-    double centerTime = (m_visibleStart + m_visibleEnd) * 0.5;
+    double centerTime = zoomFocusTime();
     double newDuration = (m_visibleEnd - m_visibleStart) * 0.5;
 
     m_visibleStart = centerTime - newDuration * 0.5;
@@ -54,7 +67,7 @@ void WaveformDisplay::zoomOut()
         return;
     }
 
-    double centerTime = (m_visibleStart + m_visibleEnd) * 0.5;
+    double centerTime = zoomFocusTime();
     double newDuration = (m_visibleEnd - m_visibleStart) * 2.0;
 
     // Don't zoom out beyond the file duration

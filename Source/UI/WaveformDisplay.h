@@ -329,6 +329,8 @@ public:
      * Zooms in by a factor of 2.
      */
     void zoomIn();
+    /** Where Zoom In / Out centre: the selection, else a visible edit cursor, else the view centre. */
+    double zoomFocusTime() const;
 
     /**
      * Zooms out by a factor of 2.
