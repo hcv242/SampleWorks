@@ -1115,7 +1115,6 @@ if(SAMPLEWORKS_BUILD_TESTS)
     # OPTIONAL: Automated Tests (only if Tests/ directory exists)
     # ==============================================================================
     if(EXISTS "${CMAKE_SOURCE_DIR}/Tests/TestRunner.cpp")
-        message(STATUS "Building SampleWorks automated tests")
 
         # Create test console application using JUCE's console app macro
         juce_add_console_app(SampleWorksTests
@@ -1250,8 +1249,8 @@ if(SAMPLEWORKS_BUILD_TESTS)
 
         message(STATUS "SampleWorks automated tests configured successfully")
         message(STATUS "Build tests with: cmake --build . --target SampleWorksTests")
-        message(STATUS "Run tests with: ./SampleWorks_artefacts/Debug/SampleWorksTests (or Release)")
-        message(STATUS "CTest: ctest --test-dir build-review -V")
+        message(STATUS "Run tests with: ./SampleWorksTests_artefacts/Release/SampleWorksTests (or Debug)")
+        message(STATUS "CTest: ctest --test-dir build -V")
     else()
         message(STATUS "Tests/ directory not found - skipping test build")
         message(STATUS "Tests are excluded from repository per .gitignore")

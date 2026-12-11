@@ -40,6 +40,10 @@ set(CMAKE_POLICY_VERSION_MINIMUM 3.5)
 set(SOUNDSTRETCH OFF CACHE BOOL "Disable SoundTouch's soundstretch CLI utility (SampleWorks only needs the library)" FORCE)
 set(SOUNDTOUCH_DLL OFF CACHE BOOL "Disable SoundTouch's C DLL wrapper (unused)" FORCE)
 set(OPENMP OFF CACHE BOOL "Disable OpenMP in SoundTouch (not needed for SampleWorks's usage)" FORCE)
+# SoundTouch still calls find_package(OpenMP) and prints "Could NOT find
+# OpenMP" on compilers without it (Apple clang). It is not used: skip the
+# search so the configure log stays clean.
+set(CMAKE_DISABLE_FIND_PACKAGE_OpenMP TRUE)
 
 FetchContent_Declare(soundtouch_src
     GIT_REPOSITORY https://codeberg.org/soundtouch/soundtouch.git
