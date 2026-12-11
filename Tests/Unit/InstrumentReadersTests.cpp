@@ -22,6 +22,7 @@
 
 #include <juce_audio_formats/juce_audio_formats.h>
 #include "Utils/InstrumentReaders.h"
+#include <unordered_map>
 
 namespace
 {
@@ -34,6 +35,31 @@ static juce::MemoryBlock bytes(std::function<void(W&)> f){ W w; f(w); return w.m
 static void save(const juce::File& f, const juce::MemoryBlock& b){ f.replaceWithData(b.getData(), b.getSize()); }
 static float sine(int i,double per,double amp=0.5){ return (float)(amp*std::sin(2*M_PI*i/per)); }
 
+
+static void putLE16(juce::MemoryBlock& b, size_t o, int v){ auto* p=(juce::uint8*)b.getData(); p[o]=(juce::uint8)v; p[o+1]=(juce::uint8)(v>>8); }
+static void putLE32(juce::MemoryBlock& b, size_t o, juce::uint32 v){ putLE16(b,o,(int)(v&0xFFFF)); putLE16(b,o+2,(int)(v>>16)); }
+static void putBE32(juce::MemoryBlock& b, size_t o, juce::uint32 v){ auto* p=(juce::uint8*)b.getData(); p[o]=(juce::uint8)(v>>24); p[o+1]=(juce::uint8)(v>>16); p[o+2]=(juce::uint8)(v>>8); p[o+3]=(juce::uint8)v; }
+static void putBE16(juce::MemoryBlock& b, size_t o, int v){ auto* p=(juce::uint8*)b.getData(); p[o]=(juce::uint8)(v>>8); p[o+1]=(juce::uint8)v; }
+static void putText(juce::MemoryBlock& b, size_t o, const char* t){ std::memcpy((char*)b.getData()+o, t, strlen(t)); }
+static void writeWav(const juce::File& f, int n, double per, int root=-1){ juce::WavAudioFormat wav; juce::AudioBuffer<float> b(1,n); for(int i=0;i<n;++i) b.setSample(0,i,sine(i,per)); std::unordered_map<juce::String,juce::String> m; if(root>=0){ m["MidiUnityNote"]=juce::String(root); m["NumSampleLoops"]="0"; } std::unique_ptr<juce::OutputStream> os=std::make_unique<juce::FileOutputStream>(f); auto wr=wav.createWriterFor(os, juce::AudioFormatWriterOptions{}.withSampleRate(44100).withNumChannels(1).withBitsPerSample(16).withMetadataValues(m)); wr->writeFromAudioSampleBuffer(b,0,n); }
+/** An E4B bank with one E3S1 sample: 'Piano_C3', looped 100..299, 22050 Hz. */
+static juce::MemoryBlock makeE4Bank(int frames){
+  const juce::uint32 chunk=94+(juce::uint32)frames*2; juce::MemoryBlock b(12+8+chunk,true);
+  putText(b,0,"FORM"); putBE32(b,4,(juce::uint32)b.getSize()-8); putText(b,8,"E4B0"); putText(b,12,"E3S1"); putBE32(b,16,chunk);
+  const size_t h=20; putBE16(b,h,1); putText(b,h+2,"Piano_C3"); putLE32(b,h+38,92+100*2); putLE32(b,h+46,92+299*2); putLE32(b,h+54,22050);
+  putLE16(b,h+58,juce::roundToInt(768.0*std::log2(22050/44100.0))+32); putLE16(b,h+60,0x21);
+  for(int i=0;i<frames;++i) putLE16(b,h+94+(size_t)i*2,(int)(sine(i,50)*30000)); return b; }
+/** An Emulator X sample file (.ebl) with one mono sample. */
+static juce::MemoryBlock makeEbl(const char* name, int frames, int loopStart, int loopEnd){
+  const size_t toc=20, chunk=toc+78, payload=chunk+10; const size_t payloadSize=188+(size_t)frames*2;
+  juce::MemoryBlock b(payload+payloadSize,true);
+  putText(b,0,"FORM"); putBE32(b,4,(juce::uint32)b.getSize()-8); putText(b,8,"E5B0"); putText(b,12,"TOC2"); putBE32(b,16,78);
+  putText(b,toc,"E5S1"); putBE32(b,toc+4,(juce::uint32)payloadSize); putBE32(b,toc+8,(juce::uint32)chunk); putBE16(b,toc+12,1);
+  putText(b,chunk,"E5S1"); putBE32(b,chunk+4,(juce::uint32)payloadSize+2);
+  for(size_t i=0;i<strlen(name);++i) putLE16(b,payload+4+i*2,name[i]);
+  putLE32(b,payload+72,188); putLE32(b,payload+76,188); putLE32(b,payload+80,188+(juce::uint32)frames*2); putLE32(b,payload+84,188+(juce::uint32)frames*2);
+  putLE32(b,payload+88,188+(juce::uint32)loopStart*2); putLE32(b,payload+96,188+(juce::uint32)loopEnd*2); putLE32(b,payload+104,48000); putLE16(b,payload+110,1); ((juce::uint8*)b.getData())[payload+115]=2;
+  for(int i=0;i<frames;++i) putLE16(b,payload+188+(size_t)i*2,(int)(sine(i,30)*20000)); return b; }
 static std::vector<ExtractedSample> readAll(const juce::File& f, juce::Result& r){ std::vector<ExtractedSample> v; r=readInstrument(f,[&](ExtractedSample& s){ v.push_back(std::move(s)); return true;}); return v; }
 
 }
@@ -142,6 +168,87 @@ public:
  }
 
  dir.deleteRecursively();
+
+        beginTest("Bitwig, Ableton and E-mu samples, loops and root notes");
+        {
+            auto dir=juce::File::getSpecialLocation(juce::File::tempDirectory).getChildFile("SampleWorksInstrumentReaderTests2").getNonexistentSibling(); dir.createDirectory();
+            juce::Result r=juce::Result::ok();
+            // Bitwig: zip with multisample.xml and a WAV
+            {
+                writeWav(dir.getChildFile("tmp.wav"),800,40);
+                juce::ZipFile::Builder zb;
+                zb.addFile(dir.getChildFile("tmp.wav"),9,"Strings C4.wav");
+                auto xml=dir.getChildFile("multisample.xml"); xml.replaceWithText("<?xml version=\"1.0\"?><multisample name=\"Strings\"><layer name=\"L\"><sample file=\"Strings C4.wav\"><key root=\"60\" tune=\"-0.25\"/><loop mode=\"ping-pong\" start=\"100\" stop=\"700\"/></sample></layer></multisample>");
+                zb.addFile(xml,9,"multisample.xml");
+                { juce::FileOutputStream os(dir.getChildFile("t.multisample")); zb.writeToStream(os,nullptr); }
+                auto v=readAll(dir.getChildFile("t.multisample"),r);
+                CHECK(r.wasOk()); CHECK(v.size()==1);
+                if(v.size()==1){ CHECK(v[0].name=="Strings C4"); CHECK(v[0].rootNote==60); CHECK(v[0].fineTuneCents==25); CHECK(v[0].loopType==1); CHECK(v[0].loopStart==100&&v[0].loopEnd==700); CHECK(v[0].audio.getNumSamples()==800); }
+            }
+            // Ableton: gzip XML with a MultiSamplePart whose sample is next to the preset
+            {
+                auto sub=dir.getChildFile("Samples"); sub.createDirectory(); writeWav(sub.getChildFile("Bass.wav"),600,60);
+                const juce::String xml="<?xml version=\"1.0\" encoding=\"UTF-8\"?><Ableton><MultiSampler><Player><MultiSampleMap><SampleParts>"
+                    "<MultiSamplePart Id=\"0\"><Name Value=\"Bass\"/><RootKey Value=\"36\"/><Detune Value=\"12\"/>"
+                    "<SustainLoop><Start Value=\"50\"/><End Value=\"500\"/><Mode Value=\"1\"/></SustainLoop>"
+                    "<SampleRef><FileRef><RelativePathType Value=\"1\"/><RelativePath Value=\"Samples/Bass.wav\"/><Path Value=\"/nowhere/Bass.wav\"/></FileRef></SampleRef></MultiSamplePart>"
+                    "</SampleParts></MultiSampleMap></Player></MultiSampler></Ableton>";
+                juce::MemoryOutputStream gz; { juce::GZIPCompressorOutputStream z(gz,6,juce::GZIPCompressorOutputStream::windowBitsGZIP); z << xml; }
+                dir.getChildFile("t.adv").replaceWithData(gz.getData(),gz.getDataSize());
+                auto v=readAll(dir.getChildFile("t.adv"),r);
+                CHECK(r.wasOk()); CHECK(v.size()==1);
+                if(v.size()==1){ CHECK(v[0].name=="Bass"); CHECK(v[0].rootNote==36); CHECK(v[0].fineTuneCents==-12); CHECK(v[0].loopType==0); CHECK(v[0].loopStart==50&&v[0].loopEnd==500); }
+            }
+            // Emulator IV bank, also inside an EMU3 disk image
+            {
+                const int frames=400; auto bank=makeE4Bank(frames);
+                dir.getChildFile("t.e4b").replaceWithData(bank.getData(),bank.getSize());
+                auto v=readAll(dir.getChildFile("t.e4b"),r);
+                CHECK(r.wasOk()); CHECK(v.size()==1);
+                if(v.size()==1){ CHECK(v[0].name=="Piano_C3"); CHECK(v[0].rootNote==60); CHECK(v[0].sampleRate==22050); CHECK(v[0].fineTuneCents==-50); CHECK(v[0].loopStart==100&&v[0].loopEnd==299); CHECK(std::abs(v[0].audio.getSample(0,7)*32768-(int)(sine(7,50)*30000))<0.5); }
+
+                const int B=512; const int dataStart=5, blocksPerCluster=128; // cluster 64 KB
+                juce::MemoryBlock img((size_t)(dataStart+blocksPerCluster)*B,true);
+                putText(img,0,"EMU3"); putLE32(img,0x08,2); putLE32(img,0x0C,1); putLE32(img,0x18,3); putLE32(img,0x1C,1); putLE32(img,0x20,dataStart); ((juce::uint8*)img.getData())[0x28]=1;
+                putText(img,2*B,"Folder"); ((juce::uint8*)img.getData())[2*B+17]=0x40; putLE16(img,2*B+18,4); for(int k=1;k<7;++k) putLE16(img,(size_t)2*B+18+k*2,0xFFFF);
+                putLE16(img,3*B+2,0x7FFF);
+                const int lastBlocks=(int)((bank.getSize()+B-1)/B); putText(img,4*B,"MY BANK"); putLE16(img,4*B+18,1); putLE16(img,4*B+20,1); putLE16(img,4*B+22,lastBlocks); putLE16(img,4*B+24,(int)(bank.getSize()-(size_t)(lastBlocks-1)*B)); ((juce::uint8*)img.getData())[4*B+26]=0x81;
+                std::memcpy((char*)img.getData()+(size_t)dataStart*B,bank.getData(),bank.getSize());
+                dir.getChildFile("t.img").replaceWithData(img.getData(),img.getSize());
+                auto w=readAll(dir.getChildFile("t.img"),r);
+                CHECK(r.wasOk()); CHECK(w.size()==1);
+                if(w.size()==1){ CHECK(w[0].name=="MY BANK Piano_C3"); CHECK(w[0].audio.getNumSamples()==frames); }
+            }
+            // Emulator III bank: one stereo sample with a forward loop
+            {
+                const int frames=500; const size_t A=0x800; juce::MemoryBlock b(A+92+(size_t)frames*4,true);
+                putText(b,0,"EMULATOR THREE "); putLE32(b,0x6C+100*4,0x1A6FE); putLE32(b,0x204,(juce::uint32)(A-0x74B+0x400000));
+                putText(b,A,"Choir Ah"); putLE16(b,A+0x3A,0x61);
+                const juce::uint32 sl=92, sr=92+(juce::uint32)frames*2; putLE32(b,A+0x14,sl); putLE32(b,A+0x1C,sl+(frames-1)*2); putLE32(b,A+0x18,sr); putLE32(b,A+0x20,sr+(frames-1)*2);
+                putLE32(b,A+0x24,sl+100*2); putLE32(b,A+0x2C,sl+300*2); putLE32(b,A+0x34,31250);
+                for(int i=0;i<frames;++i){ putLE16(b,A+sl+(size_t)i*2,(int)(sine(i,25)*10000)); putLE16(b,A+sr+(size_t)i*2,-(int)(sine(i,25)*10000)); }
+                dir.getChildFile("t.e3b").replaceWithData(b.getData(),b.getSize());
+                auto v=readAll(dir.getChildFile("t.e3b"),r);
+                CHECK(r.wasOk()); CHECK(v.size()==1);
+                if(v.size()==1){ CHECK(v[0].name=="Choir Ah"); CHECK(v[0].audio.getNumChannels()==2); CHECK(v[0].audio.getNumSamples()==frames); CHECK(v[0].sampleRate==31250); CHECK(v[0].loopStart==100&&v[0].loopEnd==300);
+                    CHECK(std::abs(v[0].audio.getSample(1,9)*32768+(int)(sine(9,25)*10000))<0.5); }
+            }
+            // Emulator X: a bank whose sample is in SamplePool/<bank>SL001.ebl
+            {
+                auto pool=dir.getChildFile("SamplePool"); pool.createDirectory();
+                auto ebl=makeEbl("Organ",300,20,250); pool.getChildFile("MyBankSL001.ebl").replaceWithData(ebl.getData(),ebl.getSize());
+                juce::MemoryBlock exb(20+78+10+4,true);
+                putText(exb,0,"FORM"); putBE32(exb,4,(juce::uint32)exb.getSize()-8); putText(exb,8,"E5B0"); putText(exb,12,"TOC2"); putBE32(exb,16,78);
+                putText(exb,20,"E5SL"); putBE32(exb,24,4); putBE32(exb,28,98); putBE16(exb,32,1); putText(exb,98,"E5SL");
+                dir.getChildFile("MyBank.exb").replaceWithData(exb.getData(),exb.getSize());
+                auto v=readAll(dir.getChildFile("MyBank.exb"),r);
+                CHECK(r.wasOk()); CHECK(v.size()==1);
+                if(v.size()==1){ CHECK(v[0].name=="Organ"); CHECK(v[0].sampleRate==48000); CHECK(v[0].audio.getNumSamples()==300); CHECK(v[0].loopStart==20&&v[0].loopEnd==250); }
+                auto w=readAll(pool.getChildFile("MyBankSL001.ebl"),r);
+                CHECK(r.wasOk()); CHECK(w.size()==1);
+            }
+            dir.deleteRecursively();
+        }
 #undef CHECK
     }
 };

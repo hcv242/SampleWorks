@@ -10,11 +10,13 @@
     the Free Software Foundation, either version 3 of the License, or
     (at your option) any later version.
 
-    The GigaStudio, DLS, SoundFont 2 and Akai S1000/S3000 readers are C++
-    ports of the corresponding parts of ConvertWithMoss by Jürgen Moßgraber
-    (https://github.com/git-moss/ConvertWithMoss, LGPL-3.0): file/gig/GigFile,
-    GigSample, GigDecompressor, GigChunk; file/sf2; format/akai/diskformat and
-    format/akai/s1000. Only what is needed to take the samples out is ported
+    The GigaStudio, DLS, SoundFont 2, Akai S1000/S3000, E-mu, Ableton and
+    Bitwig readers are C++ ports of the corresponding parts of ConvertWithMoss
+    by Jürgen Moßgraber (https://github.com/git-moss/ConvertWithMoss,
+    LGPL-3.0): file/gig/GigFile, GigSample, GigDecompressor, GigChunk;
+    file/sf2; format/akai/diskformat and format/akai/s1000;
+    format/emu/emulator4 (incl. Emu3DiskImage), emulator3, emulatorx;
+    format/ableton/AbletonDetector; format/bitwig/BitwigMultisampleDetector. Only what is needed to take the samples out is ported
     (names, audio, root note, tuning, loop); the instrument mapping is not.
 
   ==============================================================================
@@ -820,15 +822,15 @@ juce::Result readAkaiS1000(const juce::File& file, const SampleSink& sink, const
 {
     AkaiImage img(file);
     if (! img.in.openedOk() || img.size < 0x8010)
-        return juce::Result::fail("This is not an Akai S1000/S3000 disk image.");
+        return juce::Result::fail("This disk image is not from an Akai S1000/S3000 or an E-mu sampler.");
 
     uint8 head[8];
     img.bytes(0, head, 8);
     uint8 iso[5];
     img.bytes(0x8001, iso, 5);
     if (head[0] != 0 || std::memcmp(iso, "CD001", 5) == 0)
-        return juce::Result::fail("This is not an Akai S1000/S3000 disk image "
-                                  "(only S1000/S3000 hard-disk and CD images can be opened).");
+        return juce::Result::fail("This disk image is not from an Akai S1000/S3000 or an E-mu sampler "
+                                  "(Akai floppy images and other samplers' images cannot be opened).");
 
     // Partitions follow each other; each starts with its size in blocks
     std::vector<int64> partitions;
@@ -880,6 +882,56 @@ juce::Result readAkaiS1000(const juce::File& file, const SampleSink& sink, const
     }
     return extracted > 0 ? juce::Result::ok()
                          : juce::Result::fail("No Akai S1000/S3000 samples were found in this image.");
+}
+
+
+namespace
+{
+    juce::AudioFormatManager& sampleFormats()
+    {
+        static juce::AudioFormatManager formats;
+        static const bool registered = []
+        {
+            formats.registerBasicFormats();
+            registerLegacyFormats(formats);
+            return true;
+        }();
+        juce::ignoreUnused(registered);
+        return formats;
+    }
+
+    /** Reads an audio file (or stream) into an ExtractedSample, with the
+        root note and loop the file itself carries. */
+    bool loadSample(std::unique_ptr<juce::AudioFormatReader> reader, ExtractedSample& s)
+    {
+        if (reader == nullptr || reader->lengthInSamples <= 0 || reader->lengthInSamples > kMaxSampleBytes / 4
+            || reader->numChannels < 1)
+            return false;
+        s.sampleRate = reader->sampleRate;
+        s.bitsPerSample = (int) reader->bitsPerSample == 24 || reader->usesFloatingPointData ? 24 : 16;
+        s.audio.setSize((int) reader->numChannels, (int) reader->lengthInSamples);
+        reader->read(&s.audio, 0, (int) reader->lengthInSamples, 0, true, true);
+        const auto& meta = reader->metadataValues;
+        if (meta.containsKey("MidiUnityNote"))
+            s.rootNote = meta["MidiUnityNote"].getIntValue();
+        if (meta["NumSampleLoops"].getIntValue() > 0)
+        {
+            s.loopStart = meta["Loop0Start"].getIntValue();
+            s.loopEnd = meta["Loop0End"].getIntValue();
+        }
+        return true;
+    }
+
+    bool loadSampleFile(const juce::File& f, ExtractedSample& s)
+    {
+        return loadSample(std::unique_ptr<juce::AudioFormatReader>(sampleFormats().createReaderFor(f)), s);
+    }
+
+    void validateLoop(ExtractedSample& s)
+    {
+        if (s.loopStart < 0 || s.loopEnd <= s.loopStart || s.loopEnd >= s.audio.getNumSamples())
+            s.loopStart = s.loopEnd = -1;
+    }
 }
 
 //==============================================================================
@@ -1043,10 +1095,6 @@ juce::Result readSfz(const juce::File& file, const SampleSink& sink, const Progr
     if (regions.empty())
         return juce::Result::fail("The SFZ file has no regions.");
 
-    juce::AudioFormatManager formats;
-    formats.registerBasicFormats();
-    registerLegacyFormats(formats);
-
     const auto defaultPath = control.count("default_path") != 0 ? control["default_path"] : juce::String();
     std::set<juce::String> done;
     int extracted = 0;
@@ -1068,28 +1116,14 @@ juce::Result readSfz(const juce::File& file, const SampleSink& sink, const Progr
             continue;
         done.insert(key);
 
-        std::unique_ptr<juce::AudioFormatReader> reader(formats.createReaderFor(sampleFile));
-        if (reader == nullptr || reader->lengthInSamples <= 0 || reader->lengthInSamples > kMaxSampleBytes / 4)
+        ExtractedSample s;
+        s.name = sampleFile.getFileNameWithoutExtension();
+        if (! loadSampleFile(sampleFile, s))
         {
             missing.add(sampleFile.getFileName());
             continue;
         }
 
-        ExtractedSample s;
-        s.name = sampleFile.getFileNameWithoutExtension();
-        s.sampleRate = reader->sampleRate;
-        s.bitsPerSample = (int) reader->bitsPerSample == 24 || reader->usesFloatingPointData ? 24 : 16;
-        s.audio.setSize((int) reader->numChannels, (int) reader->lengthInSamples);
-        reader->read(&s.audio, 0, (int) reader->lengthInSamples, 0, true, true);
-
-        // The file's own root note and loop, then what the SFZ says
-        const auto& meta = reader->metadataValues;
-        if (meta.containsKey("MidiUnityNote")) s.rootNote = meta["MidiUnityNote"].getIntValue();
-        if (meta["NumSampleLoops"].getIntValue() > 0)
-        {
-            s.loopStart = meta["Loop0Start"].getIntValue();
-            s.loopEnd = meta["Loop0End"].getIntValue();
-        }
         auto value = [&](std::initializer_list<const char*> names) -> juce::String
         {
             for (auto* nm : names)
@@ -1129,10 +1163,780 @@ juce::Result readSfz(const juce::File& file, const SampleSink& sink, const Progr
 }
 
 //==============================================================================
+// Bitwig multisample (port of BitwigMultisampleDetector: a zip with
+// multisample.xml and the samples)
+
+juce::Result readBitwig(const juce::File& file, const SampleSink& sink, const ProgressCallback& progress)
+{
+    juce::ZipFile zip(file);
+    const int xmlIndex = zip.getIndexOfFileName("multisample.xml");
+    if (xmlIndex < 0)
+        return juce::Result::fail("This is not a Bitwig multisample (no multisample.xml).");
+
+    std::unique_ptr<juce::InputStream> xmlStream(zip.createStreamForEntry(xmlIndex));
+    auto top = xmlStream != nullptr ? juce::XmlDocument::parse(xmlStream->readEntireStreamAsString()) : nullptr;
+    if (top == nullptr || ! top->hasTagName("multisample"))
+        return juce::Result::fail("The multisample.xml of this file cannot be read.");
+
+    // Samples at the top level and in the (deprecated) layers
+    std::vector<juce::XmlElement*> samples;
+    for (auto* e : top->getChildIterator())
+    {
+        if (e->hasTagName("sample"))
+            samples.push_back(e);
+        else if (e->hasTagName("layer"))
+            for (auto* le : e->getChildWithTagNameIterator("sample"))
+                samples.push_back(le);
+    }
+
+    std::set<juce::String> done;
+    int extracted = 0;
+    juce::StringArray missing;
+    for (size_t i = 0; i < samples.size(); ++i)
+    {
+        if (progress)
+            progress((double) (i + 1) / (double) samples.size());
+        auto* el = samples[i];
+        const auto name = el->getStringAttribute("file");
+        if (name.isEmpty() || done.count(name) != 0)
+            continue;
+        done.insert(name);
+
+        const int index = zip.getIndexOfFileName(name);
+        juce::MemoryBlock data;
+        if (index >= 0)
+            if (std::unique_ptr<juce::InputStream> in { zip.createStreamForEntry(index) })
+                in->readIntoMemoryBlock(data);
+        ExtractedSample s;
+        s.name = juce::File::createFileWithoutCheckingPath(name).getFileNameWithoutExtension();
+        if (data.isEmpty()
+            || ! loadSample(std::unique_ptr<juce::AudioFormatReader>(sampleFormats().createReaderFor(
+                   std::make_unique<juce::MemoryInputStream>(std::move(data))) ), s))
+        {
+            missing.add(name);
+            continue;
+        }
+
+        if (auto* key = el->getChildByName("key"))
+        {
+            if (key->hasAttribute("root"))
+                s.rootNote = juce::jlimit(0, 127, key->getIntAttribute("root"));
+            // tune is applied on playback (semitones): the recording is off the other way
+            s.fineTuneCents = juce::jlimit(-99, 99, -juce::roundToInt(key->getDoubleAttribute("tune") * 100.0));
+        }
+        if (auto* loop = el->getChildByName("loop"))
+        {
+            const auto mode = loop->getStringAttribute("mode");
+            if (mode.isNotEmpty() && ! mode.equalsIgnoreCase("off"))
+            {
+                s.loopType = mode == "ping-pong" ? 1 : 0;
+                s.loopStart = juce::roundToInt(loop->getDoubleAttribute("start", -1));
+                s.loopEnd = juce::roundToInt(loop->getDoubleAttribute("stop", -1));
+            }
+            else
+                s.loopStart = s.loopEnd = -1;
+        }
+        validateLoop(s);
+        ++extracted;
+        if (! sink(s))
+            return juce::Result::ok();
+    }
+    if (extracted == 0)
+        return juce::Result::fail(missing.isEmpty() ? "The multisample has no samples."
+                                                    : "These samples could not be read: " + missing.joinIntoString(", "));
+    return juce::Result::ok();
+}
+
+//==============================================================================
+// Ableton Sampler / Simpler presets (port of the sample parts of
+// AbletonDetector: .adv / .adg, GZIP-compressed XML)
+
+namespace
+{
+    juce::String abletonValue(const juce::XmlElement* parent, const char* tag)
+    {
+        if (parent == nullptr)
+            return {};
+        if (auto* e = parent->getChildByName(tag))
+            return e->getStringAttribute("Value");
+        return {};
+    }
+
+    /** Relative path: one text since Live 11, folder elements before. */
+    juce::String abletonRelativePath(const juce::XmlElement& fileRef)
+    {
+        auto* rel = fileRef.getChildByName("RelativePath");
+        if (rel == nullptr)
+            return {};
+        if (rel->getStringAttribute("Value").isNotEmpty())
+            return rel->getStringAttribute("Value");
+        const auto fileName = abletonValue(&fileRef, "Name");
+        if (fileName.isEmpty())
+            return {};
+        juce::String path;
+        for (auto* folder : rel->getChildWithTagNameIterator("RelativePathElement"))
+        {
+            const auto dir = folder->getStringAttribute("Dir");
+            path << (dir.isEmpty() ? ".." : dir) << "/";
+        }
+        return path + fileName;
+    }
+
+    juce::String abletonAbsolutePath(const juce::XmlElement& fileRef)
+    {
+        const auto path = abletonValue(&fileRef, "Path");
+        if (path.isNotEmpty())
+            return path;
+        const auto fileName = abletonValue(&fileRef, "Name");
+        auto* hint = fileRef.getChildByName("SearchHint");
+        auto* pathHint = hint != nullptr ? hint->getChildByName("PathHint") : nullptr;
+        if (fileName.isEmpty() || pathHint == nullptr)
+            return {};
+        juce::StringArray parts;
+        for (auto* folder : pathHint->getChildWithTagNameIterator("RelativePathElement"))
+            parts.add(folder->getStringAttribute("Dir"));
+        if (parts.isEmpty())
+            return {};
+        parts.add(fileName);
+        const auto joined = parts.joinIntoString("/");
+        return parts[0].endsWithChar(':') ? joined : "/" + joined;   // Windows drive or root
+    }
+
+    juce::File findAbletonSample(const juce::File& preset, const juce::XmlElement& fileRef)
+    {
+        const auto relative = abletonRelativePath(fileRef).replaceCharacter('\\', '/');
+        if (relative.isNotEmpty())
+        {
+            // Relative to the preset (type 1), or to its project / library folder: try the
+            // folders above the preset
+            for (auto dir = preset.getParentDirectory(); ; dir = dir.getParentDirectory())
+            {
+                const auto f = dir.getChildFile(relative);
+                if (f.existsAsFile())
+                    return f;
+                if (dir.isRoot() || dir.getParentDirectory() == dir)
+                    break;
+            }
+        }
+        const auto absolute = abletonAbsolutePath(fileRef);
+        if (absolute.isNotEmpty() && juce::File::isAbsolutePath(absolute) && juce::File(absolute).existsAsFile())
+            return juce::File(absolute);
+
+        // Last resort: a file of that name in the preset's folder or the one above it
+        auto name = relative.isNotEmpty() ? relative : absolute;
+        name = name.fromLastOccurrenceOf("/", false, false);
+        if (name.isNotEmpty())
+            for (auto dir : { preset.getParentDirectory(), preset.getParentDirectory().getParentDirectory() })
+                for (const auto& entry : juce::RangedDirectoryIterator(dir, true, name, juce::File::findFiles))
+                    return entry.getFile();
+        return {};
+    }
+
+    void collectParts(juce::XmlElement& e, std::vector<juce::XmlElement*>& out)
+    {
+        for (auto* c : e.getChildIterator())
+        {
+            if (c->hasTagName("MultiSamplePart"))
+                out.push_back(c);
+            else
+                collectParts(*c, out);
+        }
+    }
+}
+
+juce::Result readAbleton(const juce::File& file, const SampleSink& sink, const ProgressCallback& progress)
+{
+    juce::MemoryBlock content;
+    if (! file.loadFileAsData(content) || content.getSize() < 4)
+        return juce::Result::fail("The Ableton file cannot be read.");
+    juce::String xmlText;
+    auto* bytes = static_cast<const uint8*>(content.getData());
+    if (bytes[0] == 0x1F && bytes[1] == 0x8B)
+    {
+        juce::GZIPDecompressorInputStream gz(new juce::MemoryInputStream(content, false), true,
+                                             juce::GZIPDecompressorInputStream::gzipFormat);
+        xmlText = gz.readEntireStreamAsString();
+    }
+    else
+        xmlText = content.toString();
+
+    auto top = juce::XmlDocument::parse(xmlText);
+    if (top == nullptr)
+        return juce::Result::fail("This Ableton preset is in the binary format of Live 8 or older, "
+                                  "which is not supported. Re-save it in a newer Live.");
+
+    std::vector<juce::XmlElement*> parts;
+    collectParts(*top, parts);
+    if (parts.empty())
+        return juce::Result::fail("This Ableton preset has no Sampler or Simpler samples.");
+
+    std::set<juce::String> done;
+    int extracted = 0;
+    juce::StringArray missing;
+    for (size_t i = 0; i < parts.size(); ++i)
+    {
+        if (progress)
+            progress((double) (i + 1) / (double) parts.size());
+        auto* part = parts[i];
+        auto* sampleRef = part->getChildByName("SampleRef");
+        auto* fileRef = sampleRef != nullptr ? sampleRef->getChildByName("FileRef") : nullptr;
+        if (fileRef == nullptr)
+            continue;
+        const auto sampleFile = findAbletonSample(file, *fileRef);
+        const auto label = abletonRelativePath(*fileRef).isNotEmpty() ? abletonRelativePath(*fileRef) : abletonAbsolutePath(*fileRef);
+        if (sampleFile == juce::File())
+        {
+            missing.addIfNotAlreadyThere(label.fromLastOccurrenceOf("/", false, false));
+            continue;
+        }
+        if (done.count(sampleFile.getFullPathName()) != 0)
+            continue;
+        done.insert(sampleFile.getFullPathName());
+
+        ExtractedSample s;
+        s.name = sampleFile.getFileNameWithoutExtension();
+        if (! loadSampleFile(sampleFile, s))
+        {
+            missing.add(sampleFile.getFileName());
+            continue;
+        }
+        if (abletonValue(part, "RootKey").isNotEmpty())
+            s.rootNote = juce::jlimit(0, 127, abletonValue(part, "RootKey").getIntValue());
+        // Detune is applied on playback (cents): the recording is off the other way
+        s.fineTuneCents = juce::jlimit(-99, 99, -abletonValue(part, "Detune").getIntValue());
+        if (auto* loop = part->getChildByName("SustainLoop"))
+        {
+            const int mode = abletonValue(loop, "Mode").getIntValue();
+            if (mode > 0)
+            {
+                s.loopType = mode == 1 ? 0 : 1;
+                s.loopStart = abletonValue(loop, "Start").getIntValue();
+                s.loopEnd = abletonValue(loop, "End").getIntValue();
+            }
+        }
+        validateLoop(s);
+        ++extracted;
+        if (! sink(s))
+            return juce::Result::ok();
+    }
+    if (extracted == 0)
+        return juce::Result::fail(missing.isEmpty() ? "This Ableton preset references no samples."
+                                                    : "The samples of this preset were not found: " + missing.joinIntoString(", "));
+    return juce::Result::ok();
+}
+
+//==============================================================================
+// E-mu (ports of format/emu/emulator4 incl. Emu3DiskImage, emulator3 and
+// emulatorx)
+
+namespace
+{
+    uint32 be32(const uint8* p) { return (uint32) p[0] << 24 | (uint32) p[1] << 16 | (uint32) p[2] << 8 | p[3]; }
+    uint16 be16(const uint8* p) { return (uint16) (p[0] << 8 | p[1]); }
+    bool tag(const uint8* d, size_t size, size_t pos, const char* t)
+    {
+        return pos + 4 <= size && std::memcmp(d + pos, t, 4) == 0;
+    }
+    juce::String emuName(const uint8* p, int len)
+    {
+        juce::String s;
+        for (int i = 0; i < len && p[i] != 0; ++i)
+            s += (juce::juce_wchar) (p[i] >= 32 && p[i] < 127 ? p[i] : ' ');
+        return s.trim();
+    }
+
+    /** Fills a channel from 16-bit little-endian PCM. */
+    void pcm16(const uint8* src, int frames, float* dest)
+    {
+        for (int i = 0; i < frames; ++i)
+            dest[i] = s16(src + i * 2) / 32768.0f;
+    }
+
+    struct EmuContext
+    {
+        const SampleSink& sink;
+        int extracted = 0;
+        bool stopped = false;
+        bool emit(ExtractedSample& s)
+        {
+            validateLoop(s);
+            ++extracted;
+            if (! sink(s))
+                stopped = true;
+            return ! stopped;
+        }
+    };
+
+    //--- Emulator IV (.e4b: 'FORM E4B0', one E3S1 chunk per sample)
+
+    bool isE4Bank(const uint8* d, size_t n) { return n >= 12 && tag(d, n, 0, "FORM") && tag(d, n, 8, "E4B0"); }
+
+    void readE4Bank(const uint8* d, size_t n, const juce::String& prefix, EmuContext& ctx)
+    {
+        size_t pos = 12;
+        while (pos + 8 <= n && ! ctx.stopped)
+        {
+            const uint32 size = be32(d + pos + 4);
+            const size_t end = pos + 8 + size;
+            if (end > n)
+                break;
+            if (tag(d, n, pos, "E3S1") && size >= 94)
+            {
+                const uint8* h = d + pos + 8;
+                const auto displayName = emuName(h + 2, 16);
+                const int rate = (int) le32(h + 54);
+                const int pitchOffset = s16(h + 58);
+                const int options = le16(h + 60);
+                const bool hasLeft = (options & 0x20) != 0;
+                const int64 loopStartOffset = le32(h + (hasLeft ? 38 : 42));
+                const int64 loopEndOffset = le32(h + (hasLeft ? 46 : 50));
+                const int frames = (int) ((size - 94) / 2);
+                if (frames > 0 && rate > 0)
+                {
+                    ExtractedSample s;
+                    s.sampleRate = rate;
+                    s.bitsPerSample = 16;
+                    s.audio.setSize(1, frames);
+                    pcm16(h + 94, frames, s.audio.getWritePointer(0));
+
+                    // The sampler plays at 44.1 kHz and compensates other rates with the pitch
+                    // offset (768 units per octave); what is left is a fine tuning (playback)
+                    const int compensation = juce::roundToInt(768.0 * std::log2(rate / 44100.0));
+                    const double deviation = (pitchOffset - compensation) / 64.0;
+                    if (std::abs(deviation) <= 1.0)
+                        s.fineTuneCents = juce::jlimit(-99, 99, -juce::roundToInt(deviation * 100.0));
+
+                    // The root note is appended to the name, e.g. 'Piano_C3' for note 60
+                    s.name = displayName;
+                    static const char* notes[] = { "C#", "D#", "F#", "G#", "A#", "C", "D", "E", "F", "G", "A", "B" };
+                    static const int semis[] = { 1, 3, 6, 8, 10, 0, 2, 4, 5, 7, 9, 11 };
+                    const int us = displayName.lastIndexOfChar('_');
+                    if (us > 0)
+                    {
+                        const auto suffix = displayName.substring(us + 1);
+                        for (int k = 0; k < 12; ++k)
+                            if (suffix.startsWith(notes[k]))
+                            {
+                                const auto octave = suffix.substring((int) strlen(notes[k]));
+                                if (octave.isNotEmpty() && octave.containsOnly("-0123456789"))
+                                {
+                                    const int note = (octave.getIntValue() + 2) * 12 + semis[k];
+                                    if (note >= 0 && note <= 127)
+                                        s.rootNote = note;
+                                }
+                                break;
+                            }
+                    }
+                    if ((options & 0x01) != 0)
+                    {
+                        s.loopStart = (int) ((loopStartOffset - 92) / 2);
+                        s.loopEnd = std::min((int) ((loopEndOffset - 92) / 2), frames - 1);
+                    }
+                    if (prefix.isNotEmpty())
+                        s.name = prefix + " " + s.name;
+                    ctx.emit(s);
+                }
+            }
+            pos = end + (size & 1);
+        }
+    }
+
+    //--- Emulator III / IIIX / ESI-32 banks
+
+    struct E3Format
+    {
+        const char* identifier;
+        bool compact;
+        int presetTable() const     { return compact ? 0x6C : 0x17CA; }
+        int sampleTable() const     { return compact ? 0x204 : 0x1BD2; }
+        int presetArea() const      { return compact ? 0x74A : 0x2B72; }
+        int presetBias() const      { return compact ? 0x1A6FE : 0; }
+        int maxPresets() const      { return compact ? 100 : 256; }
+        int maxSamples() const      { return compact ? 99 : 999; }
+    };
+
+    const E3Format* e3Format(const uint8* d, size_t n)
+    {
+        static const E3Format formats[] = { { "EMULATOR 3X    ", false }, { "EMU SI-32 v3   ", false },
+                                            { "EMULATOR THREE ", true } };
+        if (n < 16 || d[15] != 0)
+            return nullptr;
+        for (auto& f : formats)
+            if (std::memcmp(d, f.identifier, 15) == 0)
+                return &f;
+        return nullptr;
+    }
+
+    void readE3Bank(const uint8* d, size_t n, const E3Format& fmt, const juce::String& prefix, EmuContext& ctx)
+    {
+        const size_t sampleTable = (size_t) fmt.sampleTable();
+        if (sampleTable + (size_t) (fmt.maxSamples() + 1) * 4 > n
+            || (size_t) fmt.presetTable() + (size_t) fmt.maxPresets() * 4 + 4 > n)
+            return;
+        const int64 presetAreaSize = (int64) le32(d + fmt.presetTable() + fmt.maxPresets() * 4) - fmt.presetBias();
+        const int64 sampleAreaStart = fmt.presetArea() + 1 + presetAreaSize;
+
+        for (int i = 0; i < fmt.maxSamples() && ! ctx.stopped; ++i)
+        {
+            const uint32 entry = le32(d + sampleTable + (size_t) i * 4);
+            if (entry == 0)
+                continue;   // deleted samples leave holes; keep walking
+            const int64 address = sampleAreaStart + entry - 0x400000;
+            if (address < 0 || address + 92 > (int64) n)
+                continue;
+            const uint8* h = d + address;
+            const int options = le16(h + 0x3A);
+            const bool stereo = (options & 0x60) == 0x60;
+            const bool hasLeft = (options & 0x20) != 0;
+            const int64 start = le32(h + (hasLeft ? 0x14 : 0x18));
+            const int64 end = le32(h + (hasLeft ? 0x1C : 0x20));
+            const int64 startRight = le32(h + 0x18), endRight = le32(h + 0x20);
+            int64 frames = (end + 2 - start) / 2;
+            if (stereo)
+                frames = std::min(frames, (endRight + 2 - startRight) / 2);
+            const int rate = (int) le32(h + 0x34);
+            const bool badRight = stereo && (startRight < 92 || address + endRight + 2 > (int64) n);
+            if (frames <= 0 || rate <= 0 || start < 92 || address + end + 2 > (int64) n || badRight
+                || frames * 2 > kMaxSampleBytes)
+                continue;
+
+            ExtractedSample s;
+            s.name = emuName(h, 16);
+            if (s.name.isEmpty())
+                s.name = "Sample " + juce::String(i + 1);
+            if (prefix.isNotEmpty())
+                s.name = prefix + " " + s.name;
+            s.sampleRate = rate;
+            s.bitsPerSample = 16;
+            s.audio.setSize(stereo ? 2 : 1, (int) frames);
+            pcm16(h + start, (int) frames, s.audio.getWritePointer(0));
+            if (stereo)
+                pcm16(h + startRight, (int) frames, s.audio.getWritePointer(1));
+            const int loopType = options & 3;   // 0 none, 1 forward, 2 forward/backward
+            if (loopType != 0)
+            {
+                s.loopType = loopType >= 2 ? 1 : 0;
+                s.loopStart = (int) (((int64) le32(h + (hasLeft ? 0x24 : 0x28)) - start) / 2);
+                s.loopEnd = std::min((int) (((int64) le32(h + (hasLeft ? 0x2C : 0x30)) - start) / 2), (int) frames - 1);
+            }
+            ctx.emit(s);
+        }
+    }
+
+    //--- EMU3 disk images (E-III and E-IV CD-ROMs / hard disks), port of Emu3DiskImage
+
+    bool readEmu3Image(const juce::File& file, EmuContext& ctx, const ProgressCallback& progress, juce::String& error)
+    {
+        juce::FileInputStream in(file);
+        constexpr int kBlock = 512;
+        uint8 super[kBlock];
+        if (! in.openedOk() || ! readAt(in, 0, super, kBlock) || std::memcmp(super, "EMU3", 4) != 0)
+        {
+            error = "This is not an E-mu disk image.";
+            return false;
+        }
+        const uint32 rootStart = le32(super + 0x08), rootBlocks = le32(super + 0x0C);
+        const uint32 fatStart = le32(super + 0x18), fatBlocks = le32(super + 0x1C);
+        const uint32 dataStart = le32(super + 0x20);
+        const int clusterExtra = super[0x28];
+        const int64 totalBlocks = in.getTotalLength() / kBlock;
+        if (rootStart == 0 || rootBlocks == 0 || rootBlocks > 64 || fatStart == 0 || fatBlocks == 0 || fatBlocks > 64
+            || dataStart == 0 || clusterExtra < 1 || clusterExtra > 12
+            || rootStart + rootBlocks > totalBlocks || fatStart + fatBlocks > totalBlocks)
+        {
+            error = "The E-mu disk image is damaged.";
+            return false;
+        }
+        const int64 clusterBytes = (int64) 1 << (15 + clusterExtra);
+        const int64 blocksPerCluster = clusterBytes / kBlock;
+
+        std::vector<uint8> fatData((size_t) fatBlocks * kBlock), root((size_t) rootBlocks * kBlock);
+        readAt(in, (int64) fatStart * kBlock, fatData.data(), (int64) fatData.size());
+        readAt(in, (int64) rootStart * kBlock, root.data(), (int64) root.size());
+
+        std::vector<int> dirBlocks;
+        for (size_t off = 0; off + 32 <= root.size(); off += 32)
+        {
+            const int folderType = root[off + 17];
+            if (folderType != 0x40 && folderType != 0x80)
+                continue;
+            for (int i = 0; i < 7; ++i)
+            {
+                const int b = le16(root.data() + off + 18 + i * 2);
+                if (b > 0 && b != 0xFFFF && b < totalBlocks)
+                    dirBlocks.push_back(b);
+            }
+        }
+
+        int banks = 0;
+        for (size_t di = 0; di < dirBlocks.size() && ! ctx.stopped; ++di)
+        {
+            uint8 entries[kBlock];
+            readAt(in, (int64) dirBlocks[di] * kBlock, entries, kBlock);
+            for (int off = 0; off + 32 <= kBlock && ! ctx.stopped; off += 32)
+            {
+                if (progress)
+                    progress((di + (off + 32.0) / kBlock) / dirBlocks.size());
+                const int startCluster = le16(entries + off + 18);
+                const int numClusters = le16(entries + off + 20);
+                const int lastClusterBlocks = le16(entries + off + 22);
+                const int lastBlockBytes = le16(entries + off + 24);
+                const int fileType = entries[off + 26];
+                if (fileType == 0 || fileType == 0x80 || startCluster < 1 || numClusters < 1
+                    || (lastClusterBlocks < 1 && lastBlockBytes == 0))
+                    continue;
+                const int64 lastBytes = std::min<int64>((lastClusterBlocks - 1LL) * kBlock + (lastBlockBytes > 0 ? lastBlockBytes : kBlock), clusterBytes);
+                const int64 size = (numClusters - 1LL) * clusterBytes + lastBytes;
+                if (size <= 0 || size > kMaxSampleBytes)
+                    continue;
+
+                std::vector<uint8> content((size_t) size);
+                std::set<int> visited;
+                int cluster = startCluster;
+                int64 position = 0;
+                bool ok = true;
+                for (int c = 0; c < numClusters && ok; ++c)
+                {
+                    if (cluster < 1 || (size_t) cluster >= fatData.size() / 2 || ! visited.insert(cluster).second)
+                    { ok = false; break; }
+                    const int64 imageOffset = ((int64) dataStart + (cluster - 1LL) * blocksPerCluster) * kBlock;
+                    const int64 length = std::min(clusterBytes, size - position);
+                    ok = readAt(in, imageOffset, content.data() + position, length);
+                    position += length;
+                    if (c < numClusters - 1)
+                    {
+                        const int next = le16(fatData.data() + cluster * 2);
+                        cluster = next == 0x7FFF ? -1 : next;
+                    }
+                }
+                if (! ok)
+                    continue;
+
+                const auto bankName = emuName(entries + off, 16);
+                if (isE4Bank(content.data(), content.size()))
+                {
+                    ++banks;
+                    readE4Bank(content.data(), content.size(), bankName, ctx);
+                }
+                else if (auto* fmt = e3Format(content.data(), content.size()))
+                {
+                    ++banks;
+                    readE3Bank(content.data(), content.size(), *fmt, bankName, ctx);
+                }
+            }
+        }
+        if (banks == 0)
+            error = "The E-mu disk image contains no sound banks.";
+        return true;
+    }
+
+    //--- Emulator X (.exb bank + SamplePool/*.ebl, or a single .ebl)
+
+    /** The table of contents of an Emulator X file: { payload offset, size }. */
+    bool exTableOfContents(const uint8* d, size_t n, size_t& tocStart, size_t& tocEnd)
+    {
+        if (! tag(d, n, 0, "FORM") || ! tag(d, n, 8, "E5B0"))
+            return false;
+        size_t pos = 12;
+        while (pos + 8 <= n)
+        {
+            const uint32 size = be32(d + pos + 4);
+            const size_t payload = pos + 8;
+            if (payload + size > n)
+                return false;
+            if (tag(d, n, pos, "TOC2"))
+            {
+                tocStart = payload;
+                tocEnd = payload + size;
+                return true;
+            }
+            pos = payload + size;
+        }
+        return false;
+    }
+
+    bool readExSample(const uint8* d, size_t n, size_t payload, size_t payloadSize, ExtractedSample& s)
+    {
+        const size_t payloadEnd = payload + payloadSize;
+        if (payloadEnd > n || payload + 188 > payloadEnd)
+            return false;
+        const uint8* p = d + payload;
+        // UTF-16LE name of up to 64 bytes
+        juce::String name;
+        for (int i = 0; i + 1 < 64; i += 2)
+        {
+            const int c = le16(p + 4 + i);
+            if (c == 0) break;
+            name += (juce::juce_wchar) c;
+        }
+        s.name = name.trim();
+        const int rate = (int) le32(p + 104);
+        if (rate <= 0)
+            return false;
+        const bool isFloat = p[115] == 4;
+        const int bytes = isFloat ? 4 : 2;
+        const int64 leftStart = (int32_t) le32(p + 72), leftEnd = (int32_t) le32(p + 80);
+        const int64 rightStart = (int32_t) le32(p + 76), rightEnd = (int32_t) le32(p + 84);
+        const int64 leftLength = leftEnd - leftStart, rightLength = rightEnd - rightStart;
+        const bool stereo = rightStart != leftStart && rightLength > 0 && rightLength == leftLength;
+        if (leftStart < 0 || leftLength <= 0 || (int64) payload + leftStart + leftLength > (int64) payloadEnd
+            || (stereo && (rightStart < 0 || (int64) payload + rightStart + rightLength > (int64) payloadEnd))
+            || leftLength > kMaxSampleBytes)
+            return false;
+        const int frames = (int) (leftLength / bytes);
+        s.sampleRate = rate;
+        s.bitsPerSample = isFloat ? 24 : 16;
+        s.audio.setSize(stereo ? 2 : 1, frames);
+        for (int ch = 0; ch < s.audio.getNumChannels(); ++ch)
+        {
+            const uint8* src = p + (ch == 0 ? leftStart : rightStart);
+            auto* dest = s.audio.getWritePointer(ch);
+            for (int i = 0; i < frames; ++i)
+            {
+                if (isFloat) { uint32 u = le32(src + i * 4); std::memcpy(&dest[i], &u, 4); }
+                else dest[i] = s16(src + i * 2) / 32768.0f;
+            }
+        }
+        if (le16(p + 110) > 0)
+        {
+            const int start = (int) (((int64) le32(p + 88) - leftStart) / bytes);
+            const int end = (int) (((int64) le32(p + 96) - leftStart) / bytes);
+            if (start >= 0 && end > start && start < frames)
+            {
+                s.loopStart = start;
+                s.loopEnd = std::min(end, frames - 1);
+            }
+        }
+        return true;
+    }
+
+    /** Every E5S1 sample listed in the table of contents of an .ebl file. */
+    void readEbl(const juce::MemoryBlock& data, EmuContext& ctx, std::set<int>* onlyNumbers = nullptr)
+    {
+        auto* d = static_cast<const uint8*>(data.getData());
+        const size_t n = data.getSize();
+        size_t tocStart, tocEnd;
+        if (! exTableOfContents(d, n, tocStart, tocEnd))
+            return;
+        for (size_t pos = tocStart; pos + 78 <= tocEnd && ! ctx.stopped; pos += 78)
+        {
+            if (! tag(d, n, pos, "E5S1"))
+                continue;
+            const uint32 size = be32(d + pos + 4), offset = be32(d + pos + 8);
+            const int number = be16(d + pos + 12);
+            if (onlyNumbers != nullptr && onlyNumbers->count(number) == 0)
+                continue;
+            if ((uint64_t) offset + 10 + size > n)
+                continue;
+            ExtractedSample s;
+            if (readExSample(d, n, offset + 10, n - (offset + 10) < size ? n - (offset + 10) : size, s))
+            {
+                if (s.name.isEmpty())
+                    s.name = "Sample " + juce::String(number);
+                ctx.emit(s);
+            }
+        }
+    }
+
+    juce::Result readExb(const juce::File& file, EmuContext& ctx)
+    {
+        juce::MemoryBlock data;
+        if (! file.loadFileAsData(data))
+            return juce::Result::fail("The bank cannot be read.");
+        auto* d = static_cast<const uint8*>(data.getData());
+        const size_t n = data.getSize();
+        size_t tocStart, tocEnd;
+        if (! exTableOfContents(d, n, tocStart, tocEnd))
+            return juce::Result::fail("This is not an Emulator X bank.");
+
+        const auto pool = file.getSiblingFile("SamplePool");
+        const auto bankName = file.getFileNameWithoutExtension();
+        std::set<int> pooled;
+        juce::StringArray missing;
+        for (size_t pos = tocStart; pos + 78 <= tocEnd && ! ctx.stopped; pos += 78)
+        {
+            const uint32 size = be32(d + pos + 4), offset = be32(d + pos + 8);
+            const int index = be16(d + pos + 12);
+            if ((uint64_t) offset + 10 + size > n)
+                continue;
+            if (tag(d, n, pos, "E5SL"))
+            {
+                // One sample file per sample: <bank>SL<index>.ebl
+                const auto f = pool.getChildFile(bankName + "SL" + juce::String(index).paddedLeft('0', 3) + ".ebl");
+                juce::MemoryBlock sampleData;
+                if (! f.existsAsFile() || ! f.loadFileAsData(sampleData))
+                    missing.add(f.getFileName());
+                else
+                    readEbl(sampleData, ctx);
+            }
+            else if (tag(d, n, pos, "EXSL"))
+                pooled.insert(size < 4 ? 0 : (int) be32(d + offset + 10));   // number in <bank>.ebl
+        }
+        if (! pooled.empty() && ! ctx.stopped)
+        {
+            const auto f = pool.getChildFile(bankName + ".ebl");
+            juce::MemoryBlock poolData;
+            if (! f.existsAsFile() || ! f.loadFileAsData(poolData))
+                missing.add(f.getFileName());
+            else
+                readEbl(poolData, ctx, &pooled);
+        }
+        if (ctx.extracted == 0)
+            return juce::Result::fail(missing.isEmpty()
+                ? juce::String("The bank has no samples.")
+                : "The samples are missing from the SamplePool folder next to the bank: "
+                  + missing.joinIntoString(", "));
+        return juce::Result::ok();
+    }
+}
+
+juce::Result readEmu(const juce::File& file, const SampleSink& sink, const ProgressCallback& progress)
+{
+    EmuContext ctx { sink };
+
+    if (file.hasFileExtension("exb"))
+        return readExb(file, ctx);
+
+    // Disk images: the EMU3 filesystem of the E-III and E-IV samplers
+    {
+        juce::FileInputStream in(file);
+        uint8 magic[4] = {};
+        if (in.openedOk() && in.read(magic, 4) == 4 && std::memcmp(magic, "EMU3", 4) == 0)
+        {
+            juce::String error;
+            if (! readEmu3Image(file, ctx, progress, error))
+                return juce::Result::fail(error);
+            return ctx.extracted > 0 ? juce::Result::ok()
+                                     : juce::Result::fail(error.isNotEmpty() ? error : "No samples were found in the E-mu disk image.");
+        }
+    }
+
+    juce::MemoryBlock data;
+    if (! file.loadFileAsData(data))
+        return juce::Result::fail("The file cannot be read.");
+    auto* d = static_cast<const uint8*>(data.getData());
+    const size_t n = data.getSize();
+
+    if (file.hasFileExtension("ebl"))
+        readEbl(data, ctx);
+    else if (isE4Bank(d, n))
+        readE4Bank(d, n, {}, ctx);
+    else if (auto* fmt = e3Format(d, n))
+        readE3Bank(d, n, *fmt, {}, ctx);
+    else
+        return juce::Result::fail("This is not an E-mu bank.");
+
+    if (progress)
+        progress(1.0);
+    return ctx.extracted > 0 ? juce::Result::ok() : juce::Result::fail("No samples were found in the E-mu bank.");
+}
+
+//==============================================================================
 
 juce::StringArray supportedExtensions()
 {
-    return { "gig", "dls", "sf2", "sfz", "iso", "img" };
+    return { "gig", "dls", "sf2", "sfz", "adv", "adg", "multisample",
+             "e4b", "e3b", "e3x", "esi", "exb", "ebl", "iso", "img", "hda" };
 }
 
 juce::Result readInstrument(const juce::File& file, const SampleSink& sink, const ProgressCallback& progress)
@@ -1140,7 +1944,18 @@ juce::Result readInstrument(const juce::File& file, const SampleSink& sink, cons
     if (file.hasFileExtension("sf2"))          return readSf2(file, sink, progress);
     if (file.hasFileExtension("gig;dls"))      return readDlsOrGig(file, sink, progress);
     if (file.hasFileExtension("sfz"))          return readSfz(file, sink, progress);
-    if (file.hasFileExtension("iso;img"))      return readAkaiS1000(file, sink, progress);
+    if (file.hasFileExtension("adv;adg"))      return readAbleton(file, sink, progress);
+    if (file.hasFileExtension("multisample"))  return readBitwig(file, sink, progress);
+    if (file.hasFileExtension("e4b;e3b;e3x;esi;exb;ebl")) return readEmu(file, sink, progress);
+    if (file.hasFileExtension("iso;img;hda"))
+    {
+        // Disk images: E-mu (EMU3 filesystem) or Akai S1000/S3000
+        juce::FileInputStream in(file);
+        uint8 magic[4] = {};
+        if (in.openedOk() && in.read(magic, 4) == 4 && std::memcmp(magic, "EMU3", 4) == 0)
+            return readEmu(file, sink, progress);
+        return readAkaiS1000(file, sink, progress);
+    }
     return juce::Result::fail("Unsupported instrument file.");
 }
 

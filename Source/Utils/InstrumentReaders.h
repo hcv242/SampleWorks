@@ -10,7 +10,8 @@
     the Free Software Foundation, either version 3 of the License, or
     (at your option) any later version.
 
-    The GigaStudio, DLS, SoundFont 2 and Akai S1000/S3000 readers are C++
+    The GigaStudio, DLS, SoundFont 2, Akai S1000/S3000, E-mu, Ableton and
+    Bitwig readers are C++
     ports of the corresponding parts of ConvertWithMoss by Jürgen Moßgraber
     (https://github.com/git-moss/ConvertWithMoss, LGPL-3.0), conveyed here
     under the GPL-3.0 as LGPL-3.0 section 2 allows.
@@ -46,8 +47,11 @@ using SampleSink = std::function<bool(ExtractedSample&)>;
 /** Progress 0..1 while reading. */
 using ProgressCallback = std::function<void(double)>;
 
-/** File types the native readers open (no dots): gig, dls, sf2, sfz, and
-    Akai S1000/S3000 hard-disk / CD images (iso, img). */
+/** File types the native readers open (no dots): gig, dls, sf2, sfz,
+    Ableton Sampler/Simpler presets (adv, adg), Bitwig multisample, E-mu
+    Emulator IV (e4b), Emulator III/IIIX/ESI (e3b, e3x, esi), Emulator X
+    (exb, ebl), and disk images (iso, img, hda) of Akai S1000/S3000 or of the
+    E-mu samplers. */
 juce::StringArray supportedExtensions();
 
 /** Reads every sample of `file` and passes it to `sink`. The result says
@@ -60,6 +64,10 @@ juce::Result readSf2(const juce::File& file, const SampleSink& sink, const Progr
 juce::Result readDlsOrGig(const juce::File& file, const SampleSink& sink, const ProgressCallback& progress);
 juce::Result readSfz(const juce::File& file, const SampleSink& sink, const ProgressCallback& progress);
 juce::Result readAkaiS1000(const juce::File& file, const SampleSink& sink, const ProgressCallback& progress);
+juce::Result readBitwig(const juce::File& file, const SampleSink& sink, const ProgressCallback& progress);
+juce::Result readAbleton(const juce::File& file, const SampleSink& sink, const ProgressCallback& progress);
+/** E-mu banks (.e4b, .e3b/.e3x/.esi, .exb, .ebl) and EMU3 disk images. */
+juce::Result readEmu(const juce::File& file, const SampleSink& sink, const ProgressCallback& progress);
 
 /** GigaStudio's lossless sample compression (exposed for tests): decodes
     `data` to interleaved little-endian PCM of `bitsPerSample` (16 or 24). */

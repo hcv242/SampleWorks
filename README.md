@@ -7,8 +7,8 @@ samples: finding and setting seamless loops, repitching notes the way a sampler 
 saving WAVs whose loops and root note samplers read. Around that it is a complete wave
 editor in the style of Sound Forge, editing one file at a time with sample accuracy and a
 shortcut for every action. It opens WAV, AIFF, FLAC, MP3, OGG and M4A, old formats such as
-VOC, AU, 8SVX, SD2 and VOX, and sampler instruments such as GigaStudio, SoundFont, SFZ
-and Akai S1000/S3000 (see [Formats](#formats)). Built with JUCE.
+VOC, AU, 8SVX, SD2 and VOX, and sampler instruments such as GigaStudio, SoundFont, SFZ,
+Ableton, Bitwig, E-mu and Akai S1000/S3000 (see [Formats](#formats)). Built with JUCE.
 
 SampleWorks is based on [WaveEdit](https://github.com/themightyzq/WaveEdit) by ZQ SFX
 (see [Credits](#credits)).
@@ -155,13 +155,24 @@ the shortcut reference, or `Cmd+,` and go to the Keyboard Shortcuts tab to remap
 
 Files that are not saved back in their own format are saved as WAV, AIFF, FLAC, OGG or MP3.
 
-**Sampler instruments** open by taking their samples out: GigaStudio/GigaSampler .gig
-(including compressed samples and .gx01 extension files), DLS, SoundFont .sf2, SFZ, and Akai
-S1000/S3000 hard-disk and CD images (.iso, .img). Every sample is saved, with its name, root
-note, tuning and loop, as a WAV file into an "<instrument> samples" folder next to the file,
-and up to 32 of them open (the folder is shown when there are more). These readers are C++
-ports of parts of [ConvertWithMoss](https://github.com/git-moss/ConvertWithMoss) by Jürgen
-Moßgraber.
+**Sampler instruments** open by taking their samples out:
+
+| Format | Files |
+|---|---|
+| GigaStudio / GigaSampler (incl. compressed samples and .gx01 extension files) | .gig |
+| DLS, SoundFont 2, SFZ | .dls, .sf2, .sfz |
+| Ableton Sampler / Simpler presets (Live 9 and later) | .adv, .adg |
+| Bitwig multisample | .multisample |
+| E-mu Emulator IV family (E4, E5000, E6400, E-Synth, ...) | .e4b |
+| E-mu Emulator III, IIIX, ESI-32/2000/4000 | .e3b, .e3x, .esi |
+| E-mu Emulator X (with its SamplePool folder) | .exb, .ebl |
+| Disk images: E-mu EIII/EIV CD-ROMs and hard disks, Akai S1000/S3000 hard disks and CDs | .iso, .img, .hda |
+
+Every sample is saved, with its name, root note, tuning and loop, as a WAV file into an
+"<instrument> samples" folder next to the file, and up to 32 of them open (the folder is shown
+when there are more). Ableton, SFZ and Bitwig instruments keep their samples as separate
+files, which are looked up next to the preset. These readers are C++ ports of parts of
+[ConvertWithMoss](https://github.com/git-moss/ConvertWithMoss) by Jürgen Moßgraber.
 
 ## Keyboard shortcuts
 
@@ -428,8 +439,8 @@ SampleWorks links two LGPL libraries, whose upstream licence texts are included 
 - LAME -- LGPL-2.0-or-later -- `ThirdPartyLicenses/LAME-COPYING.txt`
 - libsndfile -- LGPL-2.1-or-later -- `ThirdPartyLicenses/libsndfile-COPYING.txt`
 - ConvertWithMoss -- LGPL-3.0 -- `ThirdPartyLicenses/ConvertWithMoss-LICENSE.txt`: the
-  GigaStudio, DLS, SoundFont 2 and Akai S1000/S3000 readers in
-  `Source/Utils/InstrumentReaders.cpp` are ported from it (Jürgen Moßgraber).
+  instrument readers in `Source/Utils/InstrumentReaders.cpp` (GigaStudio, DLS, SoundFont 2,
+  Ableton, Bitwig, E-mu, Akai S1000/S3000) are ported from it (Jürgen Moßgraber).
 
 Original WaveEdit: ZQ SFX, https://www.zq-sfx.com.
 
