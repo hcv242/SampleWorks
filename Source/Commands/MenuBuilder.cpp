@@ -36,7 +36,7 @@ juce::PopupMenu MenuBuilder::getMenuForIndex(int menuIndex,
     if (menuIndex == 0) // File menu
     {
         // --- Document ---
-        menu.addSectionHeader("Document");
+        menu.addSeparator();
         menu.addCommandItem(context.commandManager, CommandIDs::fileNew);
         menu.addCommandItem(context.commandManager, CommandIDs::fileOpen);
         menu.addCommandItem(context.commandManager, CommandIDs::fileSave);
@@ -44,7 +44,7 @@ juce::PopupMenu MenuBuilder::getMenuForIndex(int menuIndex,
         menu.addCommandItem(context.commandManager, CommandIDs::fileClose);
 
         // --- Metadata ---
-        menu.addSectionHeader("Metadata");
+        menu.addSeparator();
         menu.addCommandItem(context.commandManager, CommandIDs::fileProperties);
         menu.addCommandItem(context.commandManager, CommandIDs::fileEditBWFMetadata);
         menu.addCommandItem(context.commandManager, CommandIDs::fileEditiXMLMetadata);
@@ -53,7 +53,7 @@ juce::PopupMenu MenuBuilder::getMenuForIndex(int menuIndex,
         auto recentFiles = Settings::getInstance().getRecentFiles();
         if (!recentFiles.isEmpty())
         {
-            menu.addSectionHeader("Recent");
+            menu.addSeparator();
             juce::PopupMenu recentFilesMenu;
             for (int i = 0; i < recentFiles.size(); ++i)
             {
@@ -72,7 +72,7 @@ juce::PopupMenu MenuBuilder::getMenuForIndex(int menuIndex,
         // the system app menu, so neither belongs in File (see MainComponent's
         // setMacMainMenu). On Windows/Linux they stay here.
        #if !JUCE_MAC
-        menu.addSectionHeader("Application");
+        menu.addSeparator();
         menu.addCommandItem(context.commandManager, CommandIDs::filePreferences);
         menu.addCommandItem(context.commandManager, CommandIDs::fileExit);
        #endif
@@ -80,24 +80,24 @@ juce::PopupMenu MenuBuilder::getMenuForIndex(int menuIndex,
     else if (menuIndex == 1) // Edit menu
     {
         // --- History ---
-        menu.addSectionHeader("History");
+        menu.addSeparator();
         menu.addCommandItem(context.commandManager, CommandIDs::editUndo);
         menu.addCommandItem(context.commandManager, CommandIDs::editRedo);
 
         // --- Clipboard ---
-        menu.addSectionHeader("Clipboard");
+        menu.addSeparator();
         menu.addCommandItem(context.commandManager, CommandIDs::editCut);
         menu.addCommandItem(context.commandManager, CommandIDs::editCopy);
         menu.addCommandItem(context.commandManager, CommandIDs::editPaste);
         menu.addCommandItem(context.commandManager, CommandIDs::editDelete);
 
         // --- Audio Editing ---
-        menu.addSectionHeader("Audio Editing");
+        menu.addSeparator();
         menu.addCommandItem(context.commandManager, CommandIDs::editSilence);
         menu.addCommandItem(context.commandManager, CommandIDs::editTrim);
 
         // --- Selection ---
-        menu.addSectionHeader("Selection");
+        menu.addSeparator();
         menu.addCommandItem(context.commandManager, CommandIDs::editSelectAll);
         menu.addCommandItem(context.commandManager, CommandIDs::editMarkSelectionStart);
         menu.addCommandItem(context.commandManager, CommandIDs::editMarkSelectionEnd);
@@ -105,7 +105,7 @@ juce::PopupMenu MenuBuilder::getMenuForIndex(int menuIndex,
     else if (menuIndex == 2) // View menu
     {
         // --- Zoom ---
-        menu.addSectionHeader("Zoom");
+        menu.addSeparator();
         menu.addCommandItem(context.commandManager, CommandIDs::viewZoomIn);
         menu.addCommandItem(context.commandManager, CommandIDs::viewZoomOut);
         menu.addCommandItem(context.commandManager, CommandIDs::viewZoomFit);
@@ -113,7 +113,7 @@ juce::PopupMenu MenuBuilder::getMenuForIndex(int menuIndex,
         menu.addCommandItem(context.commandManager, CommandIDs::viewZoomOneToOne);
 
         // --- Display Options ---
-        menu.addSectionHeader("Display");
+        menu.addSeparator();
         menu.addCommandItem(context.commandManager, CommandIDs::viewCycleTimeFormat);
         menu.addCommandItem(context.commandManager, CommandIDs::viewAutoScroll);
         menu.addCommandItem(context.commandManager, CommandIDs::viewZoomToRegion);
@@ -121,7 +121,7 @@ juce::PopupMenu MenuBuilder::getMenuForIndex(int menuIndex,
         menu.addCommandItem(context.commandManager, CommandIDs::viewToggleRegions);
 
         // --- Spectrum Analyzer ---
-        menu.addSectionHeader("Spectrum Analyzer");
+        menu.addSeparator();
         menu.addCommandItem(context.commandManager, CommandIDs::viewSpectrumAnalyzer);
 
         // Spectrum Analyzer Configuration Submenus
@@ -141,7 +141,7 @@ juce::PopupMenu MenuBuilder::getMenuForIndex(int menuIndex,
         menu.addSubMenu("Spectrum Window Function", windowFunctionMenu, context.spectrumAnalyzer != nullptr);
 
         // --- Toolbar ---
-        menu.addSectionHeader("Toolbar");
+        menu.addSeparator();
         menu.addCommandItem(context.commandManager, CommandIDs::toolbarCustomize);
         menu.addCommandItem(context.commandManager, CommandIDs::toolbarReset);
     }
@@ -151,78 +151,78 @@ juce::PopupMenu MenuBuilder::getMenuForIndex(int menuIndex,
         menu.addCommandItem(context.commandManager, CommandIDs::regionDelete);
 
         // --- Navigation ---
-        menu.addSectionHeader("Navigation");
+        menu.addSeparator();
         menu.addCommandItem(context.commandManager, CommandIDs::regionNext);
         menu.addCommandItem(context.commandManager, CommandIDs::regionPrevious);
 
         // --- Editing ---
-        menu.addSectionHeader("Editing");
+        menu.addSeparator();
         menu.addCommandItem(context.commandManager, CommandIDs::regionMerge);
         menu.addCommandItem(context.commandManager, CommandIDs::regionSplit);
         menu.addCommandItem(context.commandManager, CommandIDs::regionCopy);
         menu.addCommandItem(context.commandManager, CommandIDs::regionPaste);
 
         // --- Sampler Loops (saved in the WAV smpl chunk) ---
-        menu.addSectionHeader("Sampler Loops");
+        menu.addSeparator();
         menu.addCommandItem(context.commandManager, CommandIDs::regionCreateSamplerLoop);
         menu.addCommandItem(context.commandManager, CommandIDs::regionToggleSamplerLoop);
 
         // --- Batch Operations ---
-        menu.addSectionHeader("Batch Operations");
+        menu.addSeparator();
         menu.addCommandItem(context.commandManager, CommandIDs::regionStripSilence);
         menu.addCommandItem(context.commandManager, CommandIDs::regionExportAll);
         menu.addCommandItem(context.commandManager, CommandIDs::regionBatchRename);
 
         // --- View ---
-        menu.addSectionHeader("View");
+        menu.addSeparator();
         menu.addCommandItem(context.commandManager, CommandIDs::regionShowList);
 
         // --- Convert ---
-        menu.addSectionHeader("Convert");
+        menu.addSeparator();
         menu.addCommandItem(context.commandManager, CommandIDs::regionConvertToMarkers);
     }
     else if (menuIndex == 4) // Marker menu (Phase 3.4)
     {
         // --- Create/Delete ---
-        menu.addSectionHeader("Create/Delete");
+        menu.addSeparator();
         menu.addCommandItem(context.commandManager, CommandIDs::markerAdd);
         menu.addCommandItem(context.commandManager, CommandIDs::markerDelete);
 
         // --- Navigation ---
-        menu.addSectionHeader("Navigation");
+        menu.addSeparator();
         menu.addCommandItem(context.commandManager, CommandIDs::markerNext);
         menu.addCommandItem(context.commandManager, CommandIDs::markerPrevious);
 
         // --- View ---
-        menu.addSectionHeader("View");
+        menu.addSeparator();
         menu.addCommandItem(context.commandManager, CommandIDs::markerShowList);
 
         // --- Convert ---
-        menu.addSectionHeader("Convert");
+        menu.addSeparator();
         menu.addCommandItem(context.commandManager, CommandIDs::markerConvertToRegions);
     }
     else if (menuIndex == 5) // Process menu
     {
         // --- Volume ---
-        menu.addSectionHeader("Volume");
+        menu.addSeparator();
         menu.addCommandItem(context.commandManager, CommandIDs::processGain);
         menu.addCommandItem(context.commandManager, CommandIDs::processNormalize);
 
         // --- Equalization ---
-        menu.addSectionHeader("Equalization");
+        menu.addSeparator();
         menu.addCommandItem(context.commandManager, CommandIDs::processGraphicalEQ);
 
         // --- Repair ---
-        menu.addSectionHeader("Repair");
+        menu.addSeparator();
         menu.addCommandItem(context.commandManager, CommandIDs::processDCOffset);
 
         // --- Fades ---
-        menu.addSectionHeader("Fades");
+        menu.addSeparator();
         menu.addCommandItem(context.commandManager, CommandIDs::processFadeIn);
         menu.addCommandItem(context.commandManager, CommandIDs::processFadeOut);
 
         // --- Transform ---
-        menu.addSectionHeader("Transform");
+        menu.addSeparator();
         menu.addCommandItem(context.commandManager, CommandIDs::processReverse);
         menu.addCommandItem(context.commandManager, CommandIDs::processInvert);
         menu.addCommandItem(context.commandManager, CommandIDs::processResample);
@@ -233,22 +233,22 @@ juce::PopupMenu MenuBuilder::getMenuForIndex(int menuIndex,
     else if (menuIndex == 6) // Plugins menu (VST3/AU plugin chain)
     {
         // --- Plugin Chain ---
-        menu.addSectionHeader("Plugin Chain");
+        menu.addSeparator();
         menu.addCommandItem(context.commandManager, CommandIDs::pluginShowChain);
         menu.addCommandItem(context.commandManager, CommandIDs::pluginApplyChain);
         menu.addCommandItem(context.commandManager, CommandIDs::pluginBypassAll);
 
         // --- Automation (Phase 4 + 5) ---
-        menu.addSectionHeader("Automation");
+        menu.addSeparator();
         menu.addCommandItem(context.commandManager, CommandIDs::automationToggleRecordArm);
         menu.addCommandItem(context.commandManager, CommandIDs::pluginShowAutomationLanes);
 
         // --- Offline Processing ---
-        menu.addSectionHeader("Offline Processing");
+        menu.addSeparator();
         menu.addCommandItem(context.commandManager, CommandIDs::pluginOffline);
 
         // --- Plugin Management ---
-        menu.addSectionHeader("Plugin Management");
+        menu.addSeparator();
         menu.addCommandItem(context.commandManager, CommandIDs::pluginRescan);
         menu.addCommandItem(context.commandManager, CommandIDs::pluginShowSettings);
         menu.addCommandItem(context.commandManager, CommandIDs::pluginClearCache);
@@ -256,39 +256,39 @@ juce::PopupMenu MenuBuilder::getMenuForIndex(int menuIndex,
     else if (menuIndex == 7) // Tools menu
     {
         // --- Channel Tools ---
-        menu.addSectionHeader("Channel Tools");
+        menu.addSeparator();
         menu.addCommandItem(context.commandManager, CommandIDs::toolsChannelConverter);
         menu.addCommandItem(context.commandManager, CommandIDs::toolsChannelExtractor);
 
         // --- Processing ---
-        menu.addSectionHeader("Processing");
+        menu.addSeparator();
         menu.addCommandItem(context.commandManager, CommandIDs::toolsTrimSilence);
         menu.addCommandItem(context.commandManager, CommandIDs::toolsLoopingTools);
 
         // --- Batch Processing ---
-        menu.addSectionHeader("Batch Processing");
+        menu.addSeparator();
         menu.addCommandItem(context.commandManager, CommandIDs::fileBatchProcessor);
     }
     else if (menuIndex == 8) // Playback menu
     {
         // --- Transport ---
-        menu.addSectionHeader("Transport");
+        menu.addSeparator();
         menu.addCommandItem(context.commandManager, CommandIDs::playbackPlay);
         menu.addCommandItem(context.commandManager, CommandIDs::playbackPause);
         menu.addCommandItem(context.commandManager, CommandIDs::playbackStop);
 
         // --- Recording ---
-        menu.addSectionHeader("Recording");
+        menu.addSeparator();
         menu.addCommandItem(context.commandManager, CommandIDs::playbackRecord);
 
         // --- Looping ---
-        menu.addSectionHeader("Looping");
+        menu.addSeparator();
         menu.addCommandItem(context.commandManager, CommandIDs::playbackLoop);
         menu.addCommandItem(context.commandManager, CommandIDs::playbackLoopRegion);
     }
     else if (menuIndex == 9) // Generate menu
     {
-        menu.addSectionHeader("Generate");
+        menu.addSeparator();
         menu.addCommandItem(context.commandManager, CommandIDs::generateInsertSilence);
         menu.addCommandItem(context.commandManager, CommandIDs::generateTone);
         menu.addCommandItem(context.commandManager, CommandIDs::generateNoise);
