@@ -41,14 +41,15 @@ std::unique_ptr<juce::Drawable> CompactTransport::createRewindIcon(juce::Colour 
     juce::Path path;
 
     // Rewind to start: |<< (bar + two triangles)
+    // (Both triangles point left, towards the bar.)
     path.addRectangle(2.0f, 3.0f, 2.0f, 10.0f);  // Bar
-    path.startNewSubPath(14.0f, 8.0f);
-    path.lineTo(8.0f, 3.0f);
-    path.lineTo(8.0f, 13.0f);
+    path.startNewSubPath(4.0f, 8.0f);
+    path.lineTo(9.0f, 3.0f);
+    path.lineTo(9.0f, 13.0f);
     path.closeSubPath();
     path.startNewSubPath(9.0f, 8.0f);
-    path.lineTo(4.0f, 3.0f);
-    path.lineTo(4.0f, 13.0f);
+    path.lineTo(14.0f, 3.0f);
+    path.lineTo(14.0f, 13.0f);
     path.closeSubPath();
 
     drawable->setPath(path);
@@ -105,13 +106,14 @@ std::unique_ptr<juce::Drawable> CompactTransport::createForwardIcon(juce::Colour
     juce::Path path;
 
     // Forward to end: >>| (two triangles + bar)
-    path.startNewSubPath(2.0f, 8.0f);
-    path.lineTo(8.0f, 3.0f);
-    path.lineTo(8.0f, 13.0f);
+    // (Both triangles point right, towards the bar.)
+    path.startNewSubPath(2.0f, 3.0f);
+    path.lineTo(7.0f, 8.0f);
+    path.lineTo(2.0f, 13.0f);
     path.closeSubPath();
-    path.startNewSubPath(7.0f, 8.0f);
-    path.lineTo(12.0f, 3.0f);
-    path.lineTo(12.0f, 13.0f);
+    path.startNewSubPath(7.0f, 3.0f);
+    path.lineTo(12.0f, 8.0f);
+    path.lineTo(7.0f, 13.0f);
     path.closeSubPath();
     path.addRectangle(12.0f, 3.0f, 2.0f, 10.0f);  // Bar
 
@@ -663,7 +665,11 @@ void CompactTransport::onRewindClicked()
     if (m_audioEngine == nullptr || !m_audioEngine->isFileLoaded())
         return;
 
+    // Move the edit cursor (where playback starts) and the view, like
+    // Cmd+Left; moving only the engine position was overridden by the cursor.
     m_audioEngine->setPosition(0.0);
+    if (onGoToStartRequested)
+        onGoToStartRequested();
     updatePositionDisplay();
 }
 
@@ -688,9 +694,15 @@ void CompactTransport::onPlayPauseClicked()
     {
         m_audioEngine->pause();
     }
+    else if (state == PlaybackState::PAUSED || !onPlayRequested)
+    {
+        m_audioEngine->play();   // resume where it paused
+    }
     else
     {
-        m_audioEngine->play();
+        // From stopped: start where Space does (the selection, else the
+        // edit cursor), not wherever the engine happened to be left.
+        onPlayRequested();
     }
 
     updateButtonStates();
@@ -704,6 +716,8 @@ void CompactTransport::onForwardClicked()
 
     double totalLength = m_audioEngine->getTotalLength();
     m_audioEngine->setPosition(totalLength);
+    if (onGoToEndRequested)
+        onGoToEndRequested();
     updatePositionDisplay();
 }
 

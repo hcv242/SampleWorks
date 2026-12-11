@@ -110,6 +110,12 @@ public:
 
     /** Called when the record button is clicked. Set by the parent component. */
     std::function<void()> onRecordRequested;
+    /** Go to Start / Go to End: move the edit cursor and view (the owner runs
+        the same commands as Cmd+Left / Cmd+Right). */
+    std::function<void()> onGoToStartRequested;
+    std::function<void()> onGoToEndRequested;
+    /** Play from stopped, as Space does (selection, else edit cursor). */
+    std::function<void()> onPlayRequested;
 
     //==============================================================================
     // Recording State

@@ -232,6 +232,18 @@ public:
             {
                 m_commandManager.invokeDirectly(CommandIDs::playbackRecord, true);
             };
+            transport->onGoToStartRequested = [this]()
+            {
+                m_commandManager.invokeDirectly(CommandIDs::navigateStart, false);
+            };
+            transport->onGoToEndRequested = [this]()
+            {
+                m_commandManager.invokeDirectly(CommandIDs::navigateEnd, false);
+            };
+            transport->onPlayRequested = [this]()
+            {
+                m_commandManager.invokeDirectly(CommandIDs::playbackPlay, false);
+            };
         }
 
         // Initialize command palette overlay
