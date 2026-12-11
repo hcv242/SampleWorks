@@ -483,7 +483,8 @@ juce::Component* SettingsPanel::createDisplaySettingsTab()
         m_themeCombo.clear(juce::dontSendNotification);
         for (int i = 0; i < ids.size(); ++i)
         {
-            juce::String displayName = ids[i] == "dark"          ? "Dark"
+            juce::String displayName = ids[i] == "two-colors"    ? "Two Colors"
+                                      : ids[i] == "dark"          ? "Dark"
                                       : ids[i] == "light"         ? "Light"
                                       : ids[i] == "high-contrast" ? "High Contrast"
                                                                   : ids[i];

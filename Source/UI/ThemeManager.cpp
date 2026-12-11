@@ -17,7 +17,7 @@ namespace sampleworks
 namespace
 {
     constexpr const char* kSettingsKey      = "display.theme";
-    constexpr const char* kDefaultThemeId   = "dark";
+    constexpr const char* kDefaultThemeId   = "two-colors";
 
     juce::String colourToHex(const juce::Colour& c)
     {
@@ -75,7 +75,7 @@ ThemeManager::ThemeManager()
 
 juce::StringArray ThemeManager::getAvailableIds() const
 {
-    juce::StringArray ids { "dark", "light", "high-contrast" };
+    juce::StringArray ids { "two-colors", "dark", "light", "high-contrast" };
     for (const auto& [id, _] : m_customThemes)
         ids.add(id);
     return ids;
@@ -106,7 +106,11 @@ void ThemeManager::reloadFromSettings()
 
 void ThemeManager::applyById(const juce::String& themeId)
 {
-    if (themeId == "light")
+    if (themeId == "two-colors")
+        m_current = BuiltInThemes::twoColors();
+    else if (themeId == "dark")
+        m_current = BuiltInThemes::dark();
+    else if (themeId == "light")
         m_current = BuiltInThemes::light();
     else if (themeId == "high-contrast")
         m_current = BuiltInThemes::highContrast();
@@ -116,7 +120,7 @@ void ThemeManager::applyById(const juce::String& themeId)
         if (it != m_customThemes.end())
             m_current = it->second;
         else
-            m_current = BuiltInThemes::dark();
+            m_current = BuiltInThemes::twoColors();
     }
 }
 
@@ -125,6 +129,7 @@ juce::String ThemeManager::themeToJson(const Theme& theme)
     auto root = std::make_unique<juce::DynamicObject>();
     root->setProperty("id",   theme.id);
     root->setProperty("name", theme.name);
+    root->setProperty("waveformPerChannel", theme.waveformPerChannel);
 
     auto tokens = std::make_unique<juce::DynamicObject>();
     colourField(*tokens, "background",         theme.background);
@@ -171,6 +176,7 @@ bool ThemeManager::themeFromJson(const juce::String& json, Theme& out, juce::Str
 
     out.id   = rootObj->getProperty("id").toString();
     out.name = rootObj->getProperty("name").toString();
+    out.waveformPerChannel = (bool) rootObj->getProperty("waveformPerChannel");
     if (out.id.isEmpty() || out.name.isEmpty())
     {
         errorOut = "Theme JSON missing required `id` or `name`";
@@ -240,7 +246,7 @@ bool ThemeManager::importCustomTheme(const juce::File& file, juce::String& error
         return false;
 
     // Reject ids that collide with built-ins so the user can't shadow them.
-    if (imported.id == "dark" || imported.id == "light" || imported.id == "high-contrast")
+    if (imported.id == "two-colors" || imported.id == "dark" || imported.id == "light" || imported.id == "high-contrast")
     {
         errorOut = "Theme id `" + imported.id + "` is reserved for built-ins";
         return false;

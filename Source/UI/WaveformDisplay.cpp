@@ -1265,14 +1265,11 @@ juce::Colour WaveformDisplay::getChannelWaveformColour(int channel) const
     if (override_.getARGB() != kNoOverride)
         return override_;
 
-    // A colour chosen in Settings (legacy single colour) still wins; the
-    // High Contrast theme keeps its own waveform colour for legibility.
-    // Otherwise each channel has its own colour, as in the Loop Editor.
-    const auto& theme = sampleworks::ThemeManager::getInstance().getCurrent();
-    if (Settings::getInstance().getSetting("display.waveformColor", "").toString().isNotEmpty()
-        || theme.id == "high-contrast")
-        return resolveGlobalWaveformColour();
-    return sampleworks::channelColour(channel);
+    // The Two Colors theme draws each channel in its own colour (as the Loop
+    // Editor does); other themes use one colour (Settings, else the theme's).
+    if (sampleworks::ThemeManager::getInstance().getCurrent().waveformPerChannel)
+        return sampleworks::channelColour(channel);
+    return resolveGlobalWaveformColour();
 }
 
 void WaveformDisplay::setChannelWaveformOverride(int channel, juce::Colour colour)

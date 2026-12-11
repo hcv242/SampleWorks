@@ -15,6 +15,16 @@ namespace sampleworks
 namespace BuiltInThemes
 {
 
+Theme twoColors()
+{
+    Theme t = dark();
+    t.id   = "two-colors";
+    t.name = "Two Colors";
+    t.waveformLine = juce::Colour(0xff5b8fe0);   // channel 1 colour (single-colour uses)
+    t.waveformPerChannel = true;
+    return t;
+}
+
 Theme dark()
 {
     Theme t;

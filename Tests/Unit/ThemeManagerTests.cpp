@@ -167,13 +167,14 @@ public:
             expect(tm.getCurrent().id == "dark");
         }
 
-        beginTest("reloadFromSettings falls back to dark on garbage value");
+        beginTest("reloadFromSettings falls back to the default (Two Colors) on garbage value");
         {
             ThemeRestorer guard;
             Settings::getInstance().setSetting("display.theme", "potato");
             sampleworks::ThemeManager::getInstance().reloadFromSettings();
-            expect(sampleworks::ThemeManager::getInstance().getCurrent().id == "dark",
-                   "garbage settings value → dark fallback");
+            expect(sampleworks::ThemeManager::getInstance().getCurrent().id == "two-colors",
+                   "garbage settings value → default (Two Colors) fallback");
+            expect(sampleworks::ThemeManager::getInstance().getCurrent().waveformPerChannel);
             // Restore the known good state.
             Settings::getInstance().setSetting("display.theme", "dark");
         }

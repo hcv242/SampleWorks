@@ -91,10 +91,17 @@ struct Theme
     juce::Colour warning;
     juce::Colour success;
     juce::Colour error;
+
+    // Waveform drawn with one colour per channel (blue left / mono, red
+    // right...) instead of waveformLine.
+    bool waveformPerChannel = false;
 };
 
 namespace BuiltInThemes
 {
+    /** Two Colors — Dark, with each channel in its own colour (the default). */
+    Theme twoColors();
+
     /** Dark — the existing visual identity, ported verbatim. */
     Theme dark();
 
