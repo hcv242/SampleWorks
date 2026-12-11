@@ -14,6 +14,7 @@
 */
 
 #include "ToolbarButton.h"
+#include "ToolbarIconButton.h"
 #include "../Commands/CommandIDs.h"
 #include "ThemeManager.h"
 
@@ -118,7 +119,9 @@ ToolbarButton::ToolbarButton(const ToolbarButtonConfig& config,
     }
 
     // Create button with icon
-    m_button = std::make_unique<juce::DrawableButton>(
+    // Same look as the transport buttons: background drawn in paint(), the
+    // icon at the shared toolbar size.
+    m_button = std::make_unique<ToolbarIconButton>(
         m_config.id, juce::DrawableButton::ImageFitted);
 
     updateIcon();
@@ -158,20 +161,10 @@ void ToolbarButton::paint(juce::Graphics& g)
     else if (m_config.type == ToolbarButtonType::COMMAND ||
              m_config.type == ToolbarButtonType::PLUGIN)
     {
-        // Draw hover/pressed background for command and plugin buttons
-        if (m_isPressed)
-        {
-            g.setColour(theme.accent);
-            g.fillRoundedRectangle(getLocalBounds().toFloat().reduced(1.0f), 4.0f);
-        }
-        else if (m_isHovered)
-        {
-            g.setColour(theme.selection);
-            g.fillRoundedRectangle(getLocalBounds().toFloat().reduced(1.0f), 4.0f);
-
-            g.setColour(theme.focus);
-            g.drawRoundedRectangle(getLocalBounds().toFloat().reduced(1.5f), 4.0f, 1.0f);
-        }
+        // The minimal button every toolbar button has (transport included).
+        if (m_button != nullptr)
+            sampleworks::drawToolbarButtonBackground(g, m_button->getBounds().toFloat(),
+                                                    m_isHovered, m_isPressed);
     }
     // Spacers are transparent - nothing to paint
 }

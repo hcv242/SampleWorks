@@ -17,19 +17,10 @@
 
 #include <juce_gui_basics/juce_gui_basics.h>
 #include "../Audio/AudioEngine.h"
+#include "ToolbarIconButton.h"
 
-/** A transport button: a minimal button background with its icon at the size
-    of the toolbar's other icons (JUCE's DrawableButton shrinks the icon to
-    half the button whenever it draws a background). */
-class TransportButton : public juce::DrawableButton
-{
-public:
-    using juce::DrawableButton::DrawableButton;
-    juce::Rectangle<float> getImageBounds() const override
-    {
-        return getLocalBounds().toFloat().reduced(4.0f, 5.0f);
-    }
-};
+/** Transport buttons use the shared toolbar button look. */
+using TransportButton = ToolbarIconButton;
 
 /**
  * Compact single-row transport controls designed for the customizable toolbar.

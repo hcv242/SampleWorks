@@ -268,10 +268,7 @@ void CompactTransport::paint(juce::Graphics& g)
     // Subtle panel background (matches the toolbar above for a seamless join)
     g.fillAll(theme.panel);
 
-    // Border on bottom only to separate from content below
-    g.setColour(theme.border);
-    g.drawLine(0.0f, static_cast<float>(getHeight() - 1),
-               static_cast<float>(getWidth()), static_cast<float>(getHeight() - 1), 1.0f);
+    // (No border of its own: it sits in the toolbar like the other buttons.)
 
     // Recording indicator: a filled red dot + "REC" badge at the right edge,
     // pulsing in step with the timer. Clearly distinct from idle (H11).
