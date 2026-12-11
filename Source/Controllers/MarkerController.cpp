@@ -157,79 +157,55 @@ void MarkerController::deleteSelectedMarker(Document* doc)
 
 void MarkerController::jumpToNextMarker(Document* doc)
 {
-    if (!doc)
-        return;
-
-    // C2: getCurrentPosition() returns SECONDS; marker positions are SAMPLES.
-    // Convert the playhead to samples for the search, then convert the chosen
-    // marker's sample position back to seconds for setPosition(seconds).
-    int64_t currentSample = doc->getBufferManager().timeToSample(
-        doc->getAudioEngine().getCurrentPosition());
-    int nextIndex = doc->getMarkerManager().getNextMarkerIndex(currentSample);
-
-    if (nextIndex < 0)
-    {
-        DBG("No marker found after current position");
-        return;
-    }
-
-    const Marker* marker = doc->getMarkerManager().getMarker(nextIndex);
-    if (!marker)
-    {
-        DBG("Invalid marker index");
-        return;
-    }
-
-    // Set playback position to marker (samples -> seconds)
-    doc->getAudioEngine().setPosition(
-        doc->getBufferManager().sampleToTime(marker->getPosition()));
-
-    // Select the marker
-    doc->getMarkerManager().setSelectedMarkerIndex(nextIndex);
-
-    DBG(juce::String::formatted(
-        "Jumped to marker '%s' at sample %lld",
-        marker->getName().toRawUTF8(),
-        marker->getPosition()
-    ));
+    jumpToMarker(doc, true);
 }
 
 void MarkerController::jumpToPreviousMarker(Document* doc)
 {
+    jumpToMarker(doc, false);
+}
+
+void MarkerController::jumpToMarker(Document* doc, bool forward)
+{
     if (!doc)
         return;
 
-    // C2: convert playhead seconds -> samples for the search; convert the
-    // chosen marker's sample position -> seconds for setPosition(seconds).
-    int64_t currentSample = doc->getBufferManager().timeToSample(
-        doc->getAudioEngine().getCurrentPosition());
-    int prevIndex = doc->getMarkerManager().getPreviousMarkerIndex(currentSample);
+    auto& engine = doc->getAudioEngine();
+    auto& waveform = doc->getWaveformDisplay();
+    auto& buffers = doc->getBufferManager();
+    auto& markers = doc->getMarkerManager();
 
-    if (prevIndex < 0)
-    {
-        DBG("No marker found before current position");
-        return;
-    }
+    // Search from where the user is: the playhead while playing, otherwise
+    // the edit cursor (where Play starts). Searching from the engine's
+    // position, and moving only that, left the visible cursor where it was,
+    // so Next / Previous Marker seemed to do nothing.
+    const bool playing = engine.isPlaying();
+    const double fromSeconds = playing ? engine.getCurrentPosition()
+                             : waveform.hasEditCursor() ? waveform.getEditCursorPosition()
+                                                        : waveform.getPlaybackPosition();
+    const int64_t fromSample = buffers.timeToSample(fromSeconds);
+    const int index = forward ? markers.getNextMarkerIndex(fromSample)
+                              : markers.getPreviousMarkerIndex(fromSample);
+    if (index < 0)
+        return;   // no marker in that direction
 
-    const Marker* marker = doc->getMarkerManager().getMarker(prevIndex);
+    const Marker* marker = markers.getMarker(index);
     if (!marker)
-    {
-        DBG("Invalid marker index");
         return;
-    }
+    const double markerSeconds = buffers.sampleToTime(marker->getPosition());
 
-    // Set playback position to marker (samples -> seconds)
-    doc->getAudioEngine().setPosition(
-        doc->getBufferManager().sampleToTime(marker->getPosition()));
+    // Move the cursor there (like the other navigation commands), and the
+    // playhead with it while playing.
+    waveform.clearSelection();
+    waveform.setEditCursor(markerSeconds);
+    engine.setPosition(markerSeconds);
 
-    // Select the marker
-    doc->getMarkerManager().setSelectedMarkerIndex(prevIndex);
+    // Bring it into view if it is off screen.
+    if (markerSeconds < waveform.getVisibleRangeStart() || markerSeconds > waveform.getVisibleRangeEnd())
+        waveform.centerViewOnCursor();
 
-    DBG(juce::String::formatted(
-        "Jumped to marker '%s' at sample %lld",
-        marker->getName().toRawUTF8(),
-        marker->getPosition()
-    ));
+    markers.setSelectedMarkerIndex(index);
+    doc->getMarkerDisplay().repaint();
 }
 
 void MarkerController::setupMarkerCallbacks(Document* doc)

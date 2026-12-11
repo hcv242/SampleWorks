@@ -58,6 +58,12 @@ public:
     void jumpToNextMarker(Document* doc);
     void jumpToPreviousMarker(Document* doc);
 
+private:
+    /** Next (@p forward) or previous marker from the cursor / playhead. */
+    void jumpToMarker(Document* doc, bool forward);
+
+public:
+
     //==========================================================================
     // Marker-Region Conversion
 
