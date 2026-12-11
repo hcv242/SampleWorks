@@ -1039,16 +1039,23 @@ void LoopEditorDialog::autoFind()
     }
     else
     {
-        // Search the current loop, or (loop off) the second half of the kept
-        // audio: past the attack, where a sustain loop belongs.
-        int64 from = m_state.loopStart, to = m_state.loopEnd;
-        if (!m_state.loopOn)
-        {
-            from = m_state.sampleStart + (m_state.sampleEnd - m_state.sampleStart) / 2;
-            to = m_state.sampleEnd;
-        }
+        // Search around the current loop (one loop length either side) for a
+        // loop of a similar length -- half to three times it -- or, with the
+        // loop off, the second half of the kept audio (past the attack, where
+        // a sustain loop belongs). Searching only inside a short loop (a few
+        // cycles) left nothing to choose from.
         LoopRecipe recipe;
         recipe.autoFindEnabled = true;
+        int64 from = m_state.sampleStart + (m_state.sampleEnd - m_state.sampleStart) / 2;
+        int64 to = m_state.sampleEnd;
+        if (m_state.loopOn)
+        {
+            const int64 len = m_state.loopLength();
+            from = juce::jmax(m_state.sampleStart, m_state.loopStart - len);
+            to = juce::jmin(m_state.sampleEnd, m_state.loopEnd + len);
+            recipe.autoFindMinLengthPercent = (float) juce::jlimit(
+                1.0, 99.0, 100.0 * 0.5 * (double) len / (double) juce::jmax<int64>(1, to - from));
+        }
         juce::MouseCursor::showWaitCursor();
         m_candidates = LoopFinder::findCandidates(m_source, sr, from, to, recipe);
         juce::MouseCursor::hideWaitCursor();

@@ -403,8 +403,12 @@ private:
         expect(LoopFinder::findCandidates(empty, kRate, 0, 100, recipe).empty());
 
         auto buffer = makeTone(1.0);
-        expect(LoopFinder::findCandidates(buffer, kRate, 100, 900, recipe).empty(),
-               "Selection shorter than two match windows gives no candidates");
+        expect(LoopFinder::findCandidates(buffer, kRate, 100, 120, recipe).empty(),
+               "A selection too short to compare (20 samples) gives no candidates");
+        // A short selection of a few cycles still finds loops: the match
+        // window shrinks to fit (it used to need 60 ms of selection).
+        expect(!LoopFinder::findCandidates(buffer, kRate, 100, 900, recipe).empty(),
+               "A selection of a few cycles finds a loop");
         expect(LoopFinder::findCandidates(buffer, kRate, 5000, 1000, recipe).empty(),
                "Reversed selection gives no candidates");
 

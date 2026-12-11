@@ -126,8 +126,12 @@ std::vector<LoopCandidate> LoopFinder::findCandidates(
     selectionEnd = juce::jlimit<int64_t>(0, numSamples, selectionEnd);
     const int64_t selLen = selectionEnd - selectionStart;
 
-    // Match window: audio compared around each candidate point.
-    const int64_t window = std::max<int64_t>(16, msToSamples(recipe.autoFindMatchWindowMs, sampleRate));
+    // Match window: audio compared around each candidate point. Never more
+    // than a quarter of the search area, so short loops (a few cycles of a
+    // note) can be searched: with a fixed 30 ms window a search area under
+    // 60 ms was rejected outright.
+    const int64_t window = std::max<int64_t>(
+        16, std::min<int64_t>(msToSamples(recipe.autoFindMatchWindowMs, sampleRate), selLen / 4));
     const int64_t halfWindow = window / 2;
 
     const float minPercent = juce::jlimit(1.0f, 99.0f, recipe.autoFindMinLengthPercent);
