@@ -282,16 +282,9 @@ void SettingsPanel::loadSettings()
     auto& settings = Settings::getInstance();
 
     // Load display settings
-    // Waveform colour: per channel unless a single colour was really chosen.
-    // ("ff00ff00" is this panel's old default, saved by every OK whether or
-    // not it was changed -- not a choice.)
-    const auto waveformRaw = settings.getSetting("display.waveformColor", "").toString();
-    const bool perChannel = waveformRaw.isEmpty() || waveformRaw == "ff00ff00";
-    m_channelColoursToggle.setToggleState(perChannel, juce::dontSendNotification);
-    m_waveformColorSelector.setCurrentColour(perChannel ? juce::Colours::green
-                                                        : juce::Colour::fromString(waveformRaw),
-                                             juce::dontSendNotification);
-    m_waveformColorSelector.setEnabled(! perChannel);
+    juce::Colour waveformColor = juce::Colour::fromString(
+        settings.getSetting("display.waveformColor", "ff00ff00").toString());
+    m_waveformColorSelector.setCurrentColour(waveformColor, juce::dontSendNotification);
 
     juce::Colour selectionColor = juce::Colour::fromString(
         settings.getSetting("display.selectionColor", "8800ff00").toString());
@@ -320,12 +313,8 @@ void SettingsPanel::saveSettings()
     auto& settings = Settings::getInstance();
 
     // Save display settings
-    // Only save a single waveform colour when one is chosen; otherwise clear
-    // it so each channel keeps its own colour.
-    if (m_channelColoursToggle.getToggleState())
-        settings.setSetting("display.waveformColor", "");
-    else
-        settings.setSetting("display.waveformColor", m_waveformColorSelector.getCurrentColour().toString());
+    juce::Colour waveformColor = m_waveformColorSelector.getCurrentColour();
+    settings.setSetting("display.waveformColor", waveformColor.toString());
 
     juce::Colour selectionColor = m_selectionColorSelector.getCurrentColour();
     settings.setSetting("display.selectionColor", selectionColor.toString());
@@ -407,13 +396,11 @@ public:
     DisplaySettingsTab(juce::Label& themeLabel, juce::ComboBox& themeCombo,
                        juce::Label& themeNoteLabel,
                        juce::TextButton& importButton, juce::TextButton& exportButton,
-                       juce::Label& waveformLabel, juce::ToggleButton& channelColoursToggle,
-                       juce::ColourSelector& waveformSelector,
+                       juce::Label& waveformLabel, juce::ColourSelector& waveformSelector,
                        juce::Label& selectionLabel, juce::ColourSelector& selectionSelector)
         : m_themeLabel(themeLabel), m_themeCombo(themeCombo), m_themeNote(themeNoteLabel),
           m_importButton(importButton), m_exportButton(exportButton),
-          m_waveformLabel(waveformLabel), m_channelColoursToggle(channelColoursToggle),
-          m_waveformSelector(waveformSelector),
+          m_waveformLabel(waveformLabel), m_waveformSelector(waveformSelector),
           m_selectionLabel(selectionLabel), m_selectionSelector(selectionSelector)
     {
         addAndMakeVisible(m_themeLabel);
@@ -422,7 +409,6 @@ public:
         addAndMakeVisible(m_importButton);
         addAndMakeVisible(m_exportButton);
         addAndMakeVisible(m_waveformLabel);
-        addAndMakeVisible(m_channelColoursToggle);
         addAndMakeVisible(m_waveformSelector);
         addAndMakeVisible(m_selectionLabel);
         addAndMakeVisible(m_selectionSelector);
@@ -445,9 +431,7 @@ public:
 
         // Waveform color section
         auto waveformSection = bounds.removeFromTop(200);
-        auto waveformTitle = waveformSection.removeFromTop(25);
-        m_waveformLabel.setBounds(waveformTitle.removeFromLeft(140));
-        m_channelColoursToggle.setBounds(waveformTitle);
+        m_waveformLabel.setBounds(waveformSection.removeFromTop(25));
         m_waveformSelector.setBounds(waveformSection.reduced(0, 5));
 
         bounds.removeFromTop(10);
@@ -465,7 +449,6 @@ private:
     juce::TextButton& m_importButton;
     juce::TextButton& m_exportButton;
     juce::Label& m_waveformLabel;
-    juce::ToggleButton& m_channelColoursToggle;
     juce::ColourSelector& m_waveformSelector;
     juce::Label& m_selectionLabel;
     juce::ColourSelector& m_selectionSelector;
@@ -559,12 +542,6 @@ juce::Component* SettingsPanel::createDisplaySettingsTab()
     m_waveformColorLabel.setText("Waveform Color:", juce::dontSendNotification);
 
     m_waveformColorSelector.setCurrentColour(juce::Colours::green, juce::dontSendNotification);
-    m_channelColoursToggle.setTooltip("Blue for left / mono, red for right, as in the Loop Editor. "
-                                      "Untick to use one colour, chosen below");
-    m_channelColoursToggle.onClick = [this]
-    {
-        m_waveformColorSelector.setEnabled(! m_channelColoursToggle.getToggleState());
-    };
 
     // Selection color
     m_selectionColorLabel.setText("Selection Color:", juce::dontSendNotification);
@@ -575,8 +552,7 @@ juce::Component* SettingsPanel::createDisplaySettingsTab()
 
     auto* container = new DisplaySettingsTab(m_themeLabel, m_themeCombo, m_themeNoteLabel,
                                              m_themeImportButton, m_themeExportButton,
-                                             m_waveformColorLabel, m_channelColoursToggle,
-                                             m_waveformColorSelector,
+                                             m_waveformColorLabel, m_waveformColorSelector,
                                              m_selectionColorLabel, m_selectionColorSelector);
     container->setSize(650, 480);
     return container;
