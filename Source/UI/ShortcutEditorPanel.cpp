@@ -912,7 +912,7 @@ juce::String ShortcutEditorPanel::getCommandName(juce::CommandID commandID)
 
         // Tab Operations
         case CommandIDs::tabClose: return "Close Tab";
-        case CommandIDs::tabCloseAll: return "Close All Tabs";
+        case CommandIDs::tabCloseAll: return "Close All";
         case CommandIDs::tabNext: return "Next Tab";
         case CommandIDs::tabPrevious: return "Previous Tab";
         case CommandIDs::tabSelect1: return "Jump to Tab 1";
