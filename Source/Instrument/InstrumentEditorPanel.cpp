@@ -48,7 +48,7 @@ namespace
         const int index = juce::jmax(0, groups.indexOf(group));
         if (index < 4)
             return sampleworks::channelColour(index);
-        return juce::Colour::fromHSV(std::fmod(0.13f + index * 0.381966f, 1.0f), 0.55f, 0.85f, 1.0f);
+        return juce::Colour::fromHSV(std::fmod(0.13f + (float) index * 0.381966f, 1.0f), 0.55f, 0.85f, 1.0f);
     }
 }
 
@@ -119,12 +119,12 @@ public:
                 g.setColour(isSelected ? t.text : c);
                 g.fillPath(tri);
             }
-            if (r.getWidth() > 40 && r.getHeight() > 14 * (layer + 1))
+            if (r.getWidth() > 40 && r.getHeight() > (float) (14 * (layer + 1)))
             {
                 g.setColour(t.text.withAlpha(isSelected ? 1.0f : 0.75f));
                 g.setFont(11.0f);
                 g.drawText(z.name + (z.roundRobin > 0 ? "  (RR " + juce::String(z.roundRobin) + ")" : juce::String()),
-                           r.reduced(4, 2).withTrimmedTop(13.0f * layer).withHeight(13.0f).toNearestInt(),
+                           r.reduced(4, 2).withTrimmedTop(13.0f * (float) layer).withHeight(13.0f).toNearestInt(),
                            juce::Justification::topLeft, true);
             }
         };
@@ -205,8 +205,8 @@ public:
         }
         if (selected < 0 || m_mode == Mode::none)
             return;
-        const int dk = juce::roundToInt(e.getDistanceFromDragStartX() / keyWidth());
-        const int dv = -juce::roundToInt(e.getDistanceFromDragStartY() / velHeight());
+        const int dk = juce::roundToInt((float) e.getDistanceFromDragStartX() / keyWidth());
+        const int dv = -juce::roundToInt((float) e.getDistanceFromDragStartY() / velHeight());
         auto z = m_dragStart;
         switch (m_mode)
         {
@@ -285,10 +285,10 @@ private:
 
     juce::Rectangle<int> mapArea() const { return getLocalBounds().withTrimmedLeft(kGutter).withTrimmedBottom(kKeyboardHeight + 4).reduced(0, 6); }
     juce::Rectangle<int> keyboardArea() const { return getLocalBounds().withTrimmedLeft(kGutter).removeFromBottom(kKeyboardHeight); }
-    float keyWidth() const { return mapArea().getWidth() / 128.0f; }
-    float velHeight() const { return mapArea().getHeight() / 127.0f; }
-    float noteToX(int note) const { return (float) mapArea().getX() + note * keyWidth(); }
-    float velToY(int vel) const { return (float) mapArea().getBottom() - vel * velHeight(); }
+    float keyWidth() const { return (float) mapArea().getWidth() / 128.0f; }
+    float velHeight() const { return (float) mapArea().getHeight() / 127.0f; }
+    float noteToX(int note) const { return (float) mapArea().getX() + (float) note * keyWidth(); }
+    float velToY(int vel) const { return (float) mapArea().getBottom() - (float) vel * velHeight(); }
 
     juce::Rectangle<float> zoneRect(const Zone& z) const
     {
@@ -299,9 +299,9 @@ private:
     void playNoteAt(juce::Point<float> p)
     {
         const auto kb = keyboardArea();
-        const int note = juce::jlimit(0, 127, (int) ((p.x - kb.getX()) / keyWidth()));
+        const int note = juce::jlimit(0, 127, (int) ((p.x - (float) kb.getX()) / keyWidth()));
         // Lower on the key plays louder
-        const int velocity = juce::jlimit(1, 127, juce::roundToInt(20 + 107 * (p.y - kb.getY()) / (float) kb.getHeight()));
+        const int velocity = juce::jlimit(1, 127, juce::roundToInt(20.0f + 107.0f * (p.y - (float) kb.getY()) / (float) kb.getHeight()));
         if (note == m_mouseNote)
             return;
         if (m_mouseNote >= 0)
@@ -724,10 +724,10 @@ private:
                     return;
                 if (! file.hasFileExtension(ext))
                     file = file.withFileExtension(ext);
-                const auto result = saveInstrument(m_instrument, file);
-                if (result.failed())
+                const auto saved = saveInstrument(m_instrument, file);
+                if (saved.failed())
                     juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::WarningIcon,
-                                                           "Could not save the instrument", result.getErrorMessage());
+                                                           "Could not save the instrument", saved.getErrorMessage());
                 else
                     m_status.setText("Saved " + file.getFileName(), juce::dontSendNotification);
             });

@@ -179,7 +179,7 @@ void SamplerEngine::startNote(int note, int velocity)
                                        [](const Voice& a, const Voice& b) { return a.age < b.age; });
 
         const double semitones = note - z.root + z.tuneCents / 100.0;
-        const float gain = juce::Decibels::decibelsToGain((float) z.volumeDb) * (velocity / 127.0f);
+        const float gain = juce::Decibels::decibelsToGain((float) z.volumeDb) * ((float) velocity / 127.0f);
         const float pan = (float) juce::jlimit(-1.0, 1.0, z.pan);
         voice->active = true;
         voice->note = note;
