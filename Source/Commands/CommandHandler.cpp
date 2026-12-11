@@ -14,6 +14,7 @@
 */
 
 #include "CommandHandler.h"
+#include "../Plugins/PluginManager.h"
 #include "CommandIDs.h"
 #include "../MainComponent.h"
 #include "../Utils/Document.h"
@@ -863,11 +864,46 @@ bool CommandHandler::performCommand(MainComponent& mc,
 
         case CommandIDs::pluginApplyChain:
             if (!doc) return false;
+            // Always active (a disabled toolbar button gave no feedback at
+            // all): with nothing in the chain, say so and offer to open it.
+            if (doc->getAudioEngine().getPluginChain().isEmpty())
+            {
+                auto* manager = &mc.getCommandManager();
+                juce::AlertWindow::showOkCancelBox(
+                    juce::MessageBoxIconType::InfoIcon, "Apply Plugin Chain",
+                    "The plugin chain is empty. Add plugins to the chain first, then apply it "
+                    "to the selection (or the whole file).",
+                    "Open Plugin Chain", "Cancel", nullptr,
+                    juce::ModalCallbackFunction::create([manager](int result)
+                    {
+                        if (result == 1)
+                            manager->invokeDirectly(CommandIDs::pluginShowChain, false);
+                    }));
+                return true;
+            }
             mc.m_dspController.applyPluginChainToSelection(doc);
             return true;
 
         case CommandIDs::pluginOffline:
             if (!doc) return false;
+            // No plugins known yet (SampleWorks keeps its own plugin list, so
+            // it starts empty until a scan): offer the scan instead of doing
+            // nothing.
+            if (PluginManager::getInstance().getAvailablePlugins().isEmpty())
+            {
+                auto* manager = &mc.getCommandManager();
+                juce::AlertWindow::showOkCancelBox(
+                    juce::MessageBoxIconType::InfoIcon, "Offline Plugin",
+                    "No plugins have been found yet. SampleWorks needs to scan your VST3 and "
+                    "Audio Unit plugins once; after that they are listed here.",
+                    "Scan for Plugins", "Cancel", nullptr,
+                    juce::ModalCallbackFunction::create([manager](int result)
+                    {
+                        if (result == 1)
+                            manager->invokeDirectly(CommandIDs::pluginRescan, false);
+                    }));
+                return true;
+            }
             mc.m_dspController.showOfflinePluginDialog(doc, &mc);
             return true;
 

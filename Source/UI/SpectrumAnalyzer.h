@@ -147,6 +147,7 @@ private:
     // FFT input/output buffers (protected by spin lock for thread safety)
     std::array<float, MAX_FFT_SIZE * 2> m_fftData; // Input data (time domain) + output (frequency domain)
     std::array<float, MAX_FFT_SIZE> m_scopeData;   // Visualisation data for UI thread
+    int m_ticksWithoutAudio = 0;                    // timer ticks since the last FFT block
     std::array<float, MAX_FFT_SIZE> m_peakHold;    // Peak hold values
 
     int m_fifoIndex;                               // Current write position in FIFO

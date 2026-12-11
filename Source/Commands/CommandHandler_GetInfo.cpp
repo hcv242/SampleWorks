@@ -1003,8 +1003,8 @@ void CommandHandler::getCommandInfo(juce::CommandID commandID,
                 result.setInfo("Apply Plugin Chain", "Apply plugin chain to selection (offline)", "Plugins", 0);
                 if (keyPress.isValid())
                     result.addDefaultKeypress(keyPress.getKeyCode(), keyPress.getModifiers());
-                result.setActive(doc && doc->getAudioEngine().isFileLoaded() &&
-                                !doc->getAudioEngine().getPluginChain().isEmpty());
+                // Active with an empty chain too: it then explains what to do.
+                result.setActive(doc && doc->getAudioEngine().isFileLoaded());
                 break;
 
             case CommandIDs::pluginOffline:
@@ -1015,8 +1015,8 @@ void CommandHandler::getCommandInfo(juce::CommandID commandID,
                     // Ctrl+Shift+O fallback (Cmd+Shift+O is processFadeOut — avoid that
                     // collision; matches the Default.json binding for pluginOffline).
                     result.addDefaultKeypress('o', juce::ModifierKeys::ctrlModifier | juce::ModifierKeys::shiftModifier);
-                result.setActive(doc && doc->getAudioEngine().isFileLoaded() &&
-                                !PluginManager::getInstance().getAvailablePlugins().isEmpty());
+                // Active before any scan too: it then offers the scan.
+                result.setActive(doc && doc->getAudioEngine().isFileLoaded());
                 break;
 
             case CommandIDs::pluginBypassAll:

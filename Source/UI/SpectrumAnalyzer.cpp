@@ -71,7 +71,7 @@ SpectrumAnalyzer::SpectrumAnalyzer()
 
     // Initialize buffers
     m_fftData.fill(0.0f);
-    m_scopeData.fill(0.0f);
+    m_scopeData.fill(m_minDB);   // silence = the bottom of the scale (0 dB filled the whole graph)
     m_peakHold.fill(m_minDB);
 
     for (int i = 0; i < MAX_FFT_SIZE; ++i)
@@ -183,7 +183,7 @@ void SpectrumAnalyzer::pushAudioData(const float* buffer, int numSamples)
 void SpectrumAnalyzer::reset()
 {
     m_fftData.fill(0.0f);
-    m_scopeData.fill(0.0f);
+    m_scopeData.fill(m_minDB);   // silence = the bottom of the scale (0 dB filled the whole graph)
     m_peakHold.fill(m_minDB);
     m_fifoIndex = 0;
     m_nextFFTBlockReady.store(false);
@@ -219,7 +219,24 @@ void SpectrumAnalyzer::timerCallback()
     {
         processFFT();
         m_nextFFTBlockReady.store(false);
+        m_ticksWithoutAudio = 0;
         repaint();
+    }
+    else if (++m_ticksWithoutAudio > 5)
+    {
+        // No audio arriving (playback stopped): let the curve fall to the
+        // floor instead of freezing on the last frame.
+        bool falling = false;
+        for (auto& v : m_scopeData)
+        {
+            if (v > m_minDB)
+            {
+                v = juce::jmax(m_minDB, v - 3.0f);
+                falling = true;
+            }
+        }
+        if (falling)
+            repaint();
     }
 
     // Update peak hold timers
