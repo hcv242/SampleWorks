@@ -625,10 +625,14 @@ target_sources(SampleWorks PRIVATE
     Source/Utils/InstrumentImporter.h
     Source/Utils/InstrumentReaders.cpp
     Source/Utils/InstrumentReaders.h
+    Source/Utils/InstrumentReadersMore.cpp
+    Source/Utils/InstrumentReadersMore.h
     Source/Instrument/InstrumentModel.cpp
     Source/Instrument/InstrumentModel.h
     Source/Instrument/InstrumentWriters.cpp
     Source/Instrument/InstrumentWriters.h
+    Source/Instrument/InstrumentWritersMore.cpp
+    Source/Instrument/InstrumentWritersMore.h
     Source/Instrument/AbletonTemplates.h
     Source/Instrument/SamplerEngine.cpp
     Source/Instrument/SamplerEngine.h
@@ -1107,10 +1111,14 @@ if(SAMPLEWORKS_BUILD_TESTS)
         Source/Utils/InstrumentImporter.h
         Source/Utils/InstrumentReaders.cpp
         Source/Utils/InstrumentReaders.h
+        Source/Utils/InstrumentReadersMore.cpp
+        Source/Utils/InstrumentReadersMore.h
         Source/Instrument/InstrumentModel.cpp
         Source/Instrument/InstrumentModel.h
         Source/Instrument/InstrumentWriters.cpp
         Source/Instrument/InstrumentWriters.h
+        Source/Instrument/InstrumentWritersMore.cpp
+        Source/Instrument/InstrumentWritersMore.h
         Source/Instrument/AbletonTemplates.h
         Source/Instrument/SamplerEngine.cpp
         Source/Instrument/SamplerEngine.h

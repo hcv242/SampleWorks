@@ -60,11 +60,14 @@ struct Instrument
 
 /** Formats an instrument can be saved in (file extension without dot). */
 juce::StringArray savableFormats();
-juce::String formatDescription(const juce::String& extension);
+juce::String formatDescription(const juce::String& format);
+/** The file extension (no dot) a format is saved with. */
+juce::String formatExtension(const juce::String& format);
 
 /** Saves `instrument` as `destination` (the format follows its extension).
     Samples are written next to it in "<name> samples" where the format keeps
     them outside the file. */
-juce::Result saveInstrument(const Instrument& instrument, const juce::File& destination);
+juce::Result saveInstrument(const Instrument& instrument, const juce::File& destination,
+                            const juce::String& format = {});
 
 } // namespace sampleworks::instrument

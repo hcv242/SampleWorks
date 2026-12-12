@@ -735,12 +735,13 @@ private:
         juce::PopupMenu menu;
         const auto formats = savableFormats();
         for (int i = 0; i < formats.size(); ++i)
-            menu.addItem(i + 1, formatDescription(formats[i]) + " (." + formats[i] + ")");
+            menu.addItem(i + 1, formatDescription(formats[i]) + " (." + formatExtension(formats[i]) + ")");
         menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&m_saveAs), [this, formats](int result)
         {
             if (result <= 0)
                 return;
-            const auto ext = formats[result - 1];
+            const auto format = formats[result - 1];
+            const auto ext = formatExtension(format);
             auto name = m_instrument.name.isNotEmpty() ? m_instrument.name : juce::String("Instrument");
             // Next to the samples, unless they are the temporary ones extracted
             // from an instrument: then the folder last opened from
@@ -749,17 +750,17 @@ private:
                              : m_instrument.zones.front().sample.getParentDirectory().getParentDirectory();
             if (! start.isDirectory())
                 start = juce::File::getSpecialLocation(juce::File::userDocumentsDirectory);
-            m_chooser = std::make_unique<juce::FileChooser>("Save instrument as " + formatDescription(ext),
+            m_chooser = std::make_unique<juce::FileChooser>("Save instrument as " + formatDescription(format),
                                                             start.getChildFile(name + "." + ext), "*." + ext);
             m_chooser->launchAsync(juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting,
-                                   [this, ext](const juce::FileChooser& fc)
+                                   [this, ext, format](const juce::FileChooser& fc)
             {
                 auto file = fc.getResult();
                 if (file == juce::File())
                     return;
                 if (! file.hasFileExtension(ext))
                     file = file.withFileExtension(ext);
-                const auto saved = saveInstrument(m_instrument, file);
+                const auto saved = saveInstrument(m_instrument, file, format);
                 if (saved.failed())
                     juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::WarningIcon,
                                                            "Could not save the instrument", saved.getErrorMessage());

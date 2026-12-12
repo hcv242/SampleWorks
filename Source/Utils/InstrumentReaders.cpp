@@ -1086,6 +1086,34 @@ namespace
     }
 }
 
+bool loadAudioFile(const juce::File& file, ExtractedSample& sample)
+{
+    std::unique_ptr<juce::AudioFormatReader> reader(sampleFormats().createReaderFor(file));
+    if (reader == nullptr)
+        return false;
+    // The smpl pitch fraction, in cents above the root note
+    const auto fraction = reader->metadataValues["MidiPitchFraction"];
+    if (! loadSample(std::move(reader), sample))
+        return false;
+    sample.fineTuneCents = juce::roundToInt((double) (juce::uint32) fraction.getLargeIntValue() / 4294967296.0 * 100.0);
+    return true;
+}
+
+bool loadAudioData(juce::MemoryBlock data, ExtractedSample& sample)
+{
+    if (data.isEmpty())
+        return false;
+    std::unique_ptr<juce::AudioFormatReader> reader(sampleFormats().createReaderFor(
+        std::make_unique<juce::MemoryInputStream>(std::move(data))));
+    if (reader == nullptr)
+        return false;
+    const auto fraction = reader->metadataValues["MidiPitchFraction"];
+    if (! loadSample(std::move(reader), sample))
+        return false;
+    sample.fineTuneCents = juce::roundToInt((double) (juce::uint32) fraction.getLargeIntValue() / 4294967296.0 * 100.0);
+    return true;
+}
+
 //==============================================================================
 // SFZ
 
@@ -2523,7 +2551,8 @@ juce::Result readAkaiProgram(const juce::File& file, const SampleSink& sink, con
 juce::StringArray supportedExtensions()
 {
     return { "gig", "dls", "sf2", "sfz", "adv", "adg", "multisample", "akp", "akm",
-             "e4b", "e3b", "e3x", "esi", "exb", "ebl", "iso", "img", "hda" };
+             "e4b", "e3b", "e3x", "esi", "exb", "ebl", "iso", "img", "hda",
+             "dspreset", "dslibrary", "talsmpl", "xml", "zbp", "zbb" };
 }
 
 juce::Result readInstrument(const juce::File& file, const SampleSink& sink, const ProgressCallback& progress)
@@ -2535,6 +2564,17 @@ juce::Result readInstrument(const juce::File& file, const SampleSink& sink, cons
     if (file.hasFileExtension("multisample"))  return readBitwig(file, sink, progress);
     if (file.hasFileExtension("akp;akm"))      return readAkaiProgram(file, sink, progress);
     if (file.hasFileExtension("e4b;e3b;e3x;esi;exb;ebl")) return readEmu(file, sink, progress);
+    if (file.hasFileExtension("dspreset;dslibrary")) return readDecentSampler(file, sink, progress);
+    if (file.hasFileExtension("talsmpl"))      return readTalSampler(file, sink, progress);
+    if (file.hasFileExtension("zbp;zbb"))      return readBliss(file, sink, progress);
+    if (file.hasFileExtension("xml"))
+    {
+        // A 1010music preset (<document>) or a Deluge synth or kit
+        const auto head = file.loadFileAsString().substring(0, 4096);
+        if (head.contains("<document") && head.contains("<session"))
+            return readBlackbox(file, sink, progress);
+        return readDeluge(file, sink, progress);
+    }
     if (file.hasFileExtension("iso;img;hda"))
     {
         // Disk images: E-mu (EMU3 filesystem) or Akai S1000/S3000

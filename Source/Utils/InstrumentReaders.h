@@ -98,6 +98,23 @@ bool decompressGig(const juce::uint8* data, size_t size, int channels, int bitsP
     smpl chunk (16 or 24 bit, matching the source). */
 juce::Result writeSampleAsWav(const ExtractedSample& sample, const juce::File& destination);
 
+/** Reads an audio file (WAV, AIFF, FLAC...) or its bytes into `sample`, with
+    the root note and loop the file carries; fineTuneCents is the smpl pitch
+    fraction (cents above the root). */
+bool loadAudioFile(const juce::File& file, ExtractedSample& sample);
+bool loadAudioData(juce::MemoryBlock data, ExtractedSample& sample);
+
+// Readers of InstrumentReadersMore.cpp (ports of ConvertWithMoss as above)
+juce::Result readDecentSampler(const juce::File& file, const SampleSink& sink, const ProgressCallback& progress);
+juce::Result readTalSampler(const juce::File& file, const SampleSink& sink, const ProgressCallback& progress);
+juce::Result readBlackbox(const juce::File& file, const SampleSink& sink, const ProgressCallback& progress);
+juce::Result readDeluge(const juce::File& file, const SampleSink& sink, const ProgressCallback& progress);
+juce::Result readBliss(const juce::File& file, const SampleSink& sink, const ProgressCallback& progress);
+
+/** A note given as a MIDI number or a name with sharps or flats (C3 = 60);
+    -1 if it is neither. */
+int parseNoteC3(const juce::String& text);
+
 /** Note name or number as used by SFZ ("c4" = 60, "f#3", "60"); -1 if not one. */
 int parseSfzNote(const juce::String& text);
 

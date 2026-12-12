@@ -55,16 +55,21 @@ juce::StringArray savableFormats()
     return writers::extensions();
 }
 
-juce::String formatDescription(const juce::String& extension)
+juce::String formatDescription(const juce::String& format)
 {
-    return writers::description(extension);
+    return writers::description(format);
 }
 
-juce::Result saveInstrument(const Instrument& instrument, const juce::File& destination)
+juce::String formatExtension(const juce::String& format)
+{
+    return writers::fileExtension(format);
+}
+
+juce::Result saveInstrument(const Instrument& instrument, const juce::File& destination, const juce::String& format)
 {
     if (instrument.zones.empty())
         return juce::Result::fail("The instrument has no zones.");
-    return writers::write(instrument, destination);
+    return writers::write(instrument, destination, format);
 }
 
 } // namespace sampleworks::instrument

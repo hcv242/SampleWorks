@@ -28,35 +28,26 @@ juce::String safeName(const juce::String& name)
     return s.isEmpty() ? juce::String("Instrument") : s.substring(0, 100);
 }
 
-namespace
+namespace detail
 {
-    /** The distinct sample files of the zones, each with a unique file name. */
-    struct SampleSet
+    SampleSet::SampleSet(const Instrument& instrument)
     {
-        std::vector<juce::File> files;
-        std::vector<juce::String> names;   // unique file names (with extension)
-        std::map<juce::String, size_t> indexOf;
-
-        explicit SampleSet(const Instrument& instrument)
+        std::map<juce::String, int> used;
+        for (auto& z : instrument.zones)
         {
-            std::map<juce::String, int> used;
-            for (auto& z : instrument.zones)
-            {
-                const auto key = z.sample.getFullPathName();
-                if (indexOf.count(key) != 0)
-                    continue;
-                auto name = safeName(z.sample.getFileNameWithoutExtension());
-                auto unique = name;
-                for (int n = 2; used.count(unique.toLowerCase()) != 0; ++n)
-                    unique = name + " " + juce::String(n);
-                used[unique.toLowerCase()] = 1;
-                indexOf[key] = files.size();
-                files.push_back(z.sample);
-                names.push_back(unique + z.sample.getFileExtension());
-            }
+            const auto key = z.sample.getFullPathName();
+            if (indexOf.count(key) != 0)
+                continue;
+            auto name = safeName(z.sample.getFileNameWithoutExtension());
+            auto unique = name;
+            for (int n = 2; used.count(unique.toLowerCase()) != 0; ++n)
+                unique = name + " " + juce::String(n);
+            used[unique.toLowerCase()] = 1;
+            indexOf[key] = files.size();
+            files.push_back(z.sample);
+            names.push_back(unique + z.sample.getFileExtension());
         }
-        const juce::String& nameOf(const Zone& z) const { return names[indexOf.at(z.sample.getFullPathName())]; }
-    };
+    }
 
     juce::Result copySamples(const SampleSet& set, const juce::File& folder)
     {
@@ -83,6 +74,8 @@ namespace
         return r != nullptr ? r->lengthInSamples : 0;
     }
 }
+
+using namespace detail;
 
 //==============================================================================
 // SFZ
@@ -790,28 +783,49 @@ juce::Result writeAbleton(const Instrument& instrument, const juce::File& destin
 
 juce::StringArray extensions()
 {
-    return { "sfz", "sf2", "dls", "akp", "adv", "multisample" };
+    // Format identifiers: the extension, except for formats sharing one
+    return { "sfz", "sf2", "dls", "akp", "adv", "multisample", "dspreset", "talsmpl", "zbp", "deluge", "blackbox" };
 }
 
-juce::String description(const juce::String& extension)
+juce::String fileExtension(const juce::String& format)
 {
-    if (extension == "sfz") return "SFZ";
-    if (extension == "sf2") return "SoundFont 2 (no round robin)";
-    if (extension == "dls") return "DLS (no pan, no round robin)";
-    if (extension == "akp") return "Akai S5000/S6000 program (no round robin)";
-    if (extension == "adv") return "Ableton Sampler (no round robin)";
-    if (extension == "multisample") return "Bitwig multisample (no pan)";
-    return extension.toUpperCase();
+    if (format == "deluge" || format == "blackbox")
+        return "xml";
+    return format;
 }
 
-juce::Result write(const Instrument& instrument, const juce::File& destination)
+juce::String description(const juce::String& format)
 {
-    if (destination.hasFileExtension("sfz"))         return writeSfz(instrument, destination);
-    if (destination.hasFileExtension("multisample")) return writeBitwig(instrument, destination);
-    if (destination.hasFileExtension("sf2"))         return writeSf2(instrument, destination);
-    if (destination.hasFileExtension("dls"))         return writeDls(instrument, destination);
-    if (destination.hasFileExtension("akp"))         return writeAkp(instrument, destination);
-    if (destination.hasFileExtension("adv"))         return writeAbleton(instrument, destination);
+    if (format == "sfz") return "SFZ";
+    if (format == "sf2") return "SoundFont 2 (no round robin)";
+    if (format == "dls") return "DLS (no pan, no round robin)";
+    if (format == "akp") return "Akai S5000/S6000 program (no round robin)";
+    if (format == "adv") return "Ableton Sampler (no round robin)";
+    if (format == "multisample") return "Bitwig multisample (no pan)";
+    if (format == "dspreset") return "DecentSampler";
+    if (format == "talsmpl") return "TAL-Sampler (4 groups, no round robin)";
+    if (format == "zbp") return "Bliss";
+    if (format == "deluge") return "Synthstrom Deluge synth (one layer, no round robin)";
+    if (format == "blackbox") return "1010music blackbox (no overlapping zones)";
+    return format.toUpperCase();
+}
+
+juce::Result write(const Instrument& instrument, const juce::File& destination, const juce::String& formatIn)
+{
+    auto format = formatIn.isNotEmpty() ? formatIn : destination.getFileExtension().substring(1).toLowerCase();
+    if (format == "xml")
+        format = "deluge";
+    if (format == "sfz")         return writeSfz(instrument, destination);
+    if (format == "multisample") return writeBitwig(instrument, destination);
+    if (format == "sf2")         return writeSf2(instrument, destination);
+    if (format == "dls")         return writeDls(instrument, destination);
+    if (format == "akp")         return writeAkp(instrument, destination);
+    if (format == "adv")         return writeAbleton(instrument, destination);
+    if (format == "dspreset")    return writeDecentSampler(instrument, destination);
+    if (format == "talsmpl")     return writeTalSampler(instrument, destination);
+    if (format == "zbp")         return writeBliss(instrument, destination);
+    if (format == "deluge")      return writeDeluge(instrument, destination);
+    if (format == "blackbox")    return writeBlackbox(instrument, destination);
     return juce::Result::fail("SampleWorks cannot save " + destination.getFileExtension() + " instruments.");
 }
 

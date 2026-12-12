@@ -16,16 +16,20 @@
 #pragma once
 
 #include "InstrumentModel.h"
+#include <map>
+#include <vector>
 
 namespace sampleworks::instrument::writers
 {
 
-/** The formats an instrument can be written in (extensions, no dot). */
+/** The formats an instrument can be written in: identifiers, which are the
+    extension (no dot) except for formats which share one (deluge, blackbox). */
 juce::StringArray extensions();
-juce::String description(const juce::String& extension);
+juce::String description(const juce::String& format);
+juce::String fileExtension(const juce::String& format);
 
-/** Writes the instrument in the format of `destination`'s extension. */
-juce::Result write(const Instrument& instrument, const juce::File& destination);
+/** Writes the instrument in `format` (empty: by `destination`'s extension). */
+juce::Result write(const Instrument& instrument, const juce::File& destination, const juce::String& format = {});
 
 juce::Result writeSfz(const Instrument& instrument, const juce::File& destination);
 juce::Result writeBitwig(const Instrument& instrument, const juce::File& destination);
@@ -36,5 +40,29 @@ juce::Result writeAbleton(const Instrument& instrument, const juce::File& destin
 
 /** A name usable as a file name everywhere. */
 juce::String safeName(const juce::String& name);
+
+// Writers of InstrumentWritersMore.cpp
+juce::Result writeDecentSampler(const Instrument& instrument, const juce::File& destination);
+juce::Result writeTalSampler(const Instrument& instrument, const juce::File& destination);
+juce::Result writeBlackbox(const Instrument& instrument, const juce::File& destination);
+juce::Result writeDeluge(const Instrument& instrument, const juce::File& destination);
+juce::Result writeBliss(const Instrument& instrument, const juce::File& destination);
+
+namespace detail
+{
+    /** The distinct sample files of the zones, each with a unique file name. */
+    struct SampleSet
+    {
+        std::vector<juce::File> files;
+        std::vector<juce::String> names;   // unique file names (with extension)
+        std::map<juce::String, size_t> indexOf;
+
+        explicit SampleSet(const Instrument& instrument);
+        const juce::String& nameOf(const Zone& z) const { return names[indexOf.at(z.sample.getFullPathName())]; }
+    };
+
+    juce::Result copySamples(const SampleSet& set, const juce::File& folder);
+    juce::int64 lengthOf(const juce::File& f);
+}
 
 } // namespace sampleworks::instrument::writers

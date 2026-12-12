@@ -344,16 +344,24 @@ public:
             inst.zones.push_back(zone("rr2.wav",36,59,81,127,48,0,0.0,0.0,2,"Loud",-1,-1));
             inst.zones.push_back(zone("soft.wav",60,96,1,127,72,1250,-6.0,-0.5,0,"Soft",100,500));
             // What each format keeps: pan, round robin, group names; volume/pan resolution
-            struct Keeps { const char* ext; bool pan, rr, group; double volTol, panTol; };
+            struct Keeps { const char* ext; bool pan, rr, group; double volTol, panTol; int pitchTol = 1; };
             const Keeps formats[] = { { "sfz", true, true, true, 0.01, 0.01 }, { "multisample", false, true, true, 0.01, 0 },
                                       { "sf2", true, false, true, 0.1, 0.01 }, { "dls", false, false, true, 0.01, 0 },
-                                      { "akp", true, false, false, 0.07, 0.021 }, { "adv", true, false, false, 0.01, 0.01 } };
+                                      { "akp", true, false, false, 0.07, 0.021 }, { "adv", true, false, false, 0.01, 0.01 },
+                                      { "dspreset", true, true, true, 0.01, 0.01 },
+                                      // TAL: the fine tuning is the layer's (its first zone's)
+                                      { "talsmpl", true, false, false, 0.01, 0.01, 51 },
+                                      { "zbp", true, true, false, 0.5, 0.01 },
+                                      // blackbox: no volume and pan per zone
+                                      { "blackbox", false, false, false, 100.0, 0 } };
             for (auto& fk : formats)
             {
                 const juce::String ext(fk.ext);
-                auto f=dir.getChildFile("saved "+ext).getChildFile("Test Piano."+ext); f.getParentDirectory().createDirectory();
-                auto saved=saveInstrument(inst,f);
+                auto f=dir.getChildFile("saved "+ext).getChildFile("Test Piano."+formatExtension(ext)); f.getParentDirectory().createDirectory();
+                auto saved=saveInstrument(inst,f,ext);
                 CHECK(saved.wasOk()); if(saved.failed()) logMessage(ext+": "+saved.getErrorMessage());
+                if (ext == "blackbox")
+                    f = f.getSiblingFile("Test Piano").getChildFile("preset.xml");
                 auto back=readAll(f,r);
                 CHECK(r.wasOk()); if(r.failed()) logMessage(ext+": "+r.getErrorMessage());
                 size_t count=0; for(auto& smp: back) count+=smp.zones.size();
@@ -367,7 +375,7 @@ public:
                         const int root = z.root<0 ? back[i].rootNote : z.root;
                         const int tune = z.tuneCents - back[i].fineTuneCents;
                         // The same pitch at the root key: some formats move the root by whole semitones
-                        const bool samePitch = std::abs((root*100 - tune) - (want.root*100 - want.tuneCents)) <= 1;
+                        const bool samePitch = std::abs((root*100 - tune) - (want.root*100 - want.tuneCents)) <= fk.pitchTol;
                         if(z.keyLow==want.keyLow && z.keyHigh==want.keyHigh && z.velLow==want.velLow && z.velHigh==want.velHigh && samePitch
                            && std::abs(z.volumeDb-want.volumeDb)<=fk.volTol
                            && (!fk.pan || std::abs(z.pan-want.pan)<=fk.panTol)
@@ -382,7 +390,27 @@ public:
                 for(auto& smp: back) if(smp.loopStart==100 && smp.loopEnd==500) loopOk=true;
                 CHECK(loopOk); if(!loopOk) logMessage(ext+": loop lost");
             }
-            dir.deleteRecursively();
+            // Deluge: one layer of key ranges
+            {
+                Instrument d; d.name="Deluge Test";
+                d.zones.push_back(zone("soft.wav",0,59,1,127,48,-30,0.0,0.0,0,"",100,500));
+                d.zones.push_back(zone("loud.wav",60,127,1,127,72,0,0.0,0.0,0,"",-1,-1));
+                d.zones.push_back(zone("rr2.wav",60,127,1,60,72,0,0.0,0.0,0,"",-1,-1));   // a lower layer: left out
+                auto synths=dir.getChildFile("card").getChildFile("SYNTHS"); synths.createDirectory();
+                auto f=synths.getChildFile("Deluge Test.xml");
+                auto saved=saveInstrument(d,f,"deluge"); CHECK(saved.wasOk()); if(saved.failed()) logMessage(saved.getErrorMessage());
+                CHECK(dir.getChildFile("card/SAMPLES/Deluge Test/soft.wav").existsAsFile());
+                auto back=readAll(f,r); CHECK(r.wasOk()); if(r.failed()) logMessage("deluge: "+r.getErrorMessage());
+                CHECK(back.size()==2);
+                if(back.size()==2)
+                {
+                    CHECK(back[0].zones.size()==1 && back[0].zones[0].keyLow==0 && back[0].zones[0].keyHigh==59);
+                    CHECK(back[0].zones[0].root==48 && back[0].zones[0].tuneCents==-30);
+                    CHECK(back[0].loopStart==100 && back[0].loopEnd==500);
+                    CHECK(back[1].zones.size()==1 && back[1].zones[0].keyLow==60 && back[1].zones[0].keyHigh==127 && back[1].zones[0].root==72);
+                }
+            }
+            if (std::getenv("KEEP_TEST_FILES") == nullptr) dir.deleteRecursively(); else logMessage("kept " + dir.getFullPathName());
         }
 #undef CHECK
     }

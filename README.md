@@ -172,6 +172,11 @@ Files that are not saved back in their own format are saved as WAV, AIFF, FLAC, 
 | E-mu Emulator III, IIIX, ESI-32/2000/4000 | .e3b, .e3x, .esi |
 | E-mu Emulator X (with its SamplePool folder) | .exb, .ebl |
 | Disk images: E-mu EIII/EIV CD-ROMs and hard disks, Akai S1000/S3000 hard disks and CDs | .iso, .img, .hda |
+| DecentSampler presets and libraries | .dspreset, .dslibrary |
+| TAL-Sampler | .talsmpl |
+| Bliss programs and banks | .zbp, .zbb |
+| Synthstrom Deluge synths and kits | .xml (in SYNTHS / KITS) |
+| 1010music blackbox presets | preset.xml |
 
 Every sample is extracted, with its name, root note, tuning and loop, as a WAV file into a
 temporary folder, and all of them open. The folder is cleared when SampleWorks quits, so
@@ -197,9 +202,13 @@ window in place of the wave editor; **Wave Editor** (or **Tools > Instrument Edi
   layers, round robin and loops sound as mapped.
 - **Add Open Files** / **Add Files...** add samples, placed by the root note in their WAV;
   **Auto Map** spreads all zones by root note.
-- **Save As** writes SFZ, SoundFont 2, DLS, Akai S5000/S6000 (.akp), Ableton Sampler (.adv)
-  or Bitwig multisample. Not every format keeps everything: round robin is kept by SFZ and
-  Bitwig only, pan is not kept by DLS and Bitwig, and group names are not kept by .akp and .adv.
+- **Save As** (also **File > Save Instrument As...**) writes SFZ, SoundFont 2, DLS, Akai
+  S5000/S6000 (.akp), Ableton Sampler (.adv), Bitwig multisample, DecentSampler, TAL-Sampler,
+  Bliss, Synthstrom Deluge or 1010music blackbox. Not every format keeps everything (the
+  format menu says what each leaves out): round robin is kept by SFZ, Bitwig, DecentSampler
+  and Bliss; a Deluge synth has one layer of key ranges; TAL-Sampler has 4 groups (layers).
+  A Deluge synth saved in a card's SYNTHS folder puts its samples in SAMPLES/<name>; a
+  blackbox preset is a folder (named as chosen) with preset.xml and the samples.
 
 GIG dimensions, E-mu presets and Akai S1000/S3000 programs are not read as mappings: their
 samples are spread by their root notes.
