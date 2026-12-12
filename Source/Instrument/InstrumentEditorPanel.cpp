@@ -38,6 +38,30 @@ namespace
         return juce::String(names[note % 12]) + juce::String(note / 12 - 2);
     }
 
+    /** A key typed as a name ("C#3", "Db3", "c-1") or a MIDI number;
+        -1 when it is neither. C3 = 60, as noteName. */
+    int parseNoteName(const juce::String& textIn)
+    {
+        const auto text = textIn.trim().toLowerCase().removeCharacters(" ");
+        if (text.isEmpty())
+            return -1;
+        if (text.containsOnly("0123456789"))
+            return juce::jlimit(0, 127, text.getIntValue());
+        static const int semis[] = { 9, 11, 0, 2, 4, 5, 7 };   // a b c d e f g
+        const auto letter = text[0];
+        if (letter < 'a' || letter > 'g')
+            return -1;
+        int note = semis[letter - 'a'];
+        int i = 1;
+        if (text[i] == '#') { ++note; ++i; }
+        else if (text[i] == 'b') { --note; ++i; }
+        const auto octave = text.substring(i);
+        if (octave.isEmpty() || ! octave.containsOnly("0123456789-") || octave.getLastCharacter() == '-')
+            return -1;
+        note += (octave.getIntValue() + 2) * 12;
+        return note >= 0 && note <= 127 ? note : -1;
+    }
+
     bool isBlackKey(int note)
     {
         const int n = note % 12;
@@ -389,6 +413,17 @@ public:
         addNumber("Key low", 0, 127, 1, [](Zone& z, double v) { z.keyLow = (int) v; z.keyHigh = juce::jmax(z.keyHigh, z.keyLow); }, [](const Zone& z) { return (double) z.keyLow; });
         addNumber("Key high", 0, 127, 1, [](Zone& z, double v) { z.keyHigh = (int) v; z.keyLow = juce::jmin(z.keyLow, z.keyHigh); }, [](const Zone& z) { return (double) z.keyHigh; });
         addNumber("Root key", 0, 127, 1, [](Zone& z, double v) { z.root = (int) v; }, [](const Zone& z) { return (double) z.root; });
+        // Keys show as names (C3 = 60); a name or a MIDI number can be typed
+        for (auto* keySlider : { m_numbers[0], m_numbers[1], m_numbers[2] })
+        {
+            keySlider->textFromValueFunction = [](double v) { return noteName(juce::jlimit(0, 127, juce::roundToInt(v))); };
+            keySlider->valueFromTextFunction = [keySlider](const juce::String& text)
+            {
+                const int note = parseNoteName(text);
+                return note >= 0 ? (double) note : keySlider->getValue();
+            };
+            keySlider->updateText();
+        }
         addNumber("Velocity low", 1, 127, 1, [](Zone& z, double v) { z.velLow = (int) v; z.velHigh = juce::jmax(z.velHigh, z.velLow); }, [](const Zone& z) { return (double) z.velLow; });
         addNumber("Velocity high", 1, 127, 1, [](Zone& z, double v) { z.velHigh = (int) v; z.velLow = juce::jmin(z.velLow, z.velHigh); }, [](const Zone& z) { return (double) z.velHigh; });
         addNumber("Tune (cents)", -4800, 4800, 1, [](Zone& z, double v) { z.tuneCents = (int) v; }, [](const Zone& z) { return (double) z.tuneCents; });
