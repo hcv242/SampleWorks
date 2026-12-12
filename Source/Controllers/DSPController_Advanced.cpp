@@ -882,6 +882,37 @@ void DSPController::showTrimSilenceDialog(Document* doc, juce::Component* /*pare
     options.launchAsync();
 }
 
+namespace
+{
+    /** The sample's root note (the smpl chunk's MIDI unity note), undoable. */
+    class SetRootNoteAction final : public juce::UndoableAction
+    {
+    public:
+        SetRootNoteAction(Document& d, int note) : doc(d), before(d.getSamplerHeader()), newNote(note) {}
+
+        bool perform() override
+        {
+            auto header = before;
+            header.set("MidiUnityNote", juce::String(newNote));
+            if (! header.containsKey("MidiPitchFraction"))
+                header.set("MidiPitchFraction", "0");
+            doc.setSamplerHeader(header);
+            return true;
+        }
+
+        bool undo() override
+        {
+            doc.setSamplerHeader(before);
+            return true;
+        }
+
+    private:
+        Document& doc;
+        juce::StringPairArray before;
+        int newNote;
+    };
+}
+
 void DSPController::showLoopEditor(Document* doc, juce::Component* /*parent*/)
 {
     if (!doc || !doc->getAudioEngine().isFileLoaded())
@@ -910,7 +941,7 @@ void DSPController::showLoopEditor(Document* doc, juce::Component* /*parent*/)
     }
 
     const bool hasSelection = waveform.hasSelection();
-    const auto initial = LoopEdit::makeInitial(
+    auto initial = LoopEdit::makeInitial(
         total, loopRegionId >= 0, loopStart, loopEnd, hasSelection,
         hasSelection ? bufferManager.timeToSample(waveform.getSelectionStart()) : 0,
         hasSelection ? bufferManager.timeToSample(waveform.getSelectionEnd()) : 0);
@@ -923,9 +954,7 @@ void DSPController::showLoopEditor(Document* doc, juce::Component* /*parent*/)
     const auto& header = doc->getSamplerHeader();
     if (header.containsKey("MidiUnityNote"))
     {
-        const int note = header["MidiUnityNote"].getIntValue();
-        info.rootNote = juce::MidiMessage::getMidiNoteName(note, true, true, 4)
-                        + " (" + juce::String(note) + ")";
+        initial.rootNote = juce::jlimit(0, 127, header["MidiUnityNote"].getIntValue());
         // smpl pitch fraction: fraction of a semitone, as a 32-bit fraction.
         const double cents = (double) (juce::uint32) header["MidiPitchFraction"].getLargeIntValue()
                              / 4294967296.0 * 100.0;
@@ -961,8 +990,9 @@ void DSPController::showLoopEditor(Document* doc, juce::Component* /*parent*/)
 
     // Apply: one undo step -- crossfade, loop, then the trim (which moves
     // the loop region with the audio).
-    dialog->onApply = [doc, lifeline, loopRegionId](const LoopEdit::State& s,
-                                                    const juce::AudioBuffer<float>& crossfade)
+    const int initialRoot = initial.rootNote;
+    dialog->onApply = [doc, lifeline, loopRegionId, initialRoot](const LoopEdit::State& s,
+                                                                 const juce::AudioBuffer<float>& crossfade)
     {
         if (lifeline.getComponent() == nullptr)
             return;
@@ -1023,6 +1053,9 @@ void DSPController::showLoopEditor(Document* doc, juce::Component* /*parent*/)
                                              &doc->getMarkerManager(), &doc->getMarkerDisplay()));
         }
 
+        if (s.rootNote >= 0 && s.rootNote != initialRoot)
+            um.perform(new SetRootNoteAction(*doc, s.rootNote));
+
         doc->getRegionDisplay().repaint();
         doc->setModified(true);
     };
@@ -1056,7 +1089,14 @@ void DSPController::showLoopEditor(Document* doc, juce::Component* /*parent*/)
                 if (s.loopOn)
                     loops.add({ s.loopStart - s.sampleStart, s.loopEnd - s.sampleStart, 0 });
                 juce::StringPairArray metadata;
-                SamplerLoops::addToMetadata(metadata, header, loops, sampleRate, audio->getNumSamples());
+                auto withRoot = header;
+                if (s.rootNote >= 0)
+                {
+                    withRoot.set("MidiUnityNote", juce::String(s.rootNote));
+                    if (! withRoot.containsKey("MidiPitchFraction"))
+                        withRoot.set("MidiPitchFraction", "0");
+                }
+                SamplerLoops::addToMetadata(metadata, withRoot, loops, sampleRate, audio->getNumSamples());
 
                 AudioFileManager fileManager;
                 const int depth = (bitDepth == 16 || bitDepth == 24 || bitDepth == 32) ? bitDepth : 24;

@@ -95,6 +95,9 @@ public:
     /** The file's smpl / inst values other than the loops (root note, tuning...). */
     const juce::StringPairArray& getSamplerHeader() const { return m_samplerHeader; }
 
+    /** Replaces the smpl / inst values other than the loops (Loop Editor's root note). */
+    void setSamplerHeader(const juce::StringPairArray& header) { m_samplerHeader = header; }
+
     /**
      * Sets the file path (used when saving to a new location).
      *

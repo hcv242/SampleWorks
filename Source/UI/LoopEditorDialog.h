@@ -52,7 +52,8 @@
  *
  * Shortcuts: Space play/stop, Enter play, 0 stop, Z / X zoom in / out,
  * + / - waveform height, L loop on/off, Left / Right move the loop end
- * (with Cmd/Ctrl: the loop start; with Shift: 100 samples), E export.
+ * (with Cmd/Ctrl: the loop start; with Shift: 100 samples), E export,
+ * [ / ] root note down / up (or double-click the Root value to type it).
  */
 class LoopEditorDialog : public juce::Component,
                          private juce::Timer
@@ -63,7 +64,6 @@ public:
         juce::String name;            // Shown in the seam view
         double sampleRate = 44100.0;
         int bitDepth = 24;            // For the size readout
-        juce::String rootNote;        // e.g. "C4 (60)"; empty: none in the file
         juce::String tune;            // e.g. "+0 ct"
     };
 

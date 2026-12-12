@@ -47,6 +47,9 @@ namespace LoopEdit
         juce::int64 crossfade = 0;
         LoopRecipe::CrossfadeCurve curve = LoopRecipe::CrossfadeCurve::Linear;
 
+        // The sample's root note (smpl MIDI unity note); -1: none in the file
+        int rootNote = -1;
+
         juce::int64 loopLength() const { return loopEnd - loopStart; }
         bool trimsAudio() const { return sampleStart > 0 || sampleEnd < totalSamples; }
 
@@ -55,7 +58,7 @@ namespace LoopEdit
             return totalSamples == o.totalSamples && sampleStart == o.sampleStart
                 && sampleEnd == o.sampleEnd && loopOn == o.loopOn
                 && loopStart == o.loopStart && loopEnd == o.loopEnd
-                && crossfade == o.crossfade && curve == o.curve;
+                && crossfade == o.crossfade && curve == o.curve && rootNote == o.rootNote;
         }
         bool operator!= (const State& o) const { return !(*this == o); }
     };

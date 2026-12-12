@@ -87,6 +87,8 @@ What it does, beyond basic cut and paste:
   sustain loop (one loop for all channels), its crossfade and the sample start / end.
   It fills the main window in place of the wave editor; Apply, Cancel, `Esc` or `Cmd+L`
   again go back.
+  - The root note can be changed: double-click the Root value and type a note (`C#3`,
+    C3 = 60) or a MIDI number, or use `[` / `]`. It is saved in the WAV's smpl chunk.
   - An information panel shows rate, time, size, root note, tune, the loop and sample
     points, the crossfade and how clean the seam is. Changed values turn red; double-click
     a point to type it in samples.

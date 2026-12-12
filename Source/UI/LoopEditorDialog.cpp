@@ -14,6 +14,7 @@
 */
 
 #include "LoopEditorDialog.h"
+#include "../Utils/NoteNames.h"
 #include "ThemeManager.h"
 #include "ChannelColours.h"
 #include "UIConstants.h"
@@ -77,7 +78,17 @@ public:
                 return withThousands(bytes) + " bytes"; },
             [this] { return owner.m_state.trimsAudio(); });
 
-        add("Root:", [this] { return owner.m_info.rootNote.isEmpty() ? juce::String("-") : owner.m_info.rootNote; });
+        add("Root:", [this] {
+                const int n = owner.m_state.rootNote;
+                return n < 0 ? juce::String("-") : sampleworks::noteName(n) + " (" + juce::String(n) + ")"; },
+            [this] { return owner.m_state.rootNote != owner.m_initial.rootNote; },
+            {},
+            [this](const juce::String& text)
+            {
+                const int n = sampleworks::parseNoteName(text);
+                if (n >= 0)
+                    owner.m_state.rootNote = n;
+            });
         add("Tune:", [this] { return owner.m_info.tune.isEmpty() ? juce::String("+0") : owner.m_info.tune; });
         add("Channels:", [this] { return juce::String(owner.m_source.getNumChannels()); });
 
@@ -157,7 +168,8 @@ private:
     };
 
     void add(const juce::String& name, std::function<juce::String()> get,
-             std::function<bool()> changed = {}, std::function<void(int64)> set = {})
+             std::function<bool()> changed = {}, std::function<void(int64)> set = {},
+             std::function<void(const juce::String&)> setText = {})
     {
         const auto& theme = sampleworks::ThemeManager::getInstance().getCurrent();
         auto f = std::make_unique<Field>();
@@ -183,6 +195,19 @@ private:
                     set(text.getLargeIntValue());
                     owner.stateChanged();
                 }
+                refresh();
+            };
+        }
+        else if (setText)
+        {
+            // Double-click to type (a note name or MIDI number for the root)
+            f->value.setEditable(false, true, false);
+            f->value.setTooltip("Double-click to type a note (C#3; C3 = 60) or a MIDI number");
+            auto* raw = f.get();
+            f->value.onTextChange = [this, raw, setText]()
+            {
+                setText(raw->value.getText());
+                owner.stateChanged();
                 refresh();
             };
         }
@@ -1115,6 +1140,14 @@ bool LoopEditorDialog::keyPressed(const juce::KeyPress& key)
 
     if (code == juce::KeyPress::escapeKey)                 { cancel(); return true; }
     if (code == juce::KeyPress::spaceKey)                  { togglePlay(); return true; }
+    if (c == '[' || c == ']')
+    {
+        // Root note down / up a semitone (none yet: from C3)
+        const int root = m_state.rootNote < 0 ? 60 : m_state.rootNote + (c == ']' ? 1 : -1);
+        m_state.rootNote = juce::jlimit(0, 127, root);
+        stateChanged();
+        return true;
+    }
     if (code == juce::KeyPress::returnKey)                 { stopPlaying(); startPlaying(0.0); return true; }
     if (c == '0')                                          { stopPlaying(); return true; }
     if (c == 'z' || c == 'Z')                              { setZoomStep(m_zoomStep + 1); return true; }

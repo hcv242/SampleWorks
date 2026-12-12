@@ -16,6 +16,7 @@
 #include "InstrumentEditorPanel.h"
 #include "../Utils/InstrumentImporter.h"
 #include "../Utils/Settings.h"
+#include "../Utils/NoteNames.h"
 #include "SamplerEngine.h"
 #include "../UI/ThemeManager.h"
 #include "../UI/ChannelColours.h"
@@ -31,35 +32,8 @@ namespace
 {
     const sampleworks::Theme& theme() { return sampleworks::ThemeManager::getInstance().getCurrent(); }
 
-    juce::String noteName(int note)
-    {
-        // C3 = MIDI note 60, as on most samplers (Akai, E-mu, Ableton)
-        static const char* names[] = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
-        return juce::String(names[note % 12]) + juce::String(note / 12 - 2);
-    }
-
-    /** A key typed as a name ("C#3", "c-1"; sharps, no flats) or a MIDI number;
-        -1 when it is neither. C3 = 60, as noteName. */
-    int parseNoteName(const juce::String& textIn)
-    {
-        const auto text = textIn.trim().toLowerCase().removeCharacters(" ");
-        if (text.isEmpty())
-            return -1;
-        if (text.containsOnly("0123456789"))
-            return juce::jlimit(0, 127, text.getIntValue());
-        static const int semis[] = { 9, 11, 0, 2, 4, 5, 7 };   // a b c d e f g
-        const auto letter = text[0];
-        if (letter < 'a' || letter > 'g')
-            return -1;
-        int note = semis[letter - 'a'];
-        int i = 1;
-        if (text[i] == '#') { ++note; ++i; }   // sharps only, as the names shown
-        const auto octave = text.substring(i);
-        if (octave.isEmpty() || ! octave.containsOnly("0123456789-") || octave.getLastCharacter() == '-')
-            return -1;
-        note += (octave.getIntValue() + 2) * 12;
-        return note >= 0 && note <= 127 ? note : -1;
-    }
+    using sampleworks::noteName;
+    using sampleworks::parseNoteName;
 
     bool isBlackKey(int note)
     {
