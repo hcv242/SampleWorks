@@ -38,7 +38,7 @@ namespace
         return juce::String(names[note % 12]) + juce::String(note / 12 - 2);
     }
 
-    /** A key typed as a name ("C#3", "Db3", "c-1") or a MIDI number;
+    /** A key typed as a name ("C#3", "c-1"; sharps, no flats) or a MIDI number;
         -1 when it is neither. C3 = 60, as noteName. */
     int parseNoteName(const juce::String& textIn)
     {
@@ -53,8 +53,7 @@ namespace
             return -1;
         int note = semis[letter - 'a'];
         int i = 1;
-        if (text[i] == '#') { ++note; ++i; }
-        else if (text[i] == 'b') { --note; ++i; }
+        if (text[i] == '#') { ++note; ++i; }   // sharps only, as the names shown
         const auto octave = text.substring(i);
         if (octave.isEmpty() || ! octave.containsOnly("0123456789-") || octave.getLastCharacter() == '-')
             return -1;
@@ -413,7 +412,7 @@ public:
         addNumber("Key low", 0, 127, 1, [](Zone& z, double v) { z.keyLow = (int) v; z.keyHigh = juce::jmax(z.keyHigh, z.keyLow); }, [](const Zone& z) { return (double) z.keyLow; });
         addNumber("Key high", 0, 127, 1, [](Zone& z, double v) { z.keyHigh = (int) v; z.keyLow = juce::jmin(z.keyLow, z.keyHigh); }, [](const Zone& z) { return (double) z.keyHigh; });
         addNumber("Root key", 0, 127, 1, [](Zone& z, double v) { z.root = (int) v; }, [](const Zone& z) { return (double) z.root; });
-        // Keys show as names (C3 = 60); a name or a MIDI number can be typed
+        // Keys show as names with sharps (C3 = 60); a name or a MIDI number can be typed
         for (auto* keySlider : { m_numbers[0], m_numbers[1], m_numbers[2] })
         {
             keySlider->textFromValueFunction = [](double v) { return noteName(juce::jlimit(0, 127, juce::roundToInt(v))); };
