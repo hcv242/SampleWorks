@@ -21,18 +21,63 @@ namespace sampleworks
 
 namespace
 {
-    /** "<instrument> samples" next to the instrument, or in
-        Documents/SampleWorks/Imported when that folder is read-only. */
+    /** Marks a folder SampleWorks extracted samples into, so opening the
+        instrument again reuses it instead of making another. */
+    const char* const kMarkerName = ".sampleworks-extracted";
+
+    bool isExtractedName(const juce::String& fileName)
+    {
+        // "001 name.wav", as ExtractJob names them
+        return fileName.length() > 8 && fileName.substring(0, 3).containsOnly("0123456789")
+               && fileName[3] == ' ' && fileName.endsWithIgnoreCase(".wav");
+    }
+
+    /** True for a folder SampleWorks made: marked, or (made before the
+        marker) holding nothing but extracted samples. Anything else, such as
+        the library's own "Samples" folder, is never written to. */
+    bool isOurFolder(const juce::File& dir)
+    {
+        if (dir.getChildFile(kMarkerName).existsAsFile())
+            return true;
+        const auto entries = dir.findChildFiles(juce::File::findFilesAndDirectories | juce::File::ignoreHiddenFiles, false);
+        if (entries.isEmpty())
+            return true;
+        for (const auto& f : entries)
+            if (f.isDirectory() || ! isExtractedName(f.getFileName()))
+                return false;
+        return true;
+    }
+
+    /** The folder to extract into: "<instrument> samples" in `parent`, reused
+        when SampleWorks made it; when that name is taken by a folder of the
+        user's, "<instrument> SampleWorks samples". */
+    juce::File extractionFolderIn(const juce::File& parent, const juce::String& base)
+    {
+        for (const auto& name : { base + " samples", base + " SampleWorks samples" })
+        {
+            const auto dir = parent.getChildFile(name);
+            if (dir.existsAsFile())
+                continue;
+            if (dir.isDirectory() ? isOurFolder(dir) : dir.createDirectory().wasOk())
+            {
+                dir.getChildFile(kMarkerName).create();
+                if (dir.isDirectory() && dir.hasWriteAccess())
+                    return dir;
+            }
+        }
+        return {};
+    }
+
+    /** Next to the instrument, or in Documents/SampleWorks/Imported when that
+        folder is read-only. */
     juce::File outputFolderFor(const juce::File& instrument)
     {
-        const auto name = instrument.getFileNameWithoutExtension() + " samples";
-        auto dir = instrument.getParentDirectory().getChildFile(name).getNonexistentSibling(false);
-        if (dir.createDirectory().wasOk())
-            return dir;
-
-        dir = juce::File::getSpecialLocation(juce::File::userDocumentsDirectory)
-                  .getChildFile("SampleWorks/Imported").getChildFile(name).getNonexistentSibling(false);
-        return dir.createDirectory().wasOk() ? dir : juce::File();
+        const auto base = instrument.getFileNameWithoutExtension();
+        auto dir = extractionFolderIn(instrument.getParentDirectory(), base);
+        if (dir == juce::File())
+            dir = extractionFolderIn(juce::File::getSpecialLocation(juce::File::userDocumentsDirectory)
+                                         .getChildFile("SampleWorks/Imported"), base);
+        return dir;
     }
 
     /** A sample name usable as a file name on every system. */
@@ -81,7 +126,18 @@ namespace
         void threadComplete(bool userPressedCancel) override
         {
             if (m_samples.isEmpty())
-                m_outDir.deleteRecursively();
+            {
+                // Nothing extracted: leave the folder as it was (remove it only if empty)
+                if (m_outDir.findChildFiles(juce::File::findFilesAndDirectories | juce::File::ignoreHiddenFiles, false).isEmpty())
+                    m_outDir.deleteRecursively();
+            }
+            else if (! userPressedCancel)
+            {
+                // Samples of an earlier extraction that this one did not write again
+                for (const auto& f : m_outDir.findChildFiles(juce::File::findFiles | juce::File::ignoreHiddenFiles, false))
+                    if (isExtractedName(f.getFileName()) && ! m_samples.contains(f))
+                        f.deleteFile();
+            }
 
             if (! userPressedCancel)
             {
