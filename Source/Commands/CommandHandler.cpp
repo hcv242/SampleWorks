@@ -141,6 +141,7 @@ void CommandHandler::getAllCommands(juce::Array<juce::CommandID>& commands)
         CommandIDs::toolsChannelExtractor,
         CommandIDs::toolsTrimSilence,
         CommandIDs::toolsInstrumentEditor,
+        CommandIDs::toolsSaveInstrument,
         CommandIDs::toolsLoopingTools,
         // Generate commands
         CommandIDs::generateInsertSilence,
@@ -744,6 +745,10 @@ bool CommandHandler::performCommand(MainComponent& mc,
         case CommandIDs::toolsChannelExtractor:
             if (!doc) return false;
             mc.m_dspController.showChannelExtractorDialog(doc, &mc);
+            return true;
+
+        case CommandIDs::toolsSaveInstrument:
+            mc.saveInstrumentAs();
             return true;
 
         case CommandIDs::toolsInstrumentEditor:

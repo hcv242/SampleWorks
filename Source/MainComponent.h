@@ -1633,6 +1633,13 @@ public:
     void saveInstrumentAs()
     {
         showInstrumentEditor(nullptr);
+        if (m_instrumentPanel->getInstrument().zones.empty())
+        {
+            juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::InfoIcon, "Save Instrument",
+                "The instrument has no zones yet. Open an instrument (SFZ, SF2, GIG...) or add samples "
+                "with Add Open Files or Add Files... first.");
+            return;
+        }
         m_instrumentPanel->showSaveMenu();
     }
     void saveFile() { m_fileController.saveFile(getCurrentDocument()); }

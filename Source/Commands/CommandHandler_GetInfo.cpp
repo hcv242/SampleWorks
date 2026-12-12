@@ -643,6 +643,15 @@ void CommandHandler::getCommandInfo(juce::CommandID commandID,
                 result.setActive(true);
                 break;
 
+            case CommandIDs::toolsSaveInstrument:
+                result.setInfo("Save Instrument As...", "Save the Instrument Editor's instrument (SFZ, SF2, DLS, Akai, Ableton or Bitwig)", "File", 0);
+                if (keyPress.isValid())
+                    result.addDefaultKeypress(keyPress.getKeyCode(), keyPress.getModifiers());
+                // (Always active: the native menu is not rebuilt as zones are added;
+                // an instrument with no zones says so)
+                result.setActive(true);
+                break;
+
             case CommandIDs::toolsTrimSilence:
                 result.setInfo("Trim Silence...", "Cut the silence before and after the sound", "Tools", 0);
                 if (keyPress.isValid())

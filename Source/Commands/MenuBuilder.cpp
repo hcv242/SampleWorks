@@ -41,6 +41,7 @@ juce::PopupMenu MenuBuilder::getMenuForIndex(int menuIndex,
         menu.addCommandItem(context.commandManager, CommandIDs::fileOpen);
         menu.addCommandItem(context.commandManager, CommandIDs::fileSave);
         menu.addCommandItem(context.commandManager, CommandIDs::fileSaveAs);
+        menu.addCommandItem(context.commandManager, CommandIDs::toolsSaveInstrument);
         menu.addCommandItem(context.commandManager, CommandIDs::fileClose);
         menu.addCommandItem(context.commandManager, CommandIDs::tabCloseAll);
 
