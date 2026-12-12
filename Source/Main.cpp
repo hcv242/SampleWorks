@@ -325,6 +325,13 @@ public:
 
             setVisible(true);
 
+           #if ! (JUCE_IOS || JUCE_ANDROID)
+            // Start maximised: the whole screen except the menu bar and Dock
+            // (like the green button's zoom, not a separate full-screen space)
+            if (auto* display = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay())
+                setBounds(display->userArea);
+           #endif
+
             // Create tooltip window for toolbar buttons and other UI elements
             m_tooltipWindow = std::make_unique<juce::TooltipWindow>(this, 500);
         }
