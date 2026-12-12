@@ -436,6 +436,113 @@ public:
                     CHECK(back[1].zones.size()==1 && back[1].zones[0].keyLow==60 && back[1].zones[0].keyHigh==127 && back[1].zones[0].root==72);
                 }
             }
+            // Reason NN-XT keeps everything but the group names
+            {
+                auto f=dir.getChildFile("saved sxt").getChildFile("Test Piano.sxt"); f.getParentDirectory().createDirectory();
+                auto saved=saveInstrument(inst,f,"sxt"); CHECK(saved.wasOk()); if(saved.failed()) logMessage("sxt: "+saved.getErrorMessage());
+                auto back=readAll(f,r); CHECK(r.wasOk()); if(r.failed()) logMessage("sxt: "+r.getErrorMessage());
+                int matched=0; bool loopOk=false;
+                for(auto& want: inst.zones)
+                {
+                    for(auto& smp: back) for(auto& z: smp.zones)
+                        if(z.keyLow==want.keyLow && z.keyHigh==want.keyHigh && z.velLow==want.velLow && z.velHigh==want.velHigh && z.root==want.root
+                           && z.tuneCents==want.tuneCents && std::abs(z.volumeDb-want.volumeDb)<0.05 && std::abs(z.pan-want.pan)<0.002 && z.roundRobin==want.roundRobin) { ++matched; goto sxtNext; }
+                    sxtNext:;
+                }
+                for(auto& smp: back) if(smp.loopStart==100 && smp.loopEnd==500) loopOk=true;
+                CHECK(matched==4); if(matched!=4) logMessage("sxt: matched "+juce::String(matched));
+                CHECK(loopOk);
+            }
+
+            // The binary formats which store their samples resampled
+            auto pitchOf=[](const sampleworks::instruments::ExtractedSample& s, const sampleworks::instruments::ZoneMapping& z){ return (z.root<0 ? s.rootNote : z.root)*100 - (z.tuneCents - s.fineTuneCents); };
+            const double at48 = 48000.0/44100.0;
+
+            // Polyend: one sample, its root as tuning from C
+            {
+                Instrument p; p.name="Poly";
+                p.zones.push_back(zone("soft.wav",0,127,1,127,48,-30,-6.0,0.5,0,"",100,500));
+                auto f=dir.getChildFile("Poly.pti");
+                CHECK(saveInstrument(p,f,"pti").wasOk());
+                auto back=readAll(f,r); CHECK(r.wasOk()); if(r.failed()) logMessage("pti: "+r.getErrorMessage());
+                CHECK(back.size()==1 && back[0].zones.size()==1);
+                if(back.size()==1 && back[0].zones.size()==1)
+                {
+                    auto& z=back[0].zones[0];
+                    CHECK(std::abs(pitchOf(back[0],z) - (48*100+30))<=1);
+                    CHECK(std::abs(z.volumeDb+6.0)<0.1); CHECK(std::abs(z.pan-0.5)<0.01);
+                    CHECK(std::abs(back[0].loopStart-100)<=1 && std::abs(back[0].loopEnd-500)<=1);
+                    if(!(std::abs(back[0].loopStart-100)<=1)) logMessage("pti loop "+juce::String(back[0].loopStart)+"-"+juce::String(back[0].loopEnd));
+                }
+            }
+
+            // SP-404MK2: a pad per zone (from key 36)
+            {
+                Instrument p; p.name="Pads";
+                p.zones.push_back(zone("soft.wav",36,36,1,127,36,0,0.0,0.0,0,"",-1,-1));
+                p.zones.push_back(zone("loud.wav",37,37,1,127,37,20,-6.0,-0.5,0,"",100,500));
+                p.zones.push_back(zone("rr2.wav",38,38,1,127,40,0,0.0,0.0,0,"",-1,-1));
+                auto f=dir.getChildFile("Pads.bin");
+                auto saved=saveInstrument(p,f,"sp404"); CHECK(saved.wasOk()); if(saved.failed()) logMessage("sp404: "+saved.getErrorMessage());
+                auto padconf=dir.getChildFile("Pads/PADCONF.BIN"); CHECK(padconf.existsAsFile()); CHECK(dir.getChildFile("Pads/SMPL/BANK1-02.SMP").existsAsFile());
+                auto back=readAll(padconf,r); CHECK(r.wasOk()); if(r.failed()) logMessage("sp404: "+r.getErrorMessage());
+                CHECK(back.size()==3);
+                int matched=0;
+                for(auto& want: p.zones) for(auto& smp: back) for(auto& z: smp.zones)
+                    if(z.keyLow==want.keyLow && z.keyHigh==want.keyHigh && std::abs(pitchOf(smp,z)-(want.keyLow*100-want.tuneCents-(want.keyLow-want.root)*100))<=1
+                       && std::abs(z.volumeDb-want.volumeDb)<0.1 && std::abs(z.pan-want.pan)<0.02) ++matched;
+                CHECK(matched==3); if(matched!=3) logMessage("sp404: matched "+juce::String(matched));
+                bool loopOk=false; for(auto& smp: back) if(std::abs(smp.loopStart-100*at48)<=2 && std::abs(smp.loopEnd-500*at48)<=2) loopOk=true;
+                CHECK(loopOk);
+                // One sample on its own
+                auto single=readAll(dir.getChildFile("Pads/SMPL/BANK1-01.SMP"),r); CHECK(r.wasOk() && single.size()==1);
+            }
+
+            // MC-707/MC-101: one sample per key (a multisample map), or a tone of one sample
+            {
+                Instrument p; p.name="Groove";
+                p.zones.push_back(zone("soft.wav",0,59,1,127,48,0,-6.0,0.0,0,"",100,500));
+                p.zones.push_back(zone("loud.wav",60,127,1,127,72,0,0.0,0.0,0,"",-1,-1));
+                auto f=dir.getChildFile("Groove.mpj");
+                auto saved=saveInstrument(p,f,"mpj"); CHECK(saved.wasOk()); if(saved.failed()) logMessage("mpj: "+saved.getErrorMessage());
+                auto back=readAll(f,r); CHECK(r.wasOk()); if(r.failed()) logMessage("mpj: "+r.getErrorMessage());
+                int matched=0;
+                for(auto& want: p.zones) for(auto& smp: back) for(auto& z: smp.zones)
+                    if(z.keyLow==want.keyLow && z.keyHigh==want.keyHigh && pitchOf(smp,z)==want.root*100 && std::abs(z.volumeDb-want.volumeDb)<0.1) ++matched;
+                CHECK(matched==2); if(matched!=2) for(auto& smp: back) for(auto& z: smp.zones) logMessage("mpj zone "+juce::String(z.keyLow)+"-"+juce::String(z.keyHigh)+" pitch "+juce::String(pitchOf(smp,z))+" vol "+juce::String(z.volumeDb));
+                bool loopOk=false; for(auto& smp: back) if(smp.loopStart==100 && smp.loopEnd==500) loopOk=true;
+                CHECK(loopOk);
+
+                Instrument one; one.name="Lead";
+                one.zones.push_back(zone("loud.wav",0,127,1,127,60,25,-3.0,0.5,0,"",-1,-1));
+                auto f1=dir.getChildFile("Lead.mpj");
+                CHECK(saveInstrument(one,f1,"mpj").wasOk());
+                auto back1=readAll(f1,r); CHECK(r.wasOk() && back1.size()==1 && back1[0].zones.size()==1);
+                if(back1.size()==1 && back1[0].zones.size()==1)
+                {
+                    auto& z=back1[0].zones[0];
+                    CHECK(pitchOf(back1[0],z)==60*100-25); CHECK(std::abs(z.volumeDb+3.0)<0.1); CHECK(std::abs(z.pan-0.5)<0.02);
+                }
+            }
+
+            // ZEN-Core: key maps, a partial per velocity layer
+            {
+                Instrument p; p.name="Zen";
+                p.zones.push_back(zone("soft.wav",36,59,1,80,48,0,-6.0,0.0,0,"",100,500));
+                p.zones.push_back(zone("loud.wav",36,59,81,127,48,0,0.0,0.0,0,"",-1,-1));
+                p.zones.push_back(zone("rr2.wav",60,96,1,127,72,0,0.0,0.0,0,"",-1,-1));
+                auto f=dir.getChildFile("Zen.svz");
+                auto saved=saveInstrument(p,f,"svz"); CHECK(saved.wasOk()); if(saved.failed()) logMessage("svz: "+saved.getErrorMessage());
+                auto back=readAll(f,r); CHECK(r.wasOk()); if(r.failed()) logMessage("svz: "+r.getErrorMessage());
+                // The layer below 81 has no zone from 60: the third zone sounds in both layers
+                int matched=0;
+                for(auto& want: p.zones) for(auto& smp: back) for(auto& z: smp.zones)
+                    if(z.keyLow==want.keyLow && z.keyHigh==want.keyHigh && (z.velLow==want.velLow || want.keyLow==60) && pitchOf(smp,z)==want.root*100
+                       && std::abs(z.volumeDb-want.volumeDb)<0.1) { ++matched; break; }
+                CHECK(matched>=3); if(matched<3) for(auto& smp: back) for(auto& z: smp.zones) logMessage("svz zone "+juce::String(z.keyLow)+"-"+juce::String(z.keyHigh)+" vel "+juce::String(z.velLow)+"-"+juce::String(z.velHigh)+" pitch "+juce::String(pitchOf(smp,z)));
+                bool loopOk=false; for(auto& smp: back) if(std::abs(smp.loopStart-100*at48)<=2 && std::abs(smp.loopEnd-500*at48)<=2) loopOk=true;
+                CHECK(loopOk); if(!loopOk) for(auto& smp: back) logMessage("svz loop "+juce::String(smp.loopStart)+"-"+juce::String(smp.loopEnd));
+            }
             if (std::getenv("KEEP_TEST_FILES") == nullptr) dir.deleteRecursively(); else logMessage("kept " + dir.getFullPathName());
         }
 #undef CHECK

@@ -172,6 +172,9 @@ juce::StringArray InstrumentImporter::getExtensions()
 
 bool InstrumentImporter::isInstrumentFile(const juce::File& file)
 {
+    // Of .bin files only an SP-404MK2 project (PADCONF.BIN)
+    if (file.hasFileExtension("bin"))
+        return file.getFileName().equalsIgnoreCase("PADCONF.BIN");
     return getExtensions().contains(file.getFileExtension().substring(1), true);
 }
 

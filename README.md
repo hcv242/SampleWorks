@@ -180,6 +180,11 @@ Files that are not saved back in their own format are saved as WAV, AIFF, FLAC, 
 | Renoise instruments | .xrni |
 | FL Studio DirectWave programs and banks (samples embedded or next to them) | .dwp, .dwb |
 | Omnisphere soundsources (with their .db files) | .zmap |
+| Reason NN-XT patches | .sxt |
+| Polyend Tracker instruments | .pti |
+| Roland ZEN-Core (FANTOM, Jupiter-X, ZENOLOGY, MC-707) | .svz, .svd |
+| Roland SP-404MK2 projects and samples | PADCONF.BIN, .smp |
+| Roland MC-707 / MC-101 projects | .mpj |
 
 Every sample is extracted, with its name, root note, tuning and loop, as a WAV file into a
 temporary folder, and all of them open. The folder is cleared when SampleWorks quits, so
@@ -208,11 +213,17 @@ window in place of the wave editor; **Wave Editor** (or **Tools > Instrument Edi
 - **Save As** (also **File > Save Instrument As...**) writes SFZ, SoundFont 2, DLS, Akai
   S5000/S6000 (.akp), Ableton Sampler (.adv), Bitwig multisample, DecentSampler, TAL-Sampler,
   Bliss, Synthstrom Deluge, 1010music blackbox, Renoise, FL Studio DirectWave (program or
-  bank, samples embedded) or Omnisphere (soundsource .zmap with a .db per zone and a patch). Not every format keeps everything (the
+  bank, samples embedded), Omnisphere (soundsource .zmap with a .db per zone and a patch),
+  Reason NN-XT (samples in a folder beside it), Polyend Tracker (one sample), Roland
+  ZEN-Core, Roland SP-404MK2 (a project folder, a pad per zone) or Roland MC-707/MC-101
+  (a project). Not every format keeps everything (the
   format menu says what each leaves out): round robin is kept by SFZ, Bitwig, DecentSampler
   and Bliss; a Deluge synth has one layer of key ranges; TAL-Sampler has 4 groups (layers).
   A Deluge synth saved in a card's SYNTHS folder puts its samples in SAMPLES/<name>; a
-  blackbox preset is a folder (named as chosen) with preset.xml and the samples.
+  blackbox preset is a folder (named as chosen) with preset.xml and the samples. A ZEN-Core
+  tone plays one sample per key in up to 4 velocity layers (no tuning or pan per zone); an
+  MC-707 tone one sample per key; the Roland and Polyend formats store their samples at
+  44.1 or 48 kHz, 16 bits.
 
 GIG dimensions, E-mu presets and Akai S1000/S3000 programs are not read as mappings: their
 samples are spread by their root notes.

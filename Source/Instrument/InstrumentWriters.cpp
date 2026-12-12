@@ -785,13 +785,15 @@ juce::StringArray extensions()
 {
     // Format identifiers: the extension, except for formats sharing one
     return { "sfz", "sf2", "dls", "akp", "adv", "multisample", "dspreset", "talsmpl", "zbp", "deluge", "blackbox",
-             "xrni", "dwp", "dwb", "zmap" };
+             "xrni", "dwp", "dwb", "zmap", "sxt", "pti", "svz", "sp404", "mpj" };
 }
 
 juce::String fileExtension(const juce::String& format)
 {
     if (format == "deluge" || format == "blackbox")
         return "xml";
+    if (format == "sp404")
+        return "bin";
     return format;
 }
 
@@ -812,6 +814,11 @@ juce::String description(const juce::String& format)
     if (format == "dwp") return "FL Studio DirectWave program (no round robin)";
     if (format == "dwb") return "FL Studio DirectWave bank (no round robin)";
     if (format == "zmap") return "Omnisphere soundsource (with a patch)";
+    if (format == "sxt") return "Reason NN-XT";
+    if (format == "pti") return "Polyend Tracker (one sample)";
+    if (format == "svz") return "Roland ZEN-Core (no tuning or pan per zone, up to 4 velocity layers)";
+    if (format == "sp404") return "Roland SP-404MK2 project (a pad per zone)";
+    if (format == "mpj") return "Roland MC-707/MC-101 project (one sample per key)";
     return format.toUpperCase();
 }
 
@@ -820,6 +827,8 @@ juce::Result write(const Instrument& instrument, const juce::File& destination, 
     auto format = formatIn.isNotEmpty() ? formatIn : destination.getFileExtension().substring(1).toLowerCase();
     if (format == "xml")
         format = "deluge";
+    if (format == "bin")
+        format = "sp404";
     if (format == "sfz")         return writeSfz(instrument, destination);
     if (format == "multisample") return writeBitwig(instrument, destination);
     if (format == "sf2")         return writeSf2(instrument, destination);
@@ -835,6 +844,11 @@ juce::Result write(const Instrument& instrument, const juce::File& destination, 
     if (format == "dwp")         return writeDirectWave(instrument, destination);
     if (format == "dwb")         return writeDirectWaveBank(instrument, destination);
     if (format == "zmap")        return writeOmnisphere(instrument, destination);
+    if (format == "sxt")         return writeNnxt(instrument, destination);
+    if (format == "pti")         return writePolyend(instrument, destination);
+    if (format == "svz")         return writeZenCore(instrument, destination);
+    if (format == "sp404")       return writeSp404(instrument, destination);
+    if (format == "mpj")         return writeMc707(instrument, destination);
     return juce::Result::fail("SampleWorks cannot save " + destination.getFileExtension() + " instruments.");
 }
 

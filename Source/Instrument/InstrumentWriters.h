@@ -51,6 +51,11 @@ juce::Result writeRenoise(const Instrument& instrument, const juce::File& destin
 juce::Result writeDirectWave(const Instrument& instrument, const juce::File& destination);
 juce::Result writeDirectWaveBank(const Instrument& instrument, const juce::File& destination);
 juce::Result writeOmnisphere(const Instrument& instrument, const juce::File& destination);
+juce::Result writeNnxt(const Instrument& instrument, const juce::File& destination);
+juce::Result writePolyend(const Instrument& instrument, const juce::File& destination);
+juce::Result writeSp404(const Instrument& instrument, const juce::File& destination);
+juce::Result writeMc707(const Instrument& instrument, const juce::File& destination);
+juce::Result writeZenCore(const Instrument& instrument, const juce::File& destination);
 
 namespace detail
 {

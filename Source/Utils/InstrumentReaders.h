@@ -114,6 +114,13 @@ juce::Result readRenoise(const juce::File& file, const SampleSink& sink, const P
 juce::Result readDirectWave(const juce::File& file, const SampleSink& sink, const ProgressCallback& progress);
 juce::Result readOmnisphere(const juce::File& file, const SampleSink& sink, const ProgressCallback& progress);
 
+// Readers of InstrumentReadersBinary.cpp (ports of ConvertWithMoss as above)
+juce::Result readNnxt(const juce::File& file, const SampleSink& sink, const ProgressCallback& progress);
+juce::Result readPolyend(const juce::File& file, const SampleSink& sink, const ProgressCallback& progress);
+juce::Result readSp404(const juce::File& file, const SampleSink& sink, const ProgressCallback& progress);
+juce::Result readMc707(const juce::File& file, const SampleSink& sink, const ProgressCallback& progress);
+juce::Result readZenCore(const juce::File& file, const SampleSink& sink, const ProgressCallback& progress);
+
 /** A note given as a MIDI number or a name with sharps or flats (C3 = 60);
     -1 if it is neither. */
 int parseNoteC3(const juce::String& text);

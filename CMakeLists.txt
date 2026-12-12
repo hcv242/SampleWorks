@@ -627,6 +627,7 @@ target_sources(SampleWorks PRIVATE
     Source/Utils/InstrumentReaders.h
     Source/Utils/InstrumentReadersMore.cpp
     Source/Utils/InstrumentReadersMore.h
+    Source/Utils/InstrumentReadersBinary.cpp
     Source/Instrument/InstrumentModel.cpp
     Source/Instrument/InstrumentModel.h
     Source/Instrument/InstrumentWriters.cpp
@@ -634,6 +635,8 @@ target_sources(SampleWorks PRIVATE
     Source/Instrument/InstrumentWritersMore.cpp
     Source/Instrument/InstrumentWritersMore.h
     Source/Instrument/MoreTemplates.h
+    Source/Instrument/InstrumentWritersBinary.cpp
+    Source/Instrument/RolandTemplates.h
     Source/Instrument/AbletonTemplates.h
     Source/Instrument/SamplerEngine.cpp
     Source/Instrument/SamplerEngine.h
@@ -1114,6 +1117,7 @@ if(SAMPLEWORKS_BUILD_TESTS)
         Source/Utils/InstrumentReaders.h
         Source/Utils/InstrumentReadersMore.cpp
         Source/Utils/InstrumentReadersMore.h
+        Source/Utils/InstrumentReadersBinary.cpp
         Source/Instrument/InstrumentModel.cpp
         Source/Instrument/InstrumentModel.h
         Source/Instrument/InstrumentWriters.cpp
@@ -1121,6 +1125,8 @@ if(SAMPLEWORKS_BUILD_TESTS)
         Source/Instrument/InstrumentWritersMore.cpp
         Source/Instrument/InstrumentWritersMore.h
         Source/Instrument/MoreTemplates.h
+        Source/Instrument/InstrumentWritersBinary.cpp
+        Source/Instrument/RolandTemplates.h
         Source/Instrument/AbletonTemplates.h
         Source/Instrument/SamplerEngine.cpp
         Source/Instrument/SamplerEngine.h

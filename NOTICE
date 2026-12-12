@@ -46,9 +46,13 @@ ConvertWithMoss (ported code)
   multisample, E-mu (Emulator III/IV/X), Akai S1000/S3000 and Akai
   S5000/S6000/Z4/Z8 (.akp/.akm) files; opening and saving DecentSampler,
   TAL-Sampler, Bliss, Synthstrom Deluge, 1010music blackbox, Renoise,
-  DirectWave and Omnisphere instruments (incl. the DirectWave and Omnisphere
-  templates, Source/Instrument/MoreTemplates.h)
-  (Source/Utils/InstrumentReadersMore.cpp, Source/Instrument/InstrumentWritersMore.cpp)
+  DirectWave, Omnisphere, Reason NN-XT, Polyend Tracker, Roland ZEN-Core,
+  SP-404MK2 and MC-707/MC-101 instruments (incl. the DirectWave and Omnisphere
+  templates, Source/Instrument/MoreTemplates.h, and the MC-707 init project
+  and ZEN-Core templates, Source/Instrument/RolandTemplates.h)
+  (Source/Utils/InstrumentReadersMore.cpp, Source/Utils/InstrumentReadersBinary.cpp,
+  Source/Instrument/InstrumentWritersMore.cpp,
+  Source/Instrument/InstrumentWritersBinary.cpp)
 - License: LGPL-3.0 (full text: ThirdPartyLicenses/ConvertWithMoss-LICENSE.txt)
 - Copyright: © 2019-2026 Jürgen Moßgraber
 - Homepage: https://github.com/git-moss/ConvertWithMoss
