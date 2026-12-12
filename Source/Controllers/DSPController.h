@@ -78,6 +78,10 @@ public:
     // Loop Editor (sampler loop, crossfade, sample start / end)
     void showLoopEditor(Document* doc, juce::Component* parent);
 
+    /** Shows the Loop Editor (made by showLoopEditor, owned by the callee) in
+        the main window instead of a window of its own. */
+    std::function<void(juce::Component* editor, std::function<void()> cancel)> embedLoopEditor;
+
     // Generate menu (insert silence / tone / noise)
     void showInsertSilenceDialog(Document* doc, juce::Component* parent);
     void showGenerateToneDialog(Document* doc, juce::Component* parent);

@@ -42,6 +42,7 @@
 #include "Utils/UndoActions/RegionUndoActions.h"
 #include "Utils/UndoActions/MarkerUndoActions.h"
 #include "Controllers/FileController.h"
+#include "UI/LoopEditorDialog.h"
 #include "Instrument/InstrumentEditorPanel.h"
 #include "Controllers/DSPController.h"
 #include "Controllers/RegionController.h"
@@ -146,6 +147,33 @@ public:
         // Wire up FileController callbacks
         m_fileController.setOnUIRefreshNeeded([this]() { repaint(); });
         m_fileController.setSaveAsParent(this);
+        // The Loop Editor shows in the window, in place of the wave editor
+        m_dspController.embedLoopEditor = [this](juce::Component* editor, std::function<void()> cancel)
+        {
+            if (m_instrumentView)
+                hideInstrumentEditor();
+            closeLoopEditor();
+            m_loopEditor.reset(editor);
+            m_cancelLoopEditor = std::move(cancel);
+            if (auto* dialog = dynamic_cast<LoopEditorDialog*>(editor))
+            {
+                juce::Component::SafePointer<MainComponent> self(this);
+                // Apply / Cancel close it; it is deleted after its callback returns
+                dialog->onClose = [self]()
+                {
+                    juce::MessageManager::callAsync([self]()
+                    {
+                        if (self != nullptr)
+                            self->removeLoopEditor();
+                    });
+                };
+            }
+            addAndMakeVisible(*m_loopEditor);
+            resized();
+            m_loopEditor->grabKeyboardFocus();
+            m_commandManager.commandStatusChanged();
+        };
+
         m_fileController.onInstrumentImported = [this](const sampleworks::instrument::Instrument& instrument)
         {
             showInstrumentEditor(&instrument);
@@ -413,6 +441,8 @@ public:
     {
         // Its sampler plays through the device manager: remove it first
         m_instrumentPanel = nullptr;
+        // (its preview plays through a document's engine)
+        m_loopEditor = nullptr;
         #if JUCE_MAC
         // Unregister menu bar from macOS native menu system
         juce::MenuBarModel::setMacMainMenu(nullptr);
@@ -452,6 +482,10 @@ public:
 
     void currentDocumentChanged(Document* newDocument) override
     {
+        // The Loop Editor edits the document it was opened on
+        if (m_loopEditor != nullptr && newDocument != m_previousDocument)
+            closeLoopEditor();
+
         // Stop audio in previous document (not the new one!)
         if (m_previousDocument && m_previousDocument != newDocument)
         {
@@ -1002,8 +1036,13 @@ public:
                     .withCentre({ bounds.getCentreX(), bounds.getCentreY() + 44 }));
         }
 
-        // The Instrument Editor covers the editor (toolbar, file list and
-        // waveform), like a full-screen view; the status bar stays
+        // The Loop Editor and the Instrument Editor cover the editor (toolbar,
+        // file list and waveform), like full-screen views; the status bar stays
+        if (m_loopEditor != nullptr)
+        {
+            m_loopEditor->setBounds(getLocalBounds().withTrimmedBottom(25));
+            m_loopEditor->toFront(false);
+        }
         if (m_instrumentPanel != nullptr && m_instrumentView)
         {
             m_instrumentPanel->setBounds(getLocalBounds().withTrimmedBottom(25));
@@ -1181,6 +1220,7 @@ public:
         context.canMergeRegions = [this](Document* doc) { return canMergeRegions(doc); };
         context.canSplitRegion = [this](Document* doc) { return canSplitRegion(doc); };
         context.instrumentEditorShown = m_instrumentView;
+        context.loopEditorShown = m_loopEditor != nullptr;
         context.isRecording = m_recordingController.isRecording();
         m_commandHandler.getCommandInfo(commandID, result, context);
     }
@@ -1604,6 +1644,7 @@ public:
         }
         if (instrument != nullptr)
             m_instrumentPanel->setInstrument(*instrument);
+        closeLoopEditor();
         m_instrumentView = true;
         m_instrumentPanel->setVisible(true);
         m_instrumentPanel->setActive(true);
@@ -1625,6 +1666,31 @@ public:
     }
 
     bool isInstrumentEditorShown() const { return m_instrumentView; }
+
+    bool isLoopEditorShown() const { return m_loopEditor != nullptr; }
+
+    /** Closes the Loop Editor as its Cancel button does (nothing applied). */
+    void closeLoopEditor()
+    {
+        if (m_loopEditor != nullptr && m_cancelLoopEditor)
+        {
+            auto cancel = std::move(m_cancelLoopEditor);
+            cancel();   // stops its preview, then removes it (asynchronously)
+        }
+        removeLoopEditor();
+    }
+
+    void removeLoopEditor()
+    {
+        if (m_loopEditor == nullptr)
+            return;
+        m_cancelLoopEditor = nullptr;
+        m_loopEditor = nullptr;
+        resized();
+        m_commandManager.commandStatusChanged();
+        if (auto* doc = getCurrentDocument())
+            doc->getWaveformDisplay().grabKeyboardFocus();
+    }
 
     /** The instrument in the Instrument Editor has changes not saved. */
     bool hasUnsavedInstrument() const { return m_instrumentPanel != nullptr && m_instrumentPanel->isModified(); }
@@ -1942,6 +2008,10 @@ private:
 
     // Command Palette overlay
     std::unique_ptr<CommandPalette> m_commandPalette;
+
+    // Loop Editor, shown in place of the wave editor while open
+    std::unique_ptr<juce::Component> m_loopEditor;
+    std::function<void()> m_cancelLoopEditor;
 
     // Instrument Editor, shown in place of the wave editor (created when first shown)
     std::unique_ptr<sampleworks::instrument::InstrumentEditorPanel> m_instrumentPanel;

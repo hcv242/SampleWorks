@@ -1113,6 +1113,7 @@ bool LoopEditorDialog::keyPressed(const juce::KeyPress& key)
     const int code = key.getKeyCode();
     const auto mods = key.getModifiers();
 
+    if (code == juce::KeyPress::escapeKey)                 { cancel(); return true; }
     if (code == juce::KeyPress::spaceKey)                  { togglePlay(); return true; }
     if (code == juce::KeyPress::returnKey)                 { stopPlaying(); startPlaying(0.0); return true; }
     if (c == '0')                                          { stopPlaying(); return true; }

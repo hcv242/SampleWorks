@@ -85,6 +85,8 @@ What it does, beyond basic cut and paste:
   `name.ext.markers.json`); keep those with the audio when you move it.
 - Loop Editor (`Cmd+L`), modelled on the one in Extreme Sample Converter: set a sample's
   sustain loop (one loop for all channels), its crossfade and the sample start / end.
+  It fills the main window in place of the wave editor; Apply, Cancel, `Esc` or `Cmd+L`
+  again go back.
   - An information panel shows rate, time, size, root note, tune, the loop and sample
     points, the crossfade and how clean the seam is. Changed values turn red; double-click
     a point to type it in samples.

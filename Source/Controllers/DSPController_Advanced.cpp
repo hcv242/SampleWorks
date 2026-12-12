@@ -1066,6 +1066,13 @@ void DSPController::showLoopEditor(Document* doc, juce::Component* /*parent*/)
             });
     };
 
+    if (embedLoopEditor)
+    {
+        // In the main window, in place of the wave editor
+        embedLoopEditor(dialog, [dialog]() { dialog->cancel(); });
+        return;
+    }
+
     auto* window = new sampleworks::ClosableDialogWindow("Loop Editor - " + info.name,
                                           sampleworks::ThemeManager::getInstance().getCurrent().panel,
                                           true, true);

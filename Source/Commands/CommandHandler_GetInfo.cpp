@@ -660,10 +660,11 @@ void CommandHandler::getCommandInfo(juce::CommandID commandID,
                 break;
 
             case CommandIDs::toolsLoopingTools:
-                result.setInfo("Loop Editor...", "Set the sample's sustain loop, crossfade and start / end", "Tools", 0);
+                result.setInfo("Loop Editor", "Set the sample's sustain loop, crossfade and start / end (again: back to the wave editor)", "Tools", 0);
                 if (keyPress.isValid())
                     result.addDefaultKeypress(keyPress.getKeyCode(), keyPress.getModifiers());
-                result.setActive(doc != nullptr && doc->getAudioEngine().isFileLoaded());
+                result.setTicked(context.loopEditorShown);
+                result.setActive(context.loopEditorShown || (doc != nullptr && doc->getAudioEngine().isFileLoaded()));
                 break;
 
             case CommandIDs::generateInsertSilence:

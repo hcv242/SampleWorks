@@ -765,6 +765,12 @@ bool CommandHandler::performCommand(MainComponent& mc,
             return true;
 
         case CommandIDs::toolsLoopingTools:
+            // Switches between the wave editor and the Loop Editor
+            if (mc.isLoopEditorShown())
+            {
+                mc.closeLoopEditor();
+                return true;
+            }
             if (!doc) return false;
             mc.m_dspController.showLoopEditor(doc, &mc);
             return true;

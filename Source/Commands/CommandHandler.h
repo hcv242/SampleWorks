@@ -42,6 +42,7 @@ struct CommandContext
     std::function<bool(Document*)> canSplitRegion;    // Function to check if a region can be split
     bool isRecording = false;                         // A recording is being captured
     bool instrumentEditorShown = false;               // The Instrument Editor is shown
+    bool loopEditorShown = false;                     // The Loop Editor is shown
 };
 
 /**
