@@ -110,6 +110,9 @@ juce::Result readTalSampler(const juce::File& file, const SampleSink& sink, cons
 juce::Result readBlackbox(const juce::File& file, const SampleSink& sink, const ProgressCallback& progress);
 juce::Result readDeluge(const juce::File& file, const SampleSink& sink, const ProgressCallback& progress);
 juce::Result readBliss(const juce::File& file, const SampleSink& sink, const ProgressCallback& progress);
+juce::Result readRenoise(const juce::File& file, const SampleSink& sink, const ProgressCallback& progress);
+juce::Result readDirectWave(const juce::File& file, const SampleSink& sink, const ProgressCallback& progress);
+juce::Result readOmnisphere(const juce::File& file, const SampleSink& sink, const ProgressCallback& progress);
 
 /** A note given as a MIDI number or a name with sharps or flats (C3 = 60);
     -1 if it is neither. */

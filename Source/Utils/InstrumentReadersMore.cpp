@@ -87,7 +87,7 @@ juce::Result emitRegions(std::vector<Region>& regions, const SampleSink& sink, c
     std::map<juce::String, size_t> index;
     for (auto& r : regions)
     {
-        const auto source = r.data != nullptr ? r.dataKey : r.file.getFullPathName();
+        const auto source = r.data != nullptr || r.audio != nullptr ? r.dataKey : r.file.getFullPathName();
         const auto key = source + "|" + juce::String(r.start) + "|" + juce::String(r.end);
         auto [it, isNew] = index.insert({ key, parts.size() });
         if (isNew)
@@ -105,11 +105,17 @@ juce::Result emitRegions(std::vector<Region>& regions, const SampleSink& sink, c
         if (progress)
             progress((double) (p + 1) / (double) parts.size());
         auto& first = *parts[p].front();
-        const auto source = first.data != nullptr ? first.dataKey : first.file.getFullPathName();
+        const auto source = first.data != nullptr || first.audio != nullptr ? first.dataKey : first.file.getFullPathName();
         if (source != cachedKey)
         {
             cached = {};
-            cachedOk = first.data != nullptr ? loadAudioData(*first.data, cached) : loadAudioFile(first.file, cached);
+            if (first.audio != nullptr)
+            {
+                cached = *first.audio;
+                cachedOk = cached.audio.getNumSamples() > 0;
+            }
+            else
+                cachedOk = first.data != nullptr ? loadAudioData(*first.data, cached) : loadAudioFile(first.file, cached);
             cachedKey = source;
         }
         if (! cachedOk)
@@ -753,6 +759,475 @@ juce::Result readBliss(const juce::File& file, const SampleSink& sink, const Pro
         }
     }
     return emitRegions(regions, sink, progress, "Bliss");
+}
+
+} // namespace sampleworks::instruments
+
+//==============================================================================
+// Renoise instrument (.xrni): a zip with Instrument.xml and SampleData/*
+
+namespace sampleworks::instruments
+{
+
+juce::Result readRenoise(const juce::File& file, const SampleSink& sink, const ProgressCallback& progress)
+{
+    juce::ZipFile zip(file);
+    const int xmlIndex = zip.getIndexOfFileName("Instrument.xml");
+    if (xmlIndex < 0)
+        return juce::Result::fail("This is not a Renoise instrument (no Instrument.xml).");
+    std::unique_ptr<juce::InputStream> in(zip.createStreamForEntry(xmlIndex));
+    auto top = in != nullptr ? juce::parseXML(in->readEntireStreamAsString()) : nullptr;
+    auto* generator = top != nullptr && top->hasTagName("RenoiseInstrument") ? top->getChildByName("SampleGenerator") : nullptr;
+    if (generator == nullptr)
+        return juce::Result::fail("The Renoise instrument cannot be read.");
+
+    auto text = [](const juce::XmlElement* e, const char* name, const juce::String& fallback = {})
+    {
+        if (e == nullptr)
+            return fallback;
+        auto* c = e->getChildByName(name);
+        return c != nullptr ? c->getAllSubText().trim() : fallback;
+    };
+
+    // The samples are matched by their position among the sorted SampleData entries
+    juce::StringArray entries;
+    for (int i = 0; i < zip.getNumEntries(); ++i)
+    {
+        const auto name = zip.getEntry(i)->filename;
+        const auto lower = name.toLowerCase();
+        if (lower.startsWith("sampledata/") && (lower.endsWith(".wav") || lower.endsWith(".flac")
+                                                || lower.endsWith(".aif") || lower.endsWith(".aiff")))
+            entries.add(name);
+    }
+    entries.sort(false);
+
+    const bool cycle = text(generator, "KeyzoneOverlappingMode") == "Cycle";
+    std::vector<Region> regions;
+    int index = 0;
+    if (auto* samples = generator->getChildByName("Samples"))
+        for (auto* s : samples->getChildWithTagNameIterator("Sample"))
+        {
+            const int i = index++;
+            auto entry = i < entries.size() ? entries[i] : juce::String();
+            if (entry.isEmpty())
+            {
+                // By the name of the file the sample was loaded from
+                const auto wanted = text(s, "FileName").replaceCharacter('\\', '/').fromLastOccurrenceOf("/", false, false)
+                                        .upToLastOccurrenceOf(".", false, false).toLowerCase();
+                for (auto& e : entries)
+                    if (wanted.isNotEmpty() && e.fromLastOccurrenceOf("/", false, false).upToLastOccurrenceOf(".", false, false).toLowerCase() == wanted)
+                        entry = e;
+            }
+            if (entry.isEmpty())
+                continue;
+            Region r;
+            r.data = std::make_shared<juce::MemoryBlock>();
+            if (std::unique_ptr<juce::InputStream> si { zip.createStreamForEntry(zip.getIndexOfFileName(entry)) })
+                si->readIntoMemoryBlock(*r.data);
+            r.dataKey = entry;
+            r.name = text(s, "Name", entry.fromLastOccurrenceOf("/", false, false).upToLastOccurrenceOf(".", false, false));
+            auto& z = r.zone;
+            const double volume = text(s, "Volume", "1.0").getDoubleValue();
+            z.volumeDb = volume > 0 ? 20.0 * std::log10(volume) : -96.0;
+            z.pan = (text(s, "Panning", "0.5").getDoubleValue() - 0.5) * 2.0;
+            z.tuneCents = juce::roundToInt((text(s, "Transpose", "0").getIntValue() + text(s, "Finetune", "0").getIntValue() / 127.0) * 100.0);
+            if (auto* mapping = s->getChildByName("Mapping"))
+            {
+                z.root = text(mapping, "BaseNote", "48").getIntValue();
+                z.keyLow = text(mapping, "NoteStart", "0").getIntValue();
+                z.keyHigh = text(mapping, "NoteEnd", "119").getIntValue();
+                z.velLow = juce::jmax(1, text(mapping, "VelocityStart", "0").getIntValue());
+                z.velHigh = text(mapping, "VelocityEnd", "127").getIntValue();
+            }
+            z.group = "Velocity " + juce::String(z.velLow) + "-" + juce::String(z.velHigh);
+            const auto loopMode = text(s, "LoopMode", "Off");
+            r.loopFromFile = false;
+            if (loopMode.isNotEmpty() && loopMode != "Off")
+            {
+                r.loopStart = text(s, "LoopStart", "0").getIntValue();
+                r.loopEnd = text(s, "LoopEnd", "-1").getIntValue();
+                r.loopType = loopMode == "PingPong" ? 1 : 0;
+            }
+            regions.push_back(std::move(r));
+        }
+
+    // Overlapping zones of the same ranges take turns when the mode is Cycle
+    if (cycle)
+    {
+        std::map<juce::String, int> count, position;
+        auto key = [](const ZoneMapping& z) { return juce::String(z.keyLow) + "/" + juce::String(z.keyHigh) + "/" + juce::String(z.velLow) + "/" + juce::String(z.velHigh); };
+        for (auto& r : regions)
+            ++count[key(r.zone)];
+        for (auto& r : regions)
+            if (count[key(r.zone)] > 1)
+                r.zone.roundRobin = ++position[key(r.zone)];
+    }
+    return emitRegions(regions, sink, progress, "Renoise");
+}
+
+//==============================================================================
+// FL Studio DirectWave (.dwp program, .dwb bank): chunks with the zones, the
+// samples next to the program or embedded (FLAC or planar PCM)
+
+namespace
+{
+    struct DwChunk { int tag; juce::MemoryBlock payload; };
+
+    int dwInt(const void* data, size_t offset)
+    {
+        auto* b = static_cast<const juce::uint8*>(data) + offset;
+        return (int) ((juce::uint32) b[0] | ((juce::uint32) b[1] << 8) | ((juce::uint32) b[2] << 16) | ((juce::uint32) b[3] << 24));
+    }
+
+    float dwFloat(const void* data, size_t offset)
+    {
+        const auto bits = (juce::uint32) dwInt(data, offset);
+        float f;
+        std::memcpy(&f, &bits, 4);
+        return f;
+    }
+
+    bool dwParse(const juce::uint8* data, size_t size, size_t offset, std::vector<DwChunk>& chunks)
+    {
+        chunks.clear();
+        size_t cursor = offset;
+        while (cursor + 12 <= size)
+        {
+            const int tag = dwInt(data, cursor);
+            const int length = dwInt(data, cursor + 4);
+            if (length < 0 || cursor + 12 + (size_t) length > size)
+                return false;
+            chunks.push_back({ tag, juce::MemoryBlock(data + cursor + 12, (size_t) length) });
+            cursor += 12 + (size_t) length;
+        }
+        return cursor == size;
+    }
+
+    bool dwBlockStream(const juce::MemoryBlock& content, std::vector<DwChunk>& chunks)
+    {
+        // The chunks start after a preamble of 0x50 to 0x70 bytes, with the name (0x66)
+        auto* data = static_cast<const juce::uint8*>(content.getData());
+        for (size_t offset = 0x50; offset <= 0x70 && offset + 4 <= content.getSize(); ++offset)
+            if (dwInt(data, offset) == 0x66 && dwParse(data, content.getSize(), offset, chunks))
+                return true;
+        return false;
+    }
+
+    /** The audio between the guard blocks DirectWave pads embedded audio with. */
+    void dwRemoveGuard(juce::AudioBuffer<float>& audio, int frames)
+    {
+        const int total = audio.getNumSamples();
+        if (frames <= 0 || total <= frames)
+            return;
+        const int guard = (total - frames) / 2;
+        juce::AudioBuffer<float> trimmed(audio.getNumChannels(), frames);
+        for (int ch = 0; ch < audio.getNumChannels(); ++ch)
+            trimmed.copyFrom(ch, 0, audio, ch, guard, frames);
+        audio = std::move(trimmed);
+    }
+}
+
+juce::Result readDirectWave(const juce::File& file, const SampleSink& sink, const ProgressCallback& progress)
+{
+    juce::MemoryBlock content;
+    if (! file.loadFileAsData(content) || content.getSize() < 0x70 + 12)
+        return juce::Result::fail("This is not a DirectWave program.");
+    auto* bytes = static_cast<const juce::uint8*>(content.getData());
+
+    // A program, or the first program of a bank with zones
+    std::vector<std::vector<DwChunk>> programs;
+    if (std::memcmp(bytes, "DwPr", 4) == 0)
+    {
+        std::vector<DwChunk> chunks;
+        if (dwBlockStream(content, chunks))
+            programs.push_back(std::move(chunks));
+    }
+    else if (std::memcmp(bytes, "DwBk", 4) == 0)
+    {
+        std::vector<DwChunk> bankChunks;
+        if (dwParse(bytes, content.getSize(), 0x24, bankChunks))
+            for (auto& c : bankChunks)
+                if (c.tag == 0x0001)
+                {
+                    // A program as a .dwp: the bank's header (as DwPr), then the program chunk
+                    juce::MemoryBlock program(0x24 + 12 + c.payload.getSize(), true);
+                    auto* p = static_cast<juce::uint8*>(program.getData());
+                    std::memcpy(p, bytes, 0x24);
+                    std::memcpy(p, "DwPr", 4);
+                    p[0x24] = 0x01;
+                    const auto len = (juce::uint32) c.payload.getSize();
+                    for (int i = 0; i < 4; ++i) p[0x28 + i] = (juce::uint8) (len >> (8 * i));
+                    std::memcpy(p + 0x24 + 12, c.payload.getData(), c.payload.getSize());
+                    std::vector<DwChunk> chunks;
+                    if (dwBlockStream(program, chunks))
+                        programs.push_back(std::move(chunks));
+                }
+    }
+    if (programs.empty())
+        return juce::Result::fail("The DirectWave file cannot be read.");
+
+    std::vector<Region> regions;
+    int embeddedIndex = 0;
+    for (auto& program : programs)
+    {
+        for (auto& container : program)
+        {
+            if (container.tag != 0x0003)
+                continue;
+            std::vector<DwChunk> chunks;
+            if (! dwParse(static_cast<const juce::uint8*>(container.payload.getData()), container.payload.getSize(), 0, chunks))
+                continue;
+            const juce::MemoryBlock* mapping = nullptr, *parameters = nullptr, *format = nullptr, *flac = nullptr, *pcm = nullptr;
+            juce::String sampleName, samplePath;
+            for (auto& c : chunks)
+                switch (c.tag)
+                {
+                    case 0x01F4: mapping = &c.payload; break;
+                    case 0x01F5: sampleName = juce::String(juce::CharPointer_UTF8((const char*) c.payload.getData()), c.payload.getSize()).trim(); break;
+                    case 0x01F6: samplePath = juce::String(juce::CharPointer_UTF8((const char*) c.payload.getData()), c.payload.getSize()).trim(); break;
+                    case 0x01F7: format = &c.payload; break;
+                    case 0x01F8: parameters = &c.payload; break;
+                    case 0x0206: flac = &c.payload; break;
+                    case 0x0205: pcm = &c.payload; break;
+                    default: break;
+                }
+            sampleName = sampleName.upToFirstOccurrenceOf(juce::String::charToString(0), false, false);
+            samplePath = samplePath.upToFirstOccurrenceOf(juce::String::charToString(0), false, false);
+
+            Region r;
+            const int frames = format != nullptr && format->getSize() >= 4 ? dwInt(format->getData(), 0) : 0;
+
+            // The sample next to the program (or in its folder), else the embedded audio
+            juce::String fileName, folderName;
+            if (samplePath.isNotEmpty())
+            {
+                const auto parts = juce::StringArray::fromTokens(samplePath.replaceCharacter('\\', '/'), "/", "");
+                fileName = parts[parts.size() - 1];
+                if (parts.size() > 1)
+                    folderName = parts[parts.size() - 2];
+            }
+            if (fileName.isEmpty() && sampleName.isNotEmpty())
+                fileName = sampleName + ".wav";
+            const auto folder = file.getParentDirectory();
+            for (auto candidate : { folder.getChildFile(fileName), folder.getChildFile(file.getFileNameWithoutExtension()).getChildFile(fileName),
+                                    folderName.isNotEmpty() ? folder.getChildFile(folderName).getChildFile(fileName) : juce::File() })
+                if (fileName.isNotEmpty() && candidate.existsAsFile())
+                {
+                    r.file = candidate;
+                    break;
+                }
+            if (r.file == juce::File())
+            {
+                auto audio = std::make_shared<ExtractedSample>();
+                bool ok = false;
+                if (flac != nullptr && flac->getSize() > 12 && std::memcmp(static_cast<const char*>(flac->getData()) + 8, "fLaC", 4) == 0)
+                {
+                    const int stored = dwInt(flac->getData(), 0);
+                    const size_t length = stored > 0 && (size_t) stored <= flac->getSize() - 8 ? (size_t) stored : flac->getSize() - 8;
+                    ok = loadAudioData(juce::MemoryBlock(static_cast<const char*>(flac->getData()) + 8, length), *audio);
+                }
+                else if (pcm != nullptr && format != nullptr && format->getSize() >= 40)
+                {
+                    const int channels = dwInt(format->getData(), 8);
+                    const float rate = dwFloat(format->getData(), 16);
+                    const int resolution = dwInt(format->getData(), 36);
+                    const int bytesPerSample = resolution == 16 ? 2 : resolution == 24 ? 3 : resolution == 32 ? 4 : 0;
+                    if (channels >= 1 && channels <= 8 && rate > 0 && bytesPerSample > 0 && pcm->getSize() % (size_t) (channels * bytesPerSample) == 0)
+                    {
+                        const int planeSamples = (int) (pcm->getSize() / (size_t) channels / (size_t) bytesPerSample);
+                        audio->audio.setSize(channels, planeSamples);
+                        auto* src = static_cast<const juce::uint8*>(pcm->getData());
+                        for (int ch = 0; ch < channels; ++ch)
+                            for (int i = 0; i < planeSamples; ++i)
+                            {
+                                const auto* b = src + ((size_t) ch * (size_t) planeSamples + (size_t) i) * (size_t) bytesPerSample;
+                                float v;
+                                if (bytesPerSample == 2) v = (float) (juce::int16) (b[0] | (b[1] << 8)) / 32768.0f;
+                                else if (bytesPerSample == 3) v = (float) (((juce::int32) ((juce::uint32) b[0] << 8 | (juce::uint32) b[1] << 16 | (juce::uint32) b[2] << 24)) >> 8) / 8388608.0f;
+                                else v = dwFloat(b, 0);
+                                audio->audio.setSample(ch, i, v);
+                            }
+                        audio->sampleRate = rate;
+                        audio->bitsPerSample = resolution == 16 ? 16 : 24;
+                        ok = planeSamples >= frames;
+                    }
+                }
+                if (! ok)
+                    continue;
+                dwRemoveGuard(audio->audio, frames);
+                r.audio = audio;
+                r.dataKey = "embedded " + juce::String(embeddedIndex++);
+                r.name = sampleName.isNotEmpty() ? sampleName : file.getFileNameWithoutExtension();
+            }
+
+            auto& z = r.zone;
+            if (mapping != nullptr && mapping->getSize() > 4)
+            {
+                auto* m = static_cast<const juce::uint8*>(mapping->getData());
+                z.root = juce::jmin(127, (int) m[0]);
+                z.keyLow = juce::jmin(127, (int) m[1]);
+                z.keyHigh = juce::jmin(127, (int) m[2]);
+                z.velLow = juce::jlimit(1, 127, (int) m[3]);
+                z.velHigh = juce::jlimit(1, 127, (int) m[4]);
+                if (mapping->getSize() > 16)
+                {
+                    const float gain = dwFloat(m, 9);
+                    if (gain >= 0 && std::abs(gain - 1.0f) > 0.001f)
+                        z.volumeDb = juce::jmax(-96.0, 20.0 * std::log10(juce::jmax(0.0000158, (double) gain)));
+                    const float pan = dwFloat(m, 13);
+                    if (std::abs(pan - 0.5f) > 0.001f)
+                        z.pan = ((double) pan - 0.5) * 2.0;
+                }
+            }
+            if (parameters != nullptr && parameters->getSize() > 5)
+            {
+                auto* p = static_cast<const juce::int8*>(parameters->getData());
+                z.tuneCents = p[4] * 100 + p[5];
+            }
+            r.loopFromFile = true;
+            if (format != nullptr && format->getSize() >= 32)
+            {
+                const int mode = dwInt(format->getData(), 20);
+                if (mode >= 2 && mode <= 4)
+                {
+                    r.loopStart = dwInt(format->getData(), 24);
+                    r.loopEnd = dwInt(format->getData(), 28);
+                    r.loopType = mode == 4 ? 1 : 0;
+                }
+                r.loopFromFile = mode < 1;   // one-shot or a loop given: not the file's
+            }
+            regions.push_back(std::move(r));
+        }
+        if (! regions.empty())
+            break;   // a bank: its first program with zones
+    }
+    return emitRegions(regions, sink, progress, "DirectWave");
+}
+
+//==============================================================================
+// Omnisphere soundsource (.zmap): zones whose samples are in <name>.db files
+// next to it (a FileSystem index, then the files: WAVs and XMLs)
+
+namespace
+{
+    struct OmniFiles { std::map<juce::String, juce::MemoryBlock> files; };
+
+    bool readOmnisphereDb(const juce::File& file, OmniFiles& out)
+    {
+        juce::MemoryBlock data;
+        if (! file.loadFileAsData(data))
+            return false;
+        const juce::String head(static_cast<const char*>(data.getData()), juce::jmin((size_t) 1 << 20, data.getSize()));
+        const auto endTag = juce::String("</FileSystem>\n");
+        const int end = head.indexOf(endTag);
+        if (end < 0)
+            return false;
+        const size_t dataStart = (size_t) (end + endTag.length());
+        auto index = juce::parseXML(head.substring(0, end + endTag.length()));
+        if (index == nullptr)
+            return false;
+        std::function<void(const juce::XmlElement&)> walk = [&](const juce::XmlElement& e)
+        {
+            for (auto* c : e.getChildIterator())
+            {
+                if (c->hasTagName("FILE"))
+                {
+                    const auto offset = (size_t) c->getStringAttribute("offset").getLargeIntValue();
+                    const auto size = (size_t) c->getStringAttribute("size").getLargeIntValue();
+                    if (dataStart + offset + size <= data.getSize())
+                        out.files[c->getStringAttribute("name")] = juce::MemoryBlock(static_cast<const char*>(data.getData()) + dataStart + offset, size);
+                }
+                else if (c->hasTagName("DIR"))
+                    walk(*c);
+            }
+        };
+        walk(*index);
+        return true;
+    }
+
+    std::unique_ptr<juce::XmlElement> omniXml(const juce::MemoryBlock& data)
+    {
+        auto text = juce::String::createStringFromData(data.getData(), (int) data.getSize());
+        text = text.replace("<!DOCTYPE s1 SYSTEM \"sbk:/style/dtd/document.dtd\">", "");
+        return juce::parseXML(text.trim());
+    }
+
+    float omniHexFloat(const juce::String& hex, float fallback)
+    {
+        if (hex.trim().isEmpty())
+            return fallback;
+        const auto bits = (juce::uint32) hex.trim().getHexValue64();
+        float f;
+        std::memcpy(&f, &bits, 4);
+        return std::isnan(f) ? fallback : f;
+    }
+}
+
+juce::Result readOmnisphere(const juce::File& file, const SampleSink& sink, const ProgressCallback& progress)
+{
+    auto top = juce::parseXML(file.loadFileAsString().replace("<!DOCTYPE s1 SYSTEM \"sbk:/style/dtd/document.dtd\">", "").trim());
+    if (top == nullptr || ! top->hasTagName("InstrumentMultisample"))
+        return juce::Result::fail("This is not an Omnisphere soundsource (.zmap).");
+
+    std::vector<Region> regions;
+    juce::StringArray missing;
+    for (auto* zel : top->getChildWithTagNameIterator("MultisampleZone"))
+    {
+        auto* soundGroup = zel->getChildByName("SoundGroupWithNames");
+        if (soundGroup == nullptr)
+            continue;
+        const auto name = soundGroup->getStringAttribute("SampledInstrumentName");
+        OmniFiles db;
+        if (! readOmnisphereDb(file.getSiblingFile(name + ".db"), db))
+        {
+            missing.add(name + ".db");
+            continue;
+        }
+        ZoneMapping base;
+        base.keyLow = zel->getIntAttribute("MinPitch", 0);
+        base.keyHigh = zel->getIntAttribute("MaxPitch", 127);
+        base.velLow = juce::jmax(1, zel->getIntAttribute("MinVelocity", 1));
+        base.velHigh = zel->getIntAttribute("MaxVelocity", 127);
+        base.root = zel->getIntAttribute("HitKind", 60);
+        const float volume = omniHexFloat(zel->getStringAttribute("Volume"), 1.0f);
+        base.volumeDb = volume > 0 ? 20.0 * std::log10(volume) : -96.0;
+        const float pitch = omniHexFloat(zel->getStringAttribute("Pitch"), 1.0f);
+        base.tuneCents = pitch > 0 ? juce::roundToInt(-1200.0 * std::log2(pitch)) : 0;
+
+        // The layers (round robin stacks) and their waveforms
+        for (auto& [fileName, data] : db.files)
+        {
+            if (! fileName.endsWithIgnoreCase(".xml"))
+                continue;
+            auto doc = omniXml(data);
+            if (doc == nullptr || ! doc->hasTagName("LayerHitStack"))
+                continue;
+            auto* hitVelocity = doc->getChildByName("HitVelocity");
+            if (hitVelocity == nullptr)
+                continue;
+            const int waveforms = hitVelocity->getNumChildElements();
+            for (auto* wave : hitVelocity->getChildWithTagNameIterator("SampleWaveform"))
+            {
+                const auto wavName = wave->getStringAttribute("AudioFilePath").replaceCharacter('\\', '/').fromLastOccurrenceOf("/", false, false);
+                auto it = db.files.find(wavName);
+                if (it == db.files.end())
+                    continue;
+                Region r;
+                r.data = std::make_shared<juce::MemoryBlock>(it->second);
+                r.dataKey = name + "/" + wavName;
+                r.name = wavName.upToLastOccurrenceOf(".", false, false);
+                r.zone = base;
+                r.zone.root = wave->getIntAttribute("BaseNote", base.root);
+                if (waveforms > 1)
+                    r.zone.roundRobin = wave->getIntAttribute("RoundRobinSequenceNum", 0) + 1;
+                r.zone.group = waveforms > 1 ? fileName.upToLastOccurrenceOf(".", false, false) : juce::String();
+                regions.push_back(std::move(r));
+            }
+        }
+    }
+    if (regions.empty() && ! missing.isEmpty())
+        return juce::Result::fail("The sample files of the soundsource are missing: " + missing.joinIntoString(", "));
+    return emitRegions(regions, sink, progress, "Omnisphere");
 }
 
 } // namespace sampleworks::instruments

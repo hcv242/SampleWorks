@@ -34,4 +34,7 @@ juce::Result writeWavWithZone(const juce::File& source, const Zone& zone, const 
 
 juce::String xmlText(const juce::XmlElement& root, bool standalone);
 
+/** The audio as FLAC (16 or 24 bit). */
+bool encodeFlac(const juce::AudioBuffer<float>& audio, double sampleRate, int bits, juce::MemoryBlock& out);
+
 } // namespace sampleworks::instrument::writers::more

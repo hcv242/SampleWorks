@@ -47,6 +47,10 @@ juce::Result writeTalSampler(const Instrument& instrument, const juce::File& des
 juce::Result writeBlackbox(const Instrument& instrument, const juce::File& destination);
 juce::Result writeDeluge(const Instrument& instrument, const juce::File& destination);
 juce::Result writeBliss(const Instrument& instrument, const juce::File& destination);
+juce::Result writeRenoise(const Instrument& instrument, const juce::File& destination);
+juce::Result writeDirectWave(const Instrument& instrument, const juce::File& destination);
+juce::Result writeDirectWaveBank(const Instrument& instrument, const juce::File& destination);
+juce::Result writeOmnisphere(const Instrument& instrument, const juce::File& destination);
 
 namespace detail
 {

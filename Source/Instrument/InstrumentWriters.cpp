@@ -784,7 +784,8 @@ juce::Result writeAbleton(const Instrument& instrument, const juce::File& destin
 juce::StringArray extensions()
 {
     // Format identifiers: the extension, except for formats sharing one
-    return { "sfz", "sf2", "dls", "akp", "adv", "multisample", "dspreset", "talsmpl", "zbp", "deluge", "blackbox" };
+    return { "sfz", "sf2", "dls", "akp", "adv", "multisample", "dspreset", "talsmpl", "zbp", "deluge", "blackbox",
+             "xrni", "dwp", "dwb", "zmap" };
 }
 
 juce::String fileExtension(const juce::String& format)
@@ -807,6 +808,10 @@ juce::String description(const juce::String& format)
     if (format == "zbp") return "Bliss";
     if (format == "deluge") return "Synthstrom Deluge synth (one layer, no round robin)";
     if (format == "blackbox") return "1010music blackbox (no overlapping zones)";
+    if (format == "xrni") return "Renoise instrument";
+    if (format == "dwp") return "FL Studio DirectWave program (no round robin)";
+    if (format == "dwb") return "FL Studio DirectWave bank (no round robin)";
+    if (format == "zmap") return "Omnisphere soundsource (with a patch)";
     return format.toUpperCase();
 }
 
@@ -826,6 +831,10 @@ juce::Result write(const Instrument& instrument, const juce::File& destination, 
     if (format == "zbp")         return writeBliss(instrument, destination);
     if (format == "deluge")      return writeDeluge(instrument, destination);
     if (format == "blackbox")    return writeBlackbox(instrument, destination);
+    if (format == "xrni")        return writeRenoise(instrument, destination);
+    if (format == "dwp")         return writeDirectWave(instrument, destination);
+    if (format == "dwb")         return writeDirectWaveBank(instrument, destination);
+    if (format == "zmap")        return writeOmnisphere(instrument, destination);
     return juce::Result::fail("SampleWorks cannot save " + destination.getFileExtension() + " instruments.");
 }
 

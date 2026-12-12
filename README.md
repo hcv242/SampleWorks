@@ -177,6 +177,9 @@ Files that are not saved back in their own format are saved as WAV, AIFF, FLAC, 
 | Bliss programs and banks | .zbp, .zbb |
 | Synthstrom Deluge synths and kits | .xml (in SYNTHS / KITS) |
 | 1010music blackbox presets | preset.xml |
+| Renoise instruments | .xrni |
+| FL Studio DirectWave programs and banks (samples embedded or next to them) | .dwp, .dwb |
+| Omnisphere soundsources (with their .db files) | .zmap |
 
 Every sample is extracted, with its name, root note, tuning and loop, as a WAV file into a
 temporary folder, and all of them open. The folder is cleared when SampleWorks quits, so
@@ -204,7 +207,8 @@ window in place of the wave editor; **Wave Editor** (or **Tools > Instrument Edi
   **Auto Map** spreads all zones by root note.
 - **Save As** (also **File > Save Instrument As...**) writes SFZ, SoundFont 2, DLS, Akai
   S5000/S6000 (.akp), Ableton Sampler (.adv), Bitwig multisample, DecentSampler, TAL-Sampler,
-  Bliss, Synthstrom Deluge or 1010music blackbox. Not every format keeps everything (the
+  Bliss, Synthstrom Deluge, 1010music blackbox, Renoise, FL Studio DirectWave (program or
+  bank, samples embedded) or Omnisphere (soundsource .zmap with a .db per zone and a patch). Not every format keeps everything (the
   format menu says what each leaves out): round robin is kept by SFZ, Bitwig, DecentSampler
   and Bliss; a Deluge synth has one layer of key ranges; TAL-Sampler has 4 groups (layers).
   A Deluge synth saved in a card's SYNTHS folder puts its samples in SAMPLES/<name>; a

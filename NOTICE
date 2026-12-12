@@ -45,7 +45,9 @@ ConvertWithMoss (ported code)
 - Used for: opening GigaStudio, DLS, SoundFont 2, Ableton Sampler, Bitwig
   multisample, E-mu (Emulator III/IV/X), Akai S1000/S3000 and Akai
   S5000/S6000/Z4/Z8 (.akp/.akm) files; opening and saving DecentSampler,
-  TAL-Sampler, Bliss, Synthstrom Deluge and 1010music blackbox instruments
+  TAL-Sampler, Bliss, Synthstrom Deluge, 1010music blackbox, Renoise,
+  DirectWave and Omnisphere instruments (incl. the DirectWave and Omnisphere
+  templates, Source/Instrument/MoreTemplates.h)
   (Source/Utils/InstrumentReadersMore.cpp, Source/Instrument/InstrumentWritersMore.cpp)
 - License: LGPL-3.0 (full text: ThirdPartyLicenses/ConvertWithMoss-LICENSE.txt)
 - Copyright: © 2019-2026 Jürgen Moßgraber

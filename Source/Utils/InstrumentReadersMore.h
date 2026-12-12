@@ -32,6 +32,7 @@ struct Region
     juce::File file;                                // the sample file, or
     std::shared_ptr<juce::MemoryBlock> data;        // its bytes (from an archive)
     juce::String dataKey;                           // identifies `data` (entry name)
+    std::shared_ptr<ExtractedSample> audio;         // or the decoded audio itself (key: dataKey)
     juce::String name;                              // sample name (default: the file's)
 
     juce::int64 start = 0, end = -1;                // part of the sample played (end exclusive; -1: to the end)

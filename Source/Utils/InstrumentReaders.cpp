@@ -2552,7 +2552,7 @@ juce::StringArray supportedExtensions()
 {
     return { "gig", "dls", "sf2", "sfz", "adv", "adg", "multisample", "akp", "akm",
              "e4b", "e3b", "e3x", "esi", "exb", "ebl", "iso", "img", "hda",
-             "dspreset", "dslibrary", "talsmpl", "xml", "zbp", "zbb" };
+             "dspreset", "dslibrary", "talsmpl", "xml", "zbp", "zbb", "xrni", "dwp", "dwb", "zmap" };
 }
 
 juce::Result readInstrument(const juce::File& file, const SampleSink& sink, const ProgressCallback& progress)
@@ -2567,6 +2567,9 @@ juce::Result readInstrument(const juce::File& file, const SampleSink& sink, cons
     if (file.hasFileExtension("dspreset;dslibrary")) return readDecentSampler(file, sink, progress);
     if (file.hasFileExtension("talsmpl"))      return readTalSampler(file, sink, progress);
     if (file.hasFileExtension("zbp;zbb"))      return readBliss(file, sink, progress);
+    if (file.hasFileExtension("xrni"))         return readRenoise(file, sink, progress);
+    if (file.hasFileExtension("dwp;dwb"))      return readDirectWave(file, sink, progress);
+    if (file.hasFileExtension("zmap"))         return readOmnisphere(file, sink, progress);
     if (file.hasFileExtension("xml"))
     {
         // A 1010music preset (<document>) or a Deluge synth or kit

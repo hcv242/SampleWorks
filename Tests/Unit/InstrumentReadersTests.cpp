@@ -353,7 +353,9 @@ public:
                                       { "talsmpl", true, false, false, 0.01, 0.01, 51 },
                                       { "zbp", true, true, false, 0.5, 0.01 },
                                       // blackbox: no volume and pan per zone
-                                      { "blackbox", false, false, false, 100.0, 0 } };
+                                      { "blackbox", false, false, false, 100.0, 0 },
+                                      { "xrni", true, true, false, 0.01, 0.01, 1 },
+                                      { "zmap", false, false, false, 0.01, 0 } };
             for (auto& fk : formats)
             {
                 const juce::String ext(fk.ext);
@@ -390,6 +392,30 @@ public:
                 for(auto& smp: back) if(smp.loopStart==100 && smp.loopEnd==500) loopOk=true;
                 CHECK(loopOk); if(!loopOk) logMessage(ext+": loop lost");
             }
+            // DirectWave (program and bank): no round robin, so the second of the pair is left out
+            for (auto ext : { juce::String("dwp"), juce::String("dwb") })
+            {
+                auto f=dir.getChildFile("saved "+ext).getChildFile("Test Piano."+ext); f.getParentDirectory().createDirectory();
+                auto saved=saveInstrument(inst,f,ext); CHECK(saved.wasOk()); if(saved.failed()) logMessage(ext+": "+saved.getErrorMessage());
+                auto back=readAll(f,r); CHECK(r.wasOk()); if(r.failed()) logMessage(ext+": "+r.getErrorMessage());
+                size_t count=0; for(auto& smp: back) count+=smp.zones.size();
+                CHECK(count==3); if(count!=3) logMessage(ext+": zones "+juce::String((int)count));
+                int matched=0;
+                for(auto& want: inst.zones)
+                {
+                    if (want.roundRobin > 1) continue;
+                    for(size_t i=0;i<back.size();++i) for(auto& z: back[i].zones)
+                        if(z.keyLow==want.keyLow && z.keyHigh==want.keyHigh && z.velLow==want.velLow && z.velHigh==want.velHigh
+                           && std::abs((z.root*100 - z.tuneCents) - (want.root*100 - want.tuneCents)) <= 1
+                           && std::abs(z.volumeDb-juce::jmin(0.0,want.volumeDb))<=0.01 && std::abs(z.pan-want.pan)<=0.01) { ++matched; goto next; }
+                    next:;
+                }
+                CHECK(matched==3); if(matched!=3) logMessage(ext+": matched "+juce::String(matched));
+                // The embedded audio is padded to blocks of 512 frames (silence after the sample)
+                bool loopOk=false; for(auto& smp: back) if(smp.loopStart==100 && smp.loopEnd==500 && smp.audio.getNumSamples()==1024) loopOk=true;
+                CHECK(loopOk); if(!loopOk) for(auto& smp: back) logMessage(ext+": loop "+juce::String(smp.loopStart)+"-"+juce::String(smp.loopEnd)+" length "+juce::String(smp.audio.getNumSamples()));
+            }
+
             // Deluge: one layer of key ranges
             {
                 Instrument d; d.name="Deluge Test";
