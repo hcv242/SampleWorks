@@ -49,6 +49,12 @@ public:
     void setInstrument(const Instrument& instrument);
     const Instrument& getInstrument() const;
 
+    /** Changed since it was opened or last saved (zones, names, mapping). */
+    bool isModified() const;
+
+    /** Shows the Save As menu (formats, then where). */
+    void showSaveMenu();
+
     /** The sampler plays (keyboard and MIDI) only while the panel is shown. */
     void setActive(bool active);
 

@@ -1625,6 +1625,16 @@ public:
     }
 
     bool isInstrumentEditorShown() const { return m_instrumentView; }
+
+    /** The instrument in the Instrument Editor has changes not saved. */
+    bool hasUnsavedInstrument() const { return m_instrumentPanel != nullptr && m_instrumentPanel->isModified(); }
+
+    /** Shows the Instrument Editor with its Save As menu. */
+    void saveInstrumentAs()
+    {
+        showInstrumentEditor(nullptr);
+        m_instrumentPanel->showSaveMenu();
+    }
     void saveFile() { m_fileController.saveFile(getCurrentDocument()); }
     void saveFileAs() { m_fileController.saveFileAs(getCurrentDocument(), this); }
     void closeFile() { m_fileController.closeFile(getCurrentDocument(), this); }

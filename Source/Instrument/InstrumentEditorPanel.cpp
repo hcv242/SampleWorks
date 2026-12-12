@@ -14,6 +14,8 @@
 */
 
 #include "InstrumentEditorPanel.h"
+#include "../Utils/InstrumentImporter.h"
+#include "../Utils/Settings.h"
 #include "SamplerEngine.h"
 #include "../UI/ThemeManager.h"
 #include "../UI/ChannelColours.h"
@@ -246,8 +248,14 @@ public:
             repaint();
             return;
         }
-        if (selected >= 0 && m_mode != Mode::none && onZonesChanged)
-            onZonesChanged(true);
+        if (selected >= 0 && selected < (int) m_instrument.zones.size() && m_mode != Mode::none && onZonesChanged)
+        {
+            // A click that did not move or resize the zone changes nothing
+            const auto& z = m_instrument.zones[(size_t) selected];
+            if (z.keyLow != m_dragStart.keyLow || z.keyHigh != m_dragStart.keyHigh || z.velLow != m_dragStart.velLow
+                || z.velHigh != m_dragStart.velHigh || z.root != m_dragStart.root)
+                onZonesChanged(true);
+        }
         m_mode = Mode::none;
     }
 
@@ -518,7 +526,7 @@ public:
         addButton(m_delete, "Delete Zone", [this] { deleteZone(); });
 
         m_name.setTextToShowWhenEmpty("Instrument name", theme().textMuted);
-        m_name.onTextChange = [this] { m_instrument.name = m_name.getText(); };
+        m_name.onTextChange = [this] { m_instrument.name = m_name.getText(); m_modified = true; };
         addAndMakeVisible(m_name);
 
         m_status.setColour(juce::Label::textColourId, theme().textMuted);
@@ -563,7 +571,13 @@ public:
         m_map.selected = m_instrument.zones.empty() ? -1 : 0;
         zonesChanged();
         selectionChanged();
+        m_modified = false;
     }
+
+    /** Changed since it was opened or last saved. */
+    bool isModified() const { return m_modified && ! m_instrument.zones.empty(); }
+
+    void showSaveMenu() { saveAs(); }
 
     void paint(juce::Graphics& g) override
     {
@@ -603,6 +617,7 @@ private:
 
     void zonesChanged()
     {
+        m_modified = true;
         m_engine.setInstrument(m_instrument);
         std::set<juce::String> samples;
         for (auto& z : m_instrument.zones)
@@ -719,8 +734,13 @@ private:
                 return;
             const auto ext = formats[result - 1];
             auto name = m_instrument.name.isNotEmpty() ? m_instrument.name : juce::String("Instrument");
-            auto start = m_instrument.zones.empty() ? juce::File::getSpecialLocation(juce::File::userDocumentsDirectory)
-                                                    : m_instrument.zones.front().sample.getParentDirectory().getParentDirectory();
+            // Next to the samples, unless they are the temporary ones extracted
+            // from an instrument: then the folder last opened from
+            auto start = m_instrument.zones.empty() || InstrumentImporter::isInCache(m_instrument.zones.front().sample)
+                             ? Settings::getInstance().getLastFileDirectory()
+                             : m_instrument.zones.front().sample.getParentDirectory().getParentDirectory();
+            if (! start.isDirectory())
+                start = juce::File::getSpecialLocation(juce::File::userDocumentsDirectory);
             m_chooser = std::make_unique<juce::FileChooser>("Save instrument as " + formatDescription(ext),
                                                             start.getChildFile(name + "." + ext), "*." + ext);
             m_chooser->launchAsync(juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting,
@@ -736,13 +756,17 @@ private:
                     juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::WarningIcon,
                                                            "Could not save the instrument", saved.getErrorMessage());
                 else
+                {
+                    m_modified = false;
                     m_status.setText("Saved " + file.getFileName(), juce::dontSendNotification);
+                }
             });
         });
     }
 
     Callbacks m_callbacks;
     Instrument m_instrument;
+    bool m_modified = false;
     SamplerEngine m_engine;
     ZoneMap m_map;
     ZoneProperties m_properties;
@@ -766,6 +790,8 @@ InstrumentEditorPanel::~InstrumentEditorPanel() = default;
 void InstrumentEditorPanel::setInstrument(const Instrument& instrument) { m_content->setInstrument(instrument); }
 const Instrument& InstrumentEditorPanel::getInstrument() const { return m_content->getInstrument(); }
 void InstrumentEditorPanel::setActive(bool active) { m_content->setActive(active); }
+bool InstrumentEditorPanel::isModified() const { return m_content->isModified(); }
+void InstrumentEditorPanel::showSaveMenu() { m_content->showSaveMenu(); }
 void InstrumentEditorPanel::resized() { m_content->setBounds(getLocalBounds()); }
 
 } // namespace sampleworks::instrument

@@ -214,6 +214,31 @@ public:
 
     void systemRequestedQuit() override
     {
+        // The Instrument Editor's instrument is kept only by its Save As
+        if (auto* mainComp = mainWindow != nullptr ? dynamic_cast<MainComponent*>(mainWindow->getContentComponent()) : nullptr;
+            mainComp != nullptr && mainComp->hasUnsavedInstrument())
+        {
+            juce::AlertWindow::showYesNoCancelBox(
+                juce::MessageBoxIconType::WarningIcon,
+                "Unsaved Instrument",
+                "The instrument in the Instrument Editor has changes that are not saved. "
+                "They are lost when SampleWorks quits.",
+                "Save As...", "Quit Without Saving", "Cancel",
+                nullptr,
+                juce::ModalCallbackFunction::create([this, mainComp](int choice)
+                {
+                    if (choice == 1)        // Save As (quitting is cancelled)
+                        mainComp->saveInstrumentAs();
+                    else if (choice == 2)   // Go on to the samples' unsaved changes
+                        quitCheckingDocuments();
+                }));
+            return;
+        }
+        quitCheckingDocuments();
+    }
+
+    void quitCheckingDocuments()
+    {
         // Check for unsaved changes in any document
         if (auto* mainComp = dynamic_cast<MainComponent*>(mainWindow->getContentComponent()))
         {
