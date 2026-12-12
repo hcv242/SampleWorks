@@ -200,8 +200,15 @@ jobs:
       - name: Package Windows executable
         shell: bash
         run: |
+          # SoundTouch and LAME are vcpkg DLLs (copied beside the exe by the
+          # vcpkg toolchain): ship them, or the exe will not start elsewhere.
           cd build/SampleWorks_artefacts/Release
-          7z a ../../../SampleWorks-Windows-x64.zip SampleWorks.exe
+          shopt -s nocaseglob
+          ls -l
+          for dll in SoundTouch.dll libmp3lame.dll; do
+            [ -e "$dll" ] || { echo "::error::$dll is missing beside SampleWorks.exe"; exit 1; }
+          done
+          7z a ../../../SampleWorks-Windows-x64.zip SampleWorks.exe *.dll
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
