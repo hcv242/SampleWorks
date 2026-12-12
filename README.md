@@ -169,8 +169,11 @@ Files that are not saved back in their own format are saved as WAV, AIFF, FLAC, 
 | E-mu Emulator X (with its SamplePool folder) | .exb, .ebl |
 | Disk images: E-mu EIII/EIV CD-ROMs and hard disks, Akai S1000/S3000 hard disks and CDs | .iso, .img, .hda |
 
-Every sample is saved, with its name, root note, tuning and loop, as a WAV file into an
-"<instrument> samples" folder next to the file, and all of them open. Ableton, SFZ, Akai
+Every sample is extracted, with its name, root note, tuning and loop, as a WAV file into a
+temporary folder, and all of them open. The folder is cleared when SampleWorks quits, so
+nothing is added to your libraries: keep an edited sample with **Save As** (Save asks for a
+place too, and quitting offers it), and the instrument with the Instrument Editor's
+**Save As...**. Ableton, SFZ, Akai
 .akp/.akm and Bitwig instruments keep their samples as separate files, which are looked up
 next to the preset. These readers are C++ ports of parts of
 [ConvertWithMoss](https://github.com/git-moss/ConvertWithMoss) by Jürgen Moßgraber.

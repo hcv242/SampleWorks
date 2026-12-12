@@ -21,6 +21,7 @@
 */
 
 
+#include "Utils/InstrumentImporter.h"
 #include "MainComponent.h"
 
 
@@ -146,6 +147,10 @@ public:
         juce::Logger::setCurrentLogger(m_fileLogger.get());
         juce::Logger::writeToLog("SampleWorks " + getApplicationVersion() + " starting up");
 
+        // Samples extracted from instruments are temporary: a crash may have
+        // left the last session's
+        sampleworks::InstrumentImporter::clearCache();
+
         // Install crash handler so we capture a backtrace alongside the
         // session log when the OS terminates the process.
         juce::SystemStats::setApplicationCrashHandler(&sampleworksCrashHandler);
@@ -196,6 +201,10 @@ public:
     {
         // Clean up on exit
         mainWindow = nullptr;
+
+        // The samples extracted from instruments (their edits were offered
+        // Save As on quit)
+        sampleworks::InstrumentImporter::clearCache();
 
         // Detach the file logger before destroying it.
         juce::Logger::writeToLog("SampleWorks shutting down cleanly");

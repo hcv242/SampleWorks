@@ -26,8 +26,10 @@ namespace sampleworks
  * Opens sampler instruments -- GigaStudio .gig, DLS, SoundFont .sf2, SFZ and
  * Akai S1000/S3000 disk images (.iso/.img) -- with the native readers in
  * InstrumentReaders: every sample is written as a WAV file (root note, tuning
- * and loop in the smpl chunk) into "<instrument> samples" next to the file,
- * and SampleWorks opens those.
+ * and loop in the smpl chunk) into a temporary folder (the instrument
+ * cache), and SampleWorks opens those. The cache is cleared when SampleWorks
+ * quits (and when it starts, after a crash): an edited sample is kept with
+ * Save As, an instrument with the Instrument Editor's Save As.
  */
 class InstrumentImporter
 {
@@ -43,6 +45,15 @@ public:
         spread by root note). Shows its own messages on failure. */
     static void import(const juce::File& instrument,
                        std::function<void(const juce::Array<juce::File>&, const instrument::Instrument&)> done);
+
+    /** The temporary folder the samples are extracted into. */
+    static juce::File getCacheFolder();
+
+    /** True for a file in the cache (saving it in place would be lost on quit). */
+    static bool isInCache(const juce::File& file);
+
+    /** Deletes the cache (on quit, and on start after a crash). */
+    static void clearCache();
 };
 
 } // namespace sampleworks

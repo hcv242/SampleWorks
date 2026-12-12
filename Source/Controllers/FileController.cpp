@@ -254,6 +254,11 @@ FileController::SaveRoute FileController::resolveSaveRoute(const Document& doc)
     if (!file.existsAsFile())
         return SaveRoute::NeedsSaveAs;
 
+    // A sample extracted from an instrument lives in a temporary folder,
+    // cleared on quit: keep its edits where the user chooses.
+    if (sampleworks::InstrumentImporter::isInCache(file))
+        return SaveRoute::NeedsSaveAs;
+
     // Read-only source format (e.g. m4a -- decode-only).
     if (!AudioFileManager::canWriteFormat(file.getFileExtension()))
         return SaveRoute::NeedsSaveAs;
@@ -333,13 +338,32 @@ void FileController::saveFileAs(Document* doc, juce::Component* /*parent*/)
 }
 
 //==============================================================================
+namespace
+{
+    bool isExtractedNameForSave(const juce::String& name)
+    {
+        return name.length() > 4 && name.substring(0, 3).containsOnly("0123456789") && name[3] == ' ';
+    }
+}
+
 bool FileController::saveDocumentAs(Document* doc)
 {
     if (!doc) return false;
 
     // Get current file, or provide default for unsaved documents
     juce::File currentFile = doc->getFile();
-    if (!currentFile.existsAsFile())
+    // An extracted sample: suggest its name in the last folder used, not the cache
+    if (sampleworks::InstrumentImporter::isInCache(currentFile))
+    {
+        auto dir = Settings::getInstance().getLastFileDirectory();
+        if (! dir.isDirectory())
+            dir = juce::File::getSpecialLocation(juce::File::userDocumentsDirectory);
+        auto name = currentFile.getFileName();
+        if (isExtractedNameForSave(name))
+            name = name.substring(4);   // drop the "001 " numbering
+        currentFile = dir.getChildFile(name);
+    }
+    else if (!currentFile.existsAsFile())
     {
         // Provide sensible default: Documents/Untitled.wav
         currentFile = juce::File::getSpecialLocation(juce::File::userDocumentsDirectory)
