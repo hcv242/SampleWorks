@@ -122,6 +122,12 @@ juce::PopupMenu MenuBuilder::getMenuForIndex(int menuIndex,
         menu.addCommandItem(context.commandManager, CommandIDs::viewAutoPreviewRegions);
         menu.addCommandItem(context.commandManager, CommandIDs::viewToggleRegions);
 
+        // --- Beat grid ---
+        menu.addSeparator();
+        menu.addCommandItem(context.commandManager, CommandIDs::viewBeatGrid);
+        menu.addCommandItem(context.commandManager, CommandIDs::viewSetTempo);
+        menu.addCommandItem(context.commandManager, CommandIDs::viewBarStartAtCursor);
+
         // --- Spectrum Analyzer ---
         menu.addSeparator();
         menu.addCommandItem(context.commandManager, CommandIDs::viewSpectrumAnalyzer);

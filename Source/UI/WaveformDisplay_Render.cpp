@@ -212,7 +212,7 @@ void WaveformDisplay::setTempo(double bpm, int beatsPerBar)
 
 void WaveformDisplay::drawBeatGrid(juce::Graphics& g, juce::Rectangle<int> bounds)
 {
-    if (m_tempoBpm <= 0.0 || m_visibleEnd <= m_visibleStart || bounds.getWidth() <= 0)
+    if (! m_gridVisible || m_tempoBpm <= 0.0 || m_visibleEnd <= m_visibleStart || bounds.getWidth() <= 0)
         return;
     const double secondsPerBeat = 60.0 / m_tempoBpm;
     const double pixelsPerBeat = bounds.getWidth() / (m_visibleEnd - m_visibleStart) * secondsPerBeat;
@@ -222,15 +222,16 @@ void WaveformDisplay::drawBeatGrid(juce::Graphics& g, juce::Rectangle<int> bound
     const bool showBeats = pixelsPerBeat >= 8.0;
     const auto colour = sampleworks::ThemeManager::getInstance().getCurrent().gridLine;
     const auto top = (float) bounds.getY(), bottom = (float) bounds.getBottom();
-    // Bars (and beats) counted from the start of the file
+    // Bars (and beats) counted from bar 1 (the grid offset), before it too
     const double step = showBeats ? secondsPerBeat : secondsPerBeat * m_beatsPerBar;
-    const auto first = (juce::int64) std::floor(m_visibleStart / step);
-    for (auto index = first; index * step <= m_visibleEnd; ++index)
+    const auto first = (juce::int64) std::floor((m_visibleStart - m_gridOffset) / step);
+    for (auto index = first; m_gridOffset + (double) index * step <= m_visibleEnd; ++index)
     {
-        if (index < 0)
+        const double time = m_gridOffset + (double) index * step;
+        if (time < 0.0)
             continue;
-        const bool isBar = ! showBeats || index % m_beatsPerBar == 0;
-        const float x = (float) timeToX(index * step);
+        const bool isBar = ! showBeats || ((index % m_beatsPerBar) + m_beatsPerBar) % m_beatsPerBar == 0;
+        const float x = (float) timeToX(time);
         if (x < (float) bounds.getX() || x > (float) bounds.getRight())
             continue;
         g.setColour(colour.withMultipliedAlpha(isBar ? 0.9f : 0.4f));

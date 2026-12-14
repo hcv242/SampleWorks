@@ -143,6 +143,14 @@ The rest of the shortcuts (there are several dozen more, covering navigation, zo
 processing, regions, markers, and plugins) are listed inside the app: press `Cmd+/` to open
 the shortcut reference, or `Cmd+,` and go to the Keyboard Shortcuts tab to remap any of them.
 
+### Beat grid
+
+When a file says its tempo (a WAV's ACID or iXML data, an AIFF's Apple Loops data, an
+MP3's or FLAC's BPM tag) or has it in its name ("128bpm", "Loop_120_Am"), bars and beats are
+drawn behind the waveform and the tempo shows in the status bar. View > Beat Grid hides it,
+View > Set Tempo... changes the tempo and beats per bar, and View > Set Bar 1 at Cursor moves
+where the bars start.
+
 ![SampleWorks main window](Docs/screenshots/01-main-window.png)
 
 ## Formats

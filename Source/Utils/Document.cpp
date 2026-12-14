@@ -21,6 +21,7 @@
 */
 
 #include "Document.h"
+#include "Settings.h"
 #include "../Audio/AudioFileManager.h"
 #include "../Automation/AutomationRecorder.h"
 #include "../Plugins/PluginChain.h"
@@ -206,6 +207,8 @@ bool Document::loadFile(const juce::File& file)
         const double length = sampleRate > 0.0 ? m_bufferManager.getBuffer().getNumSamples() / sampleRate : 0.0;
         m_tempo = sampleworks::readTempoInfo(file, length);
         m_waveformDisplay.setTempo(m_tempo.bpm, m_tempo.beatsPerBar);
+        m_waveformDisplay.setGridOffset(0.0);
+        m_waveformDisplay.setGridVisible((bool) Settings::getInstance().getSetting("beatGridVisible", true));
     }
 
     // Sharp per-pixel rendering on load for reasonably-sized files (SFX/VO --

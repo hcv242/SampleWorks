@@ -397,6 +397,28 @@ void CommandHandler::getCommandInfo(juce::CommandID commandID,
                 result.setActive(doc && doc->getAudioEngine().isFileLoaded());
                 break;
 
+            case CommandIDs::viewBeatGrid:
+                result.setInfo("Beat Grid", "Show the bars and beats of the file's tempo behind the waveform", "View", 0);
+                if (keyPress.isValid())
+                    result.addDefaultKeypress(keyPress.getKeyCode(), keyPress.getModifiers());
+                result.setTicked(context.beatGridVisible);
+                result.setActive(true);
+                break;
+
+            case CommandIDs::viewSetTempo:
+                result.setInfo("Set Tempo...", "Set the beat grid's tempo and beats per bar", "View", 0);
+                if (keyPress.isValid())
+                    result.addDefaultKeypress(keyPress.getKeyCode(), keyPress.getModifiers());
+                result.setActive(doc && doc->getAudioEngine().isFileLoaded());
+                break;
+
+            case CommandIDs::viewBarStartAtCursor:
+                result.setInfo("Set Bar 1 at Cursor", "Start the beat grid's bars at the cursor (or the selection's start)", "View", 0);
+                if (keyPress.isValid())
+                    result.addDefaultKeypress(keyPress.getKeyCode(), keyPress.getModifiers());
+                result.setActive(doc && doc->getAudioEngine().isFileLoaded() && doc->getTempo().isValid());
+                break;
+
             case CommandIDs::viewSpectrumAnalyzer:
                 result.setInfo("Spectrum Analyzer", "Show/hide real-time spectrum analyzer", "View", 0);
                 if (keyPress.isValid())

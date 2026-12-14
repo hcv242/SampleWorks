@@ -87,6 +87,10 @@ public:
         start of the file); 0 for no grid. */
     void setTempo(double bpm, int beatsPerBar = 4);
     double getTempo() const { return m_tempoBpm; }
+    /** Where bar 1 starts, in seconds. */
+    void setGridOffset(double seconds) { m_gridOffset = seconds; repaint(); }
+    double getGridOffset() const { return m_gridOffset; }
+    void setGridVisible(bool visible) { m_gridVisible = visible; repaint(); }
 
     /**
      * Returns true if a file is currently loaded.
@@ -683,6 +687,8 @@ private:
     bool m_fileLoaded;
     double m_tempoBpm = 0.0;
     int m_beatsPerBar = 4;
+    double m_gridOffset = 0.0;
+    bool m_gridVisible = true;
     void drawBeatGrid(juce::Graphics& g, juce::Rectangle<int> bounds);
     bool m_isLoading;
     int m_numChannels;

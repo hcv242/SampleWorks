@@ -1221,6 +1221,7 @@ public:
         context.hasRegionClipboard = m_regionController.hasRegionClipboard();
         context.autoPreviewRegions = Settings::getInstance().getAutoPreviewRegions();
         context.regionsVisible = Settings::getInstance().getRegionsVisible();
+        context.beatGridVisible = isBeatGridVisible();
         context.spectrumAnalyzer = m_spectrumAnalyzer;
         context.spectrumWindow = m_spectrumAnalyzerWindow.get();
         context.canMergeRegions = [this](Document* doc) { return canMergeRegions(doc); };
@@ -1364,6 +1365,70 @@ public:
                                            static_cast<int>(m_timeFormat));
         Settings::getInstance().save();
         repaint();
+    }
+
+    bool isBeatGridVisible() const
+    {
+        return (bool) Settings::getInstance().getSetting("beatGridVisible", true);
+    }
+
+    /** View > Beat Grid: shows or hides the grid in every open file. */
+    void toggleBeatGrid()
+    {
+        const bool visible = ! isBeatGridVisible();
+        Settings::getInstance().setSetting("beatGridVisible", visible);
+        for (int i = 0; i < m_documentManager.getNumDocuments(); ++i)
+            if (auto* document = m_documentManager.getDocument(i))
+                document->getWaveformDisplay().setGridVisible(visible);
+        m_commandManager.commandStatusChanged();
+    }
+
+    /** View > Set Tempo...: the grid's tempo and beats per bar (0 removes the grid). */
+    void showSetTempoDialog(Document* doc)
+    {
+        auto* window = new juce::AlertWindow("Set Tempo",
+                                             "The tempo of the beat grid (0 for no grid), and the beats in a bar.",
+                                             juce::MessageBoxIconType::NoIcon, this);
+        const auto& tempo = doc->getTempo();
+        window->addTextEditor("bpm", tempo.isValid() ? juce::String(tempo.bpm, 2).trimCharactersAtEnd("0").trimCharactersAtEnd(".") : "120", "Tempo (BPM):");
+        window->addTextEditor("beats", juce::String(tempo.beatsPerBar), "Beats per bar:");
+        if (auto* bpmEditor = window->getTextEditor("bpm"))
+            bpmEditor->setInputRestrictions(8, "0123456789.");
+        if (auto* beatsEditor = window->getTextEditor("beats"))
+            beatsEditor->setInputRestrictions(2, "0123456789");
+        window->addButton("OK", 1, juce::KeyPress(juce::KeyPress::returnKey));
+        window->addButton("Cancel", 0, juce::KeyPress(juce::KeyPress::escapeKey));
+        juce::Component::SafePointer<MainComponent> self(this);
+        juce::Component::SafePointer<juce::AlertWindow> safeWindow(window);
+        window->enterModalState(true, juce::ModalCallbackFunction::create([self, safeWindow, doc](int result)
+        {
+            if (result != 1 || self == nullptr || safeWindow == nullptr)
+                return;
+            // The document may have closed meanwhile
+            bool open = false;
+            for (int i = 0; i < self->m_documentManager.getNumDocuments(); ++i)
+                open = open || self->m_documentManager.getDocument(i) == doc;
+            if (! open)
+                return;
+            const double bpm = safeWindow->getTextEditorContents("bpm").getDoubleValue();
+            const int beats = juce::jlimit(1, 32, safeWindow->getTextEditorContents("beats").getIntValue());
+            doc->setTempo(bpm >= 20.0 && bpm <= 400.0 ? bpm : 0.0, beats);
+            self->m_commandManager.commandStatusChanged();
+            self->repaint();
+        }), true);
+    }
+
+    /** View > Set Bar 1 at Cursor: the grid's bars start at the cursor
+        (or the selection's start). */
+    void setBarStartAtCursor(Document* doc)
+    {
+        auto& display = doc->getWaveformDisplay();
+        if (display.hasSelection())
+            display.setGridOffset(display.getSelectionStart());
+        else if (display.hasEditCursor())
+            display.setGridOffset(display.getEditCursorPosition());
+        else
+            display.setGridOffset(doc->getAudioEngine().getCurrentPosition());
     }
 
     void toggleRegionVisibility()

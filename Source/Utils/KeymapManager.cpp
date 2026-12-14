@@ -712,6 +712,9 @@ juce::String KeymapManager::getCommandName(juce::CommandID commandID)
         commandNameMap[CommandIDs::toolsTrimSilence] = "toolsTrimSilence";
         commandNameMap[CommandIDs::toolsInstrumentEditor] = "toolsInstrumentEditor";
         commandNameMap[CommandIDs::toolsSaveInstrument] = "toolsSaveInstrument";
+        commandNameMap[CommandIDs::viewBeatGrid] = "viewBeatGrid";
+        commandNameMap[CommandIDs::viewSetTempo] = "viewSetTempo";
+        commandNameMap[CommandIDs::viewBarStartAtCursor] = "viewBarStartAtCursor";
         commandNameMap[CommandIDs::toolsLoopingTools] = "toolsLoopingTools";
 
         // Generate operations
@@ -926,6 +929,7 @@ juce::CommandID KeymapManager::getCommandID(const juce::String& commandName)
             CommandIDs::toolsChannelConverter, CommandIDs::toolsChannelExtractor,
             CommandIDs::toolsTrimSilence, CommandIDs::toolsLoopingTools, CommandIDs::toolsInstrumentEditor,
             CommandIDs::toolsSaveInstrument,
+            CommandIDs::viewBeatGrid, CommandIDs::viewSetTempo, CommandIDs::viewBarStartAtCursor,
 
             // Generate operations (0xF200-0xF2FF)
             CommandIDs::generateInsertSilence, CommandIDs::generateTone,

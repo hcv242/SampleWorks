@@ -78,6 +78,9 @@ namespace CommandIDs
         viewSpectrumWindowHamming = 0x4011,  // Set window function to Hamming
         viewSpectrumWindowBlackman = 0x4012,  // Set window function to Blackman
         viewSpectrumWindowRectangular = 0x4013,  // Set window function to Rectangular
+        viewBeatGrid        = 0x4014,  // Show/hide the beat grid behind the waveform
+        viewSetTempo        = 0x4015,  // Set Tempo... (the beat grid's tempo and beats per bar)
+        viewBarStartAtCursor = 0x4016, // Set Bar 1 at Cursor (where the beat grid starts)
 
         // Processing Operations (0x5000 - 0x50FF)
         processFadeIn   = 0x5000,

@@ -36,6 +36,7 @@ struct CommandContext
     bool hasRegionClipboard = false;
     bool autoPreviewRegions = false;
     bool regionsVisible = false;
+    bool beatGridVisible = true;                      // View > Beat Grid
     SpectrumAnalyzer* spectrumAnalyzer = nullptr;
     juce::DocumentWindow* spectrumWindow = nullptr;
     std::function<bool(Document*)> canMergeRegions;   // Function to check if regions can be merged

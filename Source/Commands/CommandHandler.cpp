@@ -82,6 +82,9 @@ void CommandHandler::getAllCommands(juce::Array<juce::CommandID>& commands)
         CommandIDs::viewZoomIn,
         CommandIDs::viewZoomOut,
         CommandIDs::viewZoomFit,
+        CommandIDs::viewBeatGrid,
+        CommandIDs::viewSetTempo,
+        CommandIDs::viewBarStartAtCursor,
         CommandIDs::viewZoomSelection,
         CommandIDs::viewZoomOneToOne,
         CommandIDs::viewCycleTimeFormat,  // Shift+G - Cycle time format
@@ -450,6 +453,20 @@ bool CommandHandler::performCommand(MainComponent& mc,
 
         case CommandIDs::viewSpectrumAnalyzer:
             mc.toggleSpectrumAnalyzer();
+            return true;
+
+        case CommandIDs::viewBeatGrid:
+            mc.toggleBeatGrid();
+            return true;
+
+        case CommandIDs::viewSetTempo:
+            if (!doc) return false;
+            mc.showSetTempoDialog(doc);
+            return true;
+
+        case CommandIDs::viewBarStartAtCursor:
+            if (!doc) return false;
+            mc.setBarStartAtCursor(doc);
             return true;
 
         // Spectrum Analyzer FFT Size Commands

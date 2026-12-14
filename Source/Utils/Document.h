@@ -159,6 +159,14 @@ public:
 
     /** The tempo found in the file when it was opened (invalid when none). */
     const sampleworks::TempoInfo& getTempo() const { return m_tempo; }
+    /** Sets the beat grid's tempo by hand (bpm 0: no grid). */
+    void setTempo(double bpm, int beatsPerBar)
+    {
+        m_tempo.bpm = bpm;
+        m_tempo.beatsPerBar = beatsPerBar;
+        m_tempo.source = "set";
+        m_waveformDisplay.setTempo(bpm, beatsPerBar);
+    }
     const WaveformDisplay& getWaveformDisplay() const { return m_waveformDisplay; }
 
     /**
