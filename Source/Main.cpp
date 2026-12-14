@@ -331,11 +331,16 @@ public:
             juce::Component::SafePointer<MainComponent> safeMain(mainComp);
             juce::MessageManager::callAsync([safeMain] { if (safeMain != nullptr) safeMain->takeKeyboardFocus(); });
 
-           #if ! (JUCE_IOS || JUCE_ANDROID)
+           #if JUCE_MAC
             // Start maximised: the whole screen except the menu bar and Dock
             // (like the green button's zoom, not a separate full-screen space)
             if (auto* display = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay())
                 setBounds(display->userArea);
+           #elif JUCE_WINDOWS || JUCE_LINUX
+            // Start maximised the system's way, which keeps the title bar and its
+            // buttons on screen (bounds of the whole work area put the window's
+            // client area there and pushed the title bar above the screen)
+            setFullScreen(true);
            #endif
 
             // Create tooltip window for toolbar buttons and other UI elements
