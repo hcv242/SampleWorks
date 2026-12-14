@@ -325,6 +325,12 @@ public:
 
             setVisible(true);
 
+            // The shortcuts also when no control has the keyboard focus (then
+            // Windows sends the keys to the window itself, not to MainComponent)
+            addKeyListener(mainComp->getCommandManager().getKeyMappings());
+            juce::Component::SafePointer<MainComponent> safeMain(mainComp);
+            juce::MessageManager::callAsync([safeMain] { if (safeMain != nullptr) safeMain->takeKeyboardFocus(); });
+
            #if ! (JUCE_IOS || JUCE_ANDROID)
             // Start maximised: the whole screen except the menu bar and Dock
             // (like the green button's zoom, not a separate full-screen space)

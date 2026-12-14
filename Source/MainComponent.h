@@ -482,6 +482,10 @@ public:
 
     void currentDocumentChanged(Document* newDocument) override
     {
+        // The new document's keys (Space plays it) need the focus in this window
+        juce::Component::SafePointer<MainComponent> self(this);
+        juce::MessageManager::callAsync([self] { if (self != nullptr) self->takeKeyboardFocus(); });
+
         // The Loop Editor edits the document it was opened on
         if (m_loopEditor != nullptr && newDocument != m_previousDocument)
             closeLoopEditor();
@@ -1662,6 +1666,17 @@ public:
         }
         resized();
         m_commandManager.commandStatusChanged();
+        takeKeyboardFocus();
+    }
+
+    /** Gives the main view the keyboard focus (so Space plays, etc.) when no
+        control of the window has it - e.g. after a hidden panel took it away. */
+    void takeKeyboardFocus()
+    {
+        auto* focused = juce::Component::getCurrentlyFocusedComponent();
+        if (focused == nullptr || ! focused->isShowing() || focused == getTopLevelComponent())
+            if (isShowing())
+                grabKeyboardFocus();
     }
 
     bool isInstrumentEditorShown() const { return m_instrumentView; }
@@ -1689,6 +1704,7 @@ public:
         m_commandManager.commandStatusChanged();
         if (auto* doc = getCurrentDocument())
             doc->getWaveformDisplay().grabKeyboardFocus();
+        takeKeyboardFocus();
     }
 
     /** The instrument in the Instrument Editor has changes not saved. */
