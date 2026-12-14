@@ -1,10 +1,12 @@
 name: Build and Release
 
-# Builds only when asked: "Run workflow" on the Actions page, or a pushed
-# tag (build-* for a build, v* for a build and a release). Ordinary pushes
-# to main do not build.
+# Builds only when asked: "Run workflow" on the Actions page, a push to main
+# whose commit message contains [build], or a pushed tag (build-* for a build,
+# v* for a build and a release). Other pushes to main start nothing (their
+# run shows the jobs as skipped).
 on:
   push:
+    branches: [ main ]
     tags: [ 'v*', 'build-*' ]
   workflow_dispatch:
 
@@ -18,6 +20,7 @@ jobs:
   # macOS Build
   # ============================================================================
   build-macos:
+    if: github.event_name != 'push' || startsWith(github.ref, 'refs/tags/') || contains(github.event.head_commit.message, '[build]')
     name: macOS Universal
     runs-on: macos-latest
 
@@ -125,6 +128,7 @@ jobs:
   # Windows Build
   # ============================================================================
   build-windows:
+    if: github.event_name != 'push' || startsWith(github.ref, 'refs/tags/') || contains(github.event.head_commit.message, '[build]')
     name: Windows x64
     runs-on: windows-latest
 
@@ -221,6 +225,7 @@ jobs:
   # Linux Build
   # ============================================================================
   build-linux:
+    if: github.event_name != 'push' || startsWith(github.ref, 'refs/tags/') || contains(github.event.head_commit.message, '[build]')
     name: Linux x64
     runs-on: ubuntu-latest
 
@@ -307,6 +312,7 @@ jobs:
   # real audio device (see Tests/TestRunner.cpp).
   # ============================================================================
   test:
+    if: github.event_name != 'push' || startsWith(github.ref, 'refs/tags/') || contains(github.event.head_commit.message, '[build]')
     name: Tests (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     strategy:
@@ -383,6 +389,7 @@ jobs:
   # Documentation checks
   # ============================================================================
   doc-checks:
+    if: github.event_name != 'push' || startsWith(github.ref, 'refs/tags/') || contains(github.event.head_commit.message, '[build]')
     name: Doc checks
     runs-on: ubuntu-latest
 
@@ -400,7 +407,7 @@ jobs:
     name: Build Summary
     runs-on: ubuntu-latest
     needs: [build-macos, build-windows, build-linux, test, doc-checks]
-    if: always()
+    if: always() && (github.event_name != 'push' || startsWith(github.ref, 'refs/tags/') || contains(github.event.head_commit.message, '[build]'))
 
     steps:
       - name: Check build status
