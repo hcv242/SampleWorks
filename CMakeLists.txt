@@ -50,15 +50,9 @@ if(APPLE)
 endif()
 
 # If you want to use JUCE's bundled modules
-# App icons: on Windows (the .exe) a tracker pattern, elsewhere the sampler
-# (Resources/Icon/make_tracker_icon.py, make_icon.py)
-if(WIN32)
-    set(SAMPLEWORKS_ICON_BIG "${CMAKE_CURRENT_SOURCE_DIR}/Resources/Icon/SampleWorks-tracker.png")
-    set(SAMPLEWORKS_ICON_SMALL "${CMAKE_CURRENT_SOURCE_DIR}/Resources/Icon/SampleWorks-tracker-small.png")
-else()
-    set(SAMPLEWORKS_ICON_BIG "${CMAKE_CURRENT_SOURCE_DIR}/Resources/Icon/SampleWorks.png")
-    set(SAMPLEWORKS_ICON_SMALL "${CMAKE_CURRENT_SOURCE_DIR}/Resources/Icon/SampleWorks-small.png")
-endif()
+# App icon: a tracker pattern in three colours (Resources/Icon/make_tracker_icon.py)
+set(SAMPLEWORKS_ICON_BIG "${CMAKE_CURRENT_SOURCE_DIR}/Resources/Icon/SampleWorks-tracker.png")
+set(SAMPLEWORKS_ICON_SMALL "${CMAKE_CURRENT_SOURCE_DIR}/Resources/Icon/SampleWorks-tracker-small.png")
 
 juce_add_gui_app(SampleWorks
     COMPANY_NAME "hcv242"
