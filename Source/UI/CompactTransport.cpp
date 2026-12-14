@@ -179,7 +179,7 @@ CompactTransport::CompactTransport()
     m_rewindButton->onClick = [this] { onRewindClicked(); };
     m_rewindButton->setTooltip("Go to Start (Home)");
     m_rewindButton->setTitle("Go to Start"); // Accessible name for screen readers
-    addAndMakeVisible(m_rewindButton.get());
+    addChildComponent(m_rewindButton.get());   // not shown: Home goes to the start
 
     // Create Stop button
     m_stopButton = std::make_unique<TransportButton>("Stop", juce::DrawableButton::ImageOnButtonBackground);
@@ -203,7 +203,7 @@ CompactTransport::CompactTransport()
     m_forwardButton->onClick = [this] { onForwardClicked(); };
     m_forwardButton->setTooltip("Go to End (End)");
     m_forwardButton->setTitle("Go to End"); // Accessible name for screen readers
-    addAndMakeVisible(m_forwardButton.get());
+    addChildComponent(m_forwardButton.get());  // not shown: End goes to the end
 
     // Create Loop button (icon colour reflects toggle state)
     m_loopButton = std::make_unique<TransportButton>("Loop", juce::DrawableButton::ImageOnButtonBackground);
@@ -307,7 +307,7 @@ void CompactTransport::resized()
     // lower-priority buttons (transport controls the user can still
     // operate via keyboard shortcuts) shrink their size/spacing to fit
     // whatever remains.
-    const int numButtons = 6; // record, rewind, stop, play/pause, forward, loop
+    const int numButtons = 4; // record, stop, play/pause, loop (no go to start / end buttons)
     const int minTimeLabelWidth = computeMinTimeLabelWidth();
     const int availableForButtons = bounds.getWidth() - minTimeLabelWidth;
 
@@ -332,8 +332,8 @@ void CompactTransport::resized()
         --buttonSize;
 
     // Layout buttons left to right
-    juce::DrawableButton* row[] = { m_recordButton.get(), m_rewindButton.get(), m_stopButton.get(),
-                                    m_playPauseButton.get(), m_forwardButton.get(), m_loopButton.get() };
+    juce::DrawableButton* row[] = { m_recordButton.get(), m_stopButton.get(),
+                                    m_playPauseButton.get(), m_loopButton.get() };
     for (int i = 0; i < numButtons; ++i)
     {
         row[i]->setBounds(bounds.removeFromLeft(buttonSize).reduced(2));
@@ -348,7 +348,7 @@ void CompactTransport::resized()
 
 int CompactTransport::getPreferredWidth() const
 {
-    return 4 + 6 * kButtonSize + 5 * kButtonSpacing + kPreLabelSpacing
+    return 4 + 4 * kButtonSize + 3 * kButtonSpacing + kPreLabelSpacing
            + computeMinTimeLabelWidth();
 }
 
