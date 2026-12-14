@@ -50,16 +50,6 @@ if(APPLE)
 endif()
 
 # If you want to use JUCE's bundled modules
-# App icons: on Windows (the .exe) a tracker pattern, elsewhere the sampler
-# (Resources/Icon/make_tracker_icon.py, make_icon.py)
-if(WIN32)
-    set(SAMPLEWORKS_ICON_BIG "${CMAKE_CURRENT_SOURCE_DIR}/Resources/Icon/SampleWorks-tracker.png")
-    set(SAMPLEWORKS_ICON_SMALL "${CMAKE_CURRENT_SOURCE_DIR}/Resources/Icon/SampleWorks-tracker-small.png")
-else()
-    set(SAMPLEWORKS_ICON_BIG "${CMAKE_CURRENT_SOURCE_DIR}/Resources/Icon/SampleWorks.png")
-    set(SAMPLEWORKS_ICON_SMALL "${CMAKE_CURRENT_SOURCE_DIR}/Resources/Icon/SampleWorks-small.png")
-endif()
-
 juce_add_gui_app(SampleWorks
     COMPANY_NAME "hcv242"
     COMPANY_WEBSITE "https://github.com/hcv242/SampleWorks"
@@ -75,8 +65,8 @@ juce_add_gui_app(SampleWorks
     # App icon (Resources/Icon: make_icon.py draws both SVGs). JUCE builds the
     # macOS .icns and the Windows .ico from these; the small one, with heavier
     # lines, is used for the 16-48 px sizes.
-    ICON_BIG "${SAMPLEWORKS_ICON_BIG}"
-    ICON_SMALL "${SAMPLEWORKS_ICON_SMALL}"
+    ICON_BIG "${CMAKE_CURRENT_SOURCE_DIR}/Resources/Icon/SampleWorks.png"
+    ICON_SMALL "${CMAKE_CURRENT_SOURCE_DIR}/Resources/Icon/SampleWorks-small.png"
 )
 
 # Target sources
