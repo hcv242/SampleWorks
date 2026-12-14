@@ -208,7 +208,7 @@ jobs:
           for dll in SoundTouch.dll libmp3lame.dll; do
             [ -e "$dll" ] || { echo "::error::$dll is missing beside SampleWorks.exe"; exit 1; }
           done
-          7z a ../../../SampleWorks-Windows-x64.zip SampleWorks.exe *.dll
+          7z a ../../../SampleWorks-Windows-x64.zip SampleWorks.exe *.dll Keymaps Toolbars
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4

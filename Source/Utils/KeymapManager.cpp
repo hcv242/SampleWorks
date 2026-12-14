@@ -15,6 +15,7 @@
 
 #include "KeymapManager.h"
 #include "Settings.h"
+#include "BundledTemplates.h"
 
 //==============================================================================
 // Shortcut Implementation
@@ -552,15 +553,8 @@ void KeymapManager::loadFromSettings()
 
 juce::File KeymapManager::getBundledTemplatesDirectory()
 {
-#if JUCE_MAC
-    // On macOS, templates are in the app bundle's Resources/Keymaps directory
-    auto appFile = juce::File::getSpecialLocation(juce::File::currentApplicationFile);
-    return appFile.getChildFile("Contents/Resources/Keymaps");
-#else
-    // On Windows/Linux, templates are next to the executable in Keymaps directory
-    auto exeFile = juce::File::getSpecialLocation(juce::File::currentExecutableFile);
-    return exeFile.getParentDirectory().getChildFile("Keymaps");
-#endif
+    // In the app bundle or beside the executable, else the built-in copy
+    return sampleworks::getBundledTemplatesFolder("Keymaps");
 }
 
 juce::File KeymapManager::getTemplatesDirectory()

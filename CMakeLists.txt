@@ -50,6 +50,9 @@ if(APPLE)
 endif()
 
 # If you want to use JUCE's bundled modules
+# The keymap and toolbar templates, built into the app
+include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/EmbedTemplates.cmake")
+
 juce_add_gui_app(SampleWorks
     COMPANY_NAME "hcv242"
     COMPANY_WEBSITE "https://github.com/hcv242/SampleWorks"
@@ -262,6 +265,8 @@ target_sources(SampleWorks
         Source/Utils/MarkerManager.h
         Source/Utils/KeymapManager.cpp
         Source/Utils/KeymapManager.h
+        Source/Utils/BundledTemplates.cpp
+        Source/Utils/BundledTemplates.h
         Source/Utils/UCSCategorySuggester.cpp
         Source/Utils/UCSCategorySuggester_generated.cpp
         Source/Utils/UCSCategorySuggester.h
@@ -358,6 +363,8 @@ target_sources(SampleWorks
 )
 
 # JUCE modules required for audio editing application
+target_include_directories(SampleWorks PRIVATE "${CMAKE_BINARY_DIR}/generated")
+
 target_link_libraries(SampleWorks
     PRIVATE
         juce::juce_audio_basics
@@ -1057,6 +1064,7 @@ if(SAMPLEWORKS_BUILD_TESTS)
         Source/Controllers/RegionController.cpp
         Source/Controllers/RegionController_Export.cpp
         Source/Utils/KeymapManager.cpp
+        Source/Utils/BundledTemplates.cpp
         Source/Utils/RegionExporter.cpp
         Source/Utils/NamingTokens.cpp
         Source/Utils/NamingTokens.h
@@ -1096,6 +1104,7 @@ if(SAMPLEWORKS_BUILD_TESTS)
     # Include directories for SampleWorksCore
     target_include_directories(SampleWorksCore
         PUBLIC
+            "${CMAKE_BINARY_DIR}/generated"
             ${CMAKE_CURRENT_SOURCE_DIR}/Source
             ${CMAKE_CURRENT_SOURCE_DIR}/Tests/TestUtils
             ${SOUNDTOUCH_INCLUDE_DIR}

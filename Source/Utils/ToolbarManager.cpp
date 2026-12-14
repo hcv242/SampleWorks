@@ -15,6 +15,7 @@
 
 #include "ToolbarManager.h"
 #include "Settings.h"
+#include "BundledTemplates.h"
 
 //==============================================================================
 ToolbarManager::ToolbarManager()
@@ -320,15 +321,8 @@ void ToolbarManager::createBuiltInLayouts()
 void ToolbarManager::loadBuiltInTemplates()
 {
     // Get the application's Resources directory where templates are bundled
-    juce::File bundledToolbarsDir;
-
-#if JUCE_MAC
-    auto appFile = juce::File::getSpecialLocation(juce::File::currentApplicationFile);
-    bundledToolbarsDir = appFile.getChildFile("Contents/Resources/Toolbars");
-#elif JUCE_WINDOWS || JUCE_LINUX
-    auto exeFile = juce::File::getSpecialLocation(juce::File::currentExecutableFile);
-    bundledToolbarsDir = exeFile.getParentDirectory().getChildFile("Toolbars");
-#endif
+    // In the app bundle or beside the executable, else the built-in copy
+    const juce::File bundledToolbarsDir = sampleworks::getBundledTemplatesFolder("Toolbars");
 
     if (!bundledToolbarsDir.exists())
     {
