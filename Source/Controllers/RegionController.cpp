@@ -770,12 +770,8 @@ void RegionController::nudgeRegionBoundary(Document* doc, bool nudgeStart, bool 
     }
 
     // Start a new transaction
-    juce::String transactionName = juce::String::formatted(
-        "Nudge Region %s %s: %s",
-        nudgeStart ? "Start" : "End",
-        moveLeft ? "Left" : "Right",
-        region->getName().toRawUTF8()
-    );
+    juce::String transactionName = juce::String("Nudge Region ") + (nudgeStart ? "Start" : "End")
+        + (moveLeft ? " Left: " : " Right: ") + region->getName();
     doc->getUndoManager().beginNewTransaction(transactionName);
 
     // Create undo action (perform() will apply the nudge)

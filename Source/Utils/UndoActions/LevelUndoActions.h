@@ -104,8 +104,7 @@ public:
 
         // Log the operation
         juce::String region = m_isSelection ? "selection" : "entire file";
-        juce::String message = juce::String::formatted("Applied %+.1f dB gain to %s",
-                                                        m_gainDB, region.toRawUTF8());
+        juce::String message = juce::String::formatted("Applied %+.1f dB gain to ", m_gainDB) + region;
         DBG(message);
 
         return true;
@@ -215,8 +214,7 @@ public:
 
         // Log the operation
         juce::String region = m_isSelection ? "selection" : "entire file";
-        juce::String message = juce::String::formatted("Normalized %s to 0dB peak",
-                                                        region.toRawUTF8());
+        juce::String message = "Normalized " + region + " to 0dB peak";
         DBG(message);
 
         return true;

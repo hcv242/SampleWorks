@@ -84,10 +84,8 @@ public:
                     break;
                 }
                 case AudioUnits::UnitType::Seconds:
-                    info += juce::String::formatted("%s - %s (%s)",
-                                                    m_waveformDisplay.getSelectionStartString().toRawUTF8(),
-                                                    m_waveformDisplay.getSelectionEndString().toRawUTF8(),
-                                                    m_waveformDisplay.getSelectionDurationString().toRawUTF8());
+                    info += m_waveformDisplay.getSelectionStartString() + " - " + m_waveformDisplay.getSelectionEndString()
+                            + " (" + m_waveformDisplay.getSelectionDurationString() + ")";
                     break;
                 case AudioUnits::UnitType::Frames:
                 {
@@ -103,10 +101,8 @@ public:
                 case AudioUnits::UnitType::Custom:
                 default:
                     // Fallback to time-based display
-                    info += juce::String::formatted("%s - %s (%s)",
-                                                    m_waveformDisplay.getSelectionStartString().toRawUTF8(),
-                                                    m_waveformDisplay.getSelectionEndString().toRawUTF8(),
-                                                    m_waveformDisplay.getSelectionDurationString().toRawUTF8());
+                    info += m_waveformDisplay.getSelectionStartString() + " - " + m_waveformDisplay.getSelectionEndString()
+                            + " (" + m_waveformDisplay.getSelectionDurationString() + ")";
                     break;
             }
 

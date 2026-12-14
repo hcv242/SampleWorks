@@ -19,6 +19,12 @@ endif()
 
 project(SampleWorks VERSION 0.1.0 LANGUAGES C CXX)
 
+# The sources are UTF-8 (symbols in labels, names in credits): tell MSVC, which
+# otherwise reads them in the Windows code page
+if(MSVC)
+    add_compile_options(/utf-8)
+endif()
+
 # One version string for every target (app, core library, tests): the About box,
 # --version and crash reports read it, so they cannot drift from the bundle version.
 add_compile_definitions(SAMPLEWORKS_VERSION_STRING="${PROJECT_VERSION}")

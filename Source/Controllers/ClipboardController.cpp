@@ -309,13 +309,11 @@ void ClipboardController::pasteAtCursor(Document* doc)
             {
                 ErrorDialog::show(
                     "Paste Channel Mismatch",
-                    juce::String::formatted(
-                        "The clipboard has %d channel%s but %d channel%s "
-                        "selected for per-channel paste.\n\n"
-                        "Select a matching number of channels (or copy mono audio "
-                        "to paste into any selection).",
-                        clipChannels, clipChannels != 1 ? "s" : "",
-                        focusedCount, focusedCount != 1 ? "s" : ""));
+                    "The clipboard has " + juce::String(clipChannels) + (clipChannels != 1 ? " channels" : " channel")
+                        + " but " + juce::String(focusedCount) + (focusedCount != 1 ? " channels" : " channel")
+                        + " selected for per-channel paste.\n\n"
+                          "Select a matching number of channels (or copy mono audio "
+                          "to paste into any selection).");
                 return;
             }
 

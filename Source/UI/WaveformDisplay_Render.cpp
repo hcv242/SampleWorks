@@ -133,52 +133,73 @@ void WaveformDisplay::drawTimeRuler(juce::Graphics& g, juce::Rectangle<int> boun
     double visibleDuration = m_visibleEnd - m_visibleStart;
     double pixelsPerSecond = bounds.getWidth() / visibleDuration;
 
-    // Determine marker interval based on zoom level
-    double markerInterval = 1.0; // Default: 1 second
-    if (pixelsPerSecond < 10)
-    {
-        markerInterval = 10.0;
-    }
-    else if (pixelsPerSecond < 50)
-    {
-        markerInterval = 5.0;
-    }
-    else if (pixelsPerSecond > 200)
-    {
-        markerInterval = 0.1;
-    }
-    else if (pixelsPerSecond > 100)
-    {
-        markerInterval = 0.5;
-    }
-
-    // Draw time markers
-    g.setColour(sampleworks::ThemeManager::getInstance().getCurrent().rulerText);
+    // The marker interval: the smallest "nice" step (1, 2 or 5 x 10^n seconds,
+    // or 15 s, 30 s and whole minutes) whose labels do not overlap, with
+    // unlabelled ticks between them
     g.setFont(12.0f);
-
-    double firstMarker = std::ceil(m_visibleStart / markerInterval) * markerInterval;
-    for (double time = firstMarker; time <= m_visibleEnd; time += markerInterval)
+    const int labelWidth = juce::GlyphArrangement::getStringWidthInt(g.getCurrentFont(), "00:00.000") + 16;
+    const double minimumInterval = labelWidth / juce::jmax(1.0e-9, pixelsPerSecond);
+    double markerInterval = 1.0;
+    int subdivisions = 5;
+    if (minimumInterval <= 10.0)
     {
-        int x = timeToX(time);
+        const double decade = std::pow(10.0, std::ceil(std::log10(juce::jmax(1.0e-6, minimumInterval))) - 1.0);
+        for (double step : { 1.0, 2.0, 5.0, 10.0 })
+            if (decade * step >= minimumInterval * 0.999)
+            {
+                markerInterval = decade * step;
+                subdivisions = step == 2.0 ? 4 : 5;
+                break;
+            }
+    }
+    else
+    {
+        markerInterval = 15.0;
+        subdivisions = 3;
+        for (double step : { 15.0, 30.0, 60.0, 120.0, 300.0, 600.0, 900.0, 1800.0, 3600.0 })
+        {
+            markerInterval = step;
+            subdivisions = step == 15.0 ? 3 : step == 30.0 ? 6 : step <= 120.0 ? 4 : 5;
+            if (step >= minimumInterval)
+                break;
+        }
+        while (markerInterval < minimumInterval)
+            markerInterval *= 2.0;
+    }
+    const int decimals = markerInterval >= 1.0 ? 0 : markerInterval >= 0.1 ? 1 : markerInterval >= 0.01 ? 2 : 3;
 
-        // Draw tick mark
-        g.drawLine(x, bounds.getBottom() - 8, x, bounds.getBottom(), 1.0f);
+    g.setColour(sampleworks::ThemeManager::getInstance().getCurrent().rulerText);
 
-        // Draw time label
+    // Unlabelled ticks
+    const double tickInterval = markerInterval / subdivisions;
+    if (tickInterval * pixelsPerSecond >= 4.0)
+        for (double index = std::ceil(m_visibleStart / tickInterval); index * tickInterval <= m_visibleEnd; index += 1.0)
+        {
+            const int x = timeToX(index * tickInterval);
+            g.drawLine((float) x, (float) bounds.getBottom() - 4.0f, (float) x, (float) bounds.getBottom(), 1.0f);
+        }
+
+    // Labelled markers (counted, not summed, so the times do not drift)
+    for (double index = std::ceil(m_visibleStart / markerInterval - 1.0e-9); index * markerInterval <= m_visibleEnd; index += 1.0)
+    {
+        const double time = index * markerInterval;
+        const int x = timeToX(time);
+        g.drawLine((float) x, (float) bounds.getBottom() - 8.0f, (float) x, (float) bounds.getBottom(), 1.0f);
+
         juce::String timeLabel;
         if (time >= 60.0)
         {
-            int minutes = static_cast<int>(time / 60.0);
-            double seconds = time - minutes * 60.0;
-            timeLabel = juce::String::formatted("%d:%05.2f", minutes, seconds);
+            const int minutes = static_cast<int>(time / 60.0 + 1.0e-9);
+            const double seconds = juce::jmax(0.0, time - minutes * 60.0);
+            timeLabel = juce::String(minutes) + ":" + (seconds < 10.0 ? "0" : "") + juce::String(seconds, decimals);
         }
         else
         {
-            timeLabel = juce::String::formatted("%.2fs", time);
+            timeLabel = juce::String(time, decimals) + "s";
         }
 
-        g.drawText(timeLabel, x - 30, bounds.getY() + 2, 60, bounds.getHeight() - 4,
-                   juce::Justification::centred, true);
+        g.drawText(timeLabel, x - labelWidth / 2, bounds.getY() + 2, labelWidth, bounds.getHeight() - 4,
+                   juce::Justification::centred, false);
     }
 }
 

@@ -844,14 +844,13 @@ public:
                 doc->getAudioEngine().getSampleRate(),
                 m_timeFormat);
 
-            juce::String info = juce::String::formatted(
-                "%s | %.1f kHz | %d ch | %d bit | %s / %s",
-                fileDisplayName.toRawUTF8(),
-                doc->getAudioEngine().getSampleRate() / 1000.0,
-                doc->getAudioEngine().getNumChannels(),
-                doc->getAudioEngine().getBitDepth(),
-                currentTime.toRawUTF8(),
-                totalTime.toRawUTF8());
+            // Joined, not String::formatted: on Windows its %s expects a wide
+            // string, which turned the file name and times into gibberish
+            juce::String info = fileDisplayName
+                + " | " + juce::String(doc->getAudioEngine().getSampleRate() / 1000.0, 1) + " kHz"
+                + " | " + juce::String(doc->getAudioEngine().getNumChannels()) + " ch"
+                + " | " + juce::String(doc->getAudioEngine().getBitDepth()) + " bit"
+                + " | " + currentTime + " / " + totalTime;
 
             g.drawText(info, leftSection, juce::Justification::centredLeft, true);
 

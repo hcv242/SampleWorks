@@ -120,11 +120,8 @@ void DSPController::applyGainAdjustment(Document* doc, float gainDB, int64_t sta
 
         // CRITICAL FIX: Start a new transaction so each gain adjustment is a separate undo step
         // Without this, JUCE groups all actions into one transaction and undo undoes everything at once
-        juce::String transactionName = juce::String::formatted(
-            "Gain %+.1f dB (%s)",
-            gainDB,
-            isSelection ? "selection" : "entire file"
-        );
+        juce::String transactionName = juce::String::formatted("Gain %+.1f dB", gainDB)
+            + (isSelection ? " (selection)" : " (entire file)");
         doc->getUndoManager().beginNewTransaction(transactionName);
 
         // Create undo action (perform() will apply the gain)
@@ -270,12 +267,8 @@ void DSPController::showNormalizeDialog(Document* doc, juce::Component* parent)
 
         // Build transaction name
         juce::String modeStr = (mode == NormalizeDialog::NormalizeMode::RMS) ? "RMS" : "Peak";
-        juce::String transactionName = juce::String::formatted(
-            "Normalize %s to %.1f dB (%s)",
-            modeStr.toRawUTF8(),
-            targetDB,
-            isSelection ? "selection" : "entire file"
-        );
+        juce::String transactionName = "Normalize " + modeStr + juce::String::formatted(" to %.1f dB", targetDB)
+            + (isSelection ? " (selection)" : " (entire file)");
 
         // Close the dialog first (before potentially showing progress dialog)
         if (auto* window = dialog.findParentComponentOfClass<juce::DialogWindow>())
@@ -907,10 +900,7 @@ void DSPController::applyNormalize(Document* doc)
             gainDB = 20.0f * std::log10(1.0f / peakLevel);
         }
 
-        juce::String transactionName = juce::String::formatted(
-            "Normalize to 0dB (%s)",
-            isSelection ? "selection" : "entire file"
-        );
+        juce::String transactionName = juce::String("Normalize to 0dB") + (isSelection ? " (selection)" : " (entire file)");
 
         // Start transaction
         doc->getUndoManager().beginNewTransaction(transactionName);
