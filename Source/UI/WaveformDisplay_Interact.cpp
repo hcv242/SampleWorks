@@ -756,6 +756,31 @@ void WaveformDisplay::mouseDown(const juce::MouseEvent& event)
     setEditCursor(m_dragStartTime);
 }
 
+bool WaveformDisplay::isOverSelectionEdge(int x, int y) const
+{
+    if (!m_fileLoaded || !m_hasSelection || y < RULER_HEIGHT || y > getHeight() - SCROLLBAR_HEIGHT)
+        return false;
+    return std::abs(x - timeToX(m_selectionStart)) <= kEdgeHandleHaloPx
+        || std::abs(x - timeToX(m_selectionEnd)) <= kEdgeHandleHaloPx;
+}
+
+void WaveformDisplay::updateEdgeCursor(int x, int y)
+{
+    const bool resizing = m_isDraggingSelection && (m_resizingLeftEdge || m_resizingRightEdge);
+    setMouseCursor(resizing || isOverSelectionEdge(x, y) ? juce::MouseCursor::LeftRightResizeCursor
+                                                         : juce::MouseCursor::NormalCursor);
+}
+
+void WaveformDisplay::mouseMove(const juce::MouseEvent& event)
+{
+    updateEdgeCursor(event.x, event.y);
+}
+
+void WaveformDisplay::mouseExit(const juce::MouseEvent&)
+{
+    setMouseCursor(juce::MouseCursor::NormalCursor);
+}
+
 void WaveformDisplay::mouseDoubleClick(const juce::MouseEvent& event)
 {
     if (!m_fileLoaded)
@@ -874,7 +899,7 @@ void WaveformDisplay::mouseDrag(const juce::MouseEvent& event)
     setSelection(m_dragStartTime, currentTime);
 }
 
-void WaveformDisplay::mouseUp(const juce::MouseEvent& /*event*/)
+void WaveformDisplay::mouseUp(const juce::MouseEvent& event)
 {
     if (!m_fileLoaded || !m_isDraggingSelection)
     {
@@ -885,6 +910,9 @@ void WaveformDisplay::mouseUp(const juce::MouseEvent& /*event*/)
     const bool wasResizing = m_resizingLeftEdge || m_resizingRightEdge;
     m_resizingLeftEdge  = false;
     m_resizingRightEdge = false;
+
+    // The pointer for wherever the mouse now is, once the selection is final
+    const juce::ScopeGuard updateCursor { [this, x = event.x, y = event.y] { updateEdgeCursor(x, y); } };
 
     // Resize gestures keep whatever the user landed on, even if zero-width
     // (clicking the edge without dragging just preserves the selection).

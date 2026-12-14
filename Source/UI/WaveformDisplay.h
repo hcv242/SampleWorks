@@ -578,6 +578,13 @@ public:
     void mouseDoubleClick(const juce::MouseEvent& event) override;
     void mouseDrag(const juce::MouseEvent& event) override;
     void mouseUp(const juce::MouseEvent& event) override;
+    void mouseMove(const juce::MouseEvent& event) override;
+    void mouseExit(const juce::MouseEvent& event) override;
+
+    /** True when x (in the waveform area) is on an edge of the selection, which a drag resizes. */
+    bool isOverSelectionEdge(int x, int y) const;
+    /** The resize pointer over (or while dragging) a selection edge, else the normal one. */
+    void updateEdgeCursor(int x, int y);
     void mouseWheelMove(const juce::MouseEvent& event, const juce::MouseWheelDetails& wheel) override;
 
     //==============================================================================
