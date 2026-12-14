@@ -266,6 +266,7 @@ target_sources(SampleWorks
         Source/Utils/KeymapManager.cpp
         Source/Utils/KeymapManager.h
         Source/Utils/BundledTemplates.cpp
+        Source/Utils/TempoInfo.cpp
         Source/Utils/BundledTemplates.h
         Source/Utils/UCSCategorySuggester.cpp
         Source/Utils/UCSCategorySuggester_generated.cpp
@@ -1065,6 +1066,7 @@ if(SAMPLEWORKS_BUILD_TESTS)
         Source/Controllers/RegionController_Export.cpp
         Source/Utils/KeymapManager.cpp
         Source/Utils/BundledTemplates.cpp
+        Source/Utils/TempoInfo.cpp
         Source/Utils/RegionExporter.cpp
         Source/Utils/NamingTokens.cpp
         Source/Utils/NamingTokens.h

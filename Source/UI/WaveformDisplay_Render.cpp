@@ -203,6 +203,41 @@ void WaveformDisplay::drawTimeRuler(juce::Graphics& g, juce::Rectangle<int> boun
     }
 }
 
+void WaveformDisplay::setTempo(double bpm, int beatsPerBar)
+{
+    m_tempoBpm = bpm > 0.0 ? bpm : 0.0;
+    m_beatsPerBar = juce::jlimit(1, 32, beatsPerBar);
+    repaint();
+}
+
+void WaveformDisplay::drawBeatGrid(juce::Graphics& g, juce::Rectangle<int> bounds)
+{
+    if (m_tempoBpm <= 0.0 || m_visibleEnd <= m_visibleStart || bounds.getWidth() <= 0)
+        return;
+    const double secondsPerBeat = 60.0 / m_tempoBpm;
+    const double pixelsPerBeat = bounds.getWidth() / (m_visibleEnd - m_visibleStart) * secondsPerBeat;
+    const double pixelsPerBar = pixelsPerBeat * m_beatsPerBar;
+    if (pixelsPerBar < 6.0)
+        return;   // too dense to read
+    const bool showBeats = pixelsPerBeat >= 8.0;
+    const auto colour = sampleworks::ThemeManager::getInstance().getCurrent().gridLine;
+    const auto top = (float) bounds.getY(), bottom = (float) bounds.getBottom();
+    // Bars (and beats) counted from the start of the file
+    const double step = showBeats ? secondsPerBeat : secondsPerBeat * m_beatsPerBar;
+    const auto first = (juce::int64) std::floor(m_visibleStart / step);
+    for (auto index = first; index * step <= m_visibleEnd; ++index)
+    {
+        if (index < 0)
+            continue;
+        const bool isBar = ! showBeats || index % m_beatsPerBar == 0;
+        const float x = (float) timeToX(index * step);
+        if (x < (float) bounds.getX() || x > (float) bounds.getRight())
+            continue;
+        g.setColour(colour.withMultipliedAlpha(isBar ? 0.9f : 0.4f));
+        g.drawVerticalLine((int) x, top, bottom);
+    }
+}
+
 void WaveformDisplay::drawChannelWaveform(juce::Graphics& g, juce::Rectangle<int> bounds, int channelNum)
 {
     const auto& theme = sampleworks::ThemeManager::getInstance().getCurrent();
@@ -222,6 +257,9 @@ void WaveformDisplay::drawChannelWaveform(juce::Graphics& g, juce::Rectangle<int
         g.setColour(theme.waveformBackground);
     }
     g.fillRect(bounds);
+
+    // The beat grid, behind the waveform
+    drawBeatGrid(g, bounds);
 
     // Draw focus indicator border for focused channels (when not all are focused)
     if (isFocused && showFocusIndicator)

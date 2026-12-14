@@ -200,6 +200,14 @@ bool Document::loadFile(const juce::File& file)
         juce::Logger::writeToLog("Warning: Failed to load waveform display for: " + file.getFullPathName());
     }
 
+    // The tempo the file states (or its name): a beat grid behind the waveform
+    {
+        const double sampleRate = m_audioEngine.getSampleRate();
+        const double length = sampleRate > 0.0 ? m_bufferManager.getBuffer().getNumSamples() / sampleRate : 0.0;
+        m_tempo = sampleworks::readTempoInfo(file, length);
+        m_waveformDisplay.setTempo(m_tempo.bpm, m_tempo.beatsPerBar);
+    }
+
     // Sharp per-pixel rendering on load for reasonably-sized files (SFX/VO --
     // the common case). Without this, a freshly-loaded file shows the coarse
     // 512-sample AudioThumbnail until the first edit ("chunky" waveform). Huge

@@ -37,6 +37,7 @@
 #include "SamplerLoops.h"
 #include "../Automation/AutomationManager.h"
 #include "../Audio/AudioFileManager.h"
+#include "TempoInfo.h"
 
 /**
  * Document class represents a single audio file with all associated state.
@@ -155,6 +156,9 @@ public:
      * @return Reference to the document's WaveformDisplay
      */
     WaveformDisplay& getWaveformDisplay() { return m_waveformDisplay; }
+
+    /** The tempo found in the file when it was opened (invalid when none). */
+    const sampleworks::TempoInfo& getTempo() const { return m_tempo; }
     const WaveformDisplay& getWaveformDisplay() const { return m_waveformDisplay; }
 
     /**
@@ -321,6 +325,7 @@ public:
     bool takeSidecarRequirementTransition();
 
 private:
+    sampleworks::TempoInfo m_tempo;
     // File information
     juce::File m_file;
     bool m_isModified;

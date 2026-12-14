@@ -855,6 +855,9 @@ public:
                 + " | " + juce::String(doc->getAudioEngine().getNumChannels()) + " ch"
                 + " | " + juce::String(doc->getAudioEngine().getBitDepth()) + " bit"
                 + " | " + currentTime + " / " + totalTime;
+            if (doc->getTempo().isValid())
+                info << " | " << juce::String(doc->getTempo().bpm, std::abs(doc->getTempo().bpm - std::round(doc->getTempo().bpm)) < 0.005 ? 0 : 2)
+                     << " BPM";
 
             g.drawText(info, leftSection, juce::Justification::centredLeft, true);
 

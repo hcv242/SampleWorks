@@ -83,6 +83,11 @@ public:
      */
     void clear();
 
+    /** The tempo of the beat grid drawn behind the waveform (bars from the
+        start of the file); 0 for no grid. */
+    void setTempo(double bpm, int beatsPerBar = 4);
+    double getTempo() const { return m_tempoBpm; }
+
     /**
      * Returns true if a file is currently loaded.
      */
@@ -676,6 +681,9 @@ private:
 
     // File state
     bool m_fileLoaded;
+    double m_tempoBpm = 0.0;
+    int m_beatsPerBar = 4;
+    void drawBeatGrid(juce::Graphics& g, juce::Rectangle<int> bounds);
     bool m_isLoading;
     int m_numChannels;
     double m_sampleRate;
