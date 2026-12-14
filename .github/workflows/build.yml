@@ -1,11 +1,11 @@
 name: Build and Release
 
+# Builds only when asked: "Run workflow" on the Actions page, or a pushed
+# tag (build-* for a build, v* for a build and a release). Ordinary pushes
+# to main do not build.
 on:
   push:
-    branches: [ main, develop ]
-    tags: [ 'v*' ]
-  pull_request:
-    branches: [ main ]
+    tags: [ 'v*', 'build-*' ]
   workflow_dispatch:
 
 env:
