@@ -342,6 +342,7 @@ Linux, read `Cmd` as `Ctrl`. Inside the app, `Cmd+/` opens the shortcut referenc
 | Channel Extractor | `Cmd+Shift+X` |
 | Trim Silence | `Ctrl+H` |
 | Loop Editor | `Cmd+L` |
+| Instrument Editor | `Cmd+Shift+I` |
 
 ### Generate
 | Action | Shortcut |
@@ -374,7 +375,6 @@ Linux, read `Cmd` as `Ctrl`. Inside the app, `Cmd+/` opens the shortcut referenc
 | Paste Regions | `Cmd+Alt+V` |
 | Delete Region | `Cmd+Delete` |
 | Next / Previous Region | `]` / `[` |
-| Invert Region Selection | `Cmd+Shift+I` |
 | Convert Regions to Markers | `Ctrl+Shift+G` |
 | Nudge Region Start | `Cmd+Alt+Left/Right` |
 | Nudge Region End | `Shift+Alt+Left/Right` |

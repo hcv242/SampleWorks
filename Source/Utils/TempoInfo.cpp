@@ -97,7 +97,7 @@ namespace
             else if (tag == "iXML" && size > 0 && size < 4 * 1024 * 1024)
             {
                 juce::MemoryBlock xml;
-                in.readIntoMemoryBlock(xml, (ssize_t) size);
+                in.readIntoMemoryBlock(xml, (juce::pointer_sized_int) size);
                 const double bpm = tempoInXml(xml.toString());
                 if (plausible(bpm))
                 {
@@ -154,7 +154,7 @@ namespace
         const int version = h[3];
         const auto tagSize = (juce::int64) ((h[6] & 0x7F) << 21 | (h[7] & 0x7F) << 14 | (h[8] & 0x7F) << 7 | (h[9] & 0x7F));
         juce::MemoryBlock tag;
-        in.readIntoMemoryBlock(tag, (ssize_t) juce::jmin<juce::int64>(tagSize, 1 << 20));
+        in.readIntoMemoryBlock(tag, (juce::pointer_sized_int) juce::jmin<juce::int64>(tagSize, 1 << 20));
         const auto* d = (const juce::uint8*) tag.getData();
         const size_t end = tag.getSize();
         const size_t idLength = version == 2 ? 3 : 4, headerLength = version == 2 ? 6 : 10;
