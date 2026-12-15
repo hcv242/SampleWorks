@@ -47,6 +47,7 @@ SamplerEditor::SamplerEditor(SamplerProcessor& p)
       m_pitchAmount(p.getParameters(), id::pitchEnvPitch, "To Pitch", true),
       m_positionAmount(p.getParameters(), id::pitchEnvPosition, "To Position", true),
       m_speedSync(p.getParameters(), id::speedSync, "Sync to Tempo"),
+      m_mpe(p.getParameters(), id::mpe, "MPE"),
       m_stretchMode(p.getParameters(), id::stretchMode, "Stretch"),
       m_unisonVoices(p.getParameters(), id::unisonVoices, "Voices"),
       m_unisonDetune(p.getParameters(), id::unisonDetune, "Detune"),
@@ -328,6 +329,9 @@ SamplerEditor::SamplerEditor(SamplerProcessor& p)
     addAndMakeVisible(m_speedSync);
     for (auto& c : m_lfos)
         c.phase->setFullCircle();
+    addAndMakeVisible(m_mpe);
+    m_mpe.setTooltip("MPE: notes on channels 2-16 bend by themselves (per-note pitch, e.g. Ableton Live's MPE envelopes; "
+                     "turn on Enable MPE Mode in the device's menu in Live). Channel 1 bends every note.");
     for (juce::Component* c : std::initializer_list<juce::Component*> { &m_stretchMode, &m_unisonVoices, &m_unisonDetune, &m_unisonSpread })
         addAndMakeVisible(c);
 
@@ -589,6 +593,7 @@ void SamplerEditor::resized()
     }
     // Play: volume, tune, fine, bend, velocity, glide, voices
     m_masterArea = span(rowD, 3, 7);
+    m_mpe.setBounds(m_masterArea.withHeight(header).withTrimmedRight(8).removeFromRight(70).reduced(0, 2));
     for (size_t i = 0; i < 7; ++i)
         m_master[i]->setBounds(cell(rowD, 3 + (int) i));
     // Unison: voices, detune, spread

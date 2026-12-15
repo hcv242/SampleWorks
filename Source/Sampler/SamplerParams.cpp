@@ -174,6 +174,10 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout(std::s
     layout.add(std::make_unique<juce::AudioParameterChoice>(juce::ParameterID { id::stretchMode, 1 }, "Time Stretch",
                                                             juce::StringArray { "Per Zone", "All Zones" }, 0));
 
+    // MPE: each note on its own channel (2-16) with its own pitch bend (±48 semitones,
+    // or as the controller sets with RPN 0); channel 1 bends every note (by Bend)
+    layout.add(std::make_unique<juce::AudioParameterBool>(juce::ParameterID { id::mpe, 1 }, "MPE", true));
+
     // Unison: each note played by several voices, detuned and spread across the stereo field
     layout.add(std::make_unique<juce::AudioParameterInt>(juce::ParameterID { id::unisonVoices, 1 }, "Unison Voices", 1, 8, 1,
                                                          juce::AudioParameterIntAttributes().withStringFromValueFunction(

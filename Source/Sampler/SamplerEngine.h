@@ -40,6 +40,7 @@ struct EngineParams
     float speed = 1.0f;
     bool speedSync = false;
     bool stretchAll = false;        // every zone stretched (else the zones set to Stretch)
+    bool mpe = true;                // channels 2-16 bend their own notes
     int unisonVoices = 1;
     float unisonDetune = 15.0f;     // cents, between the outermost voices and the centre
     float unisonSpread = 0.6f;      // 0..1 of the stereo field
@@ -129,7 +130,10 @@ private:
     double m_sampleRate = 44100.0;
     juce::uint64 m_noteCounter = 0;
     int m_roundRobin = 0;
-    float m_bend = 0.0f;
+    float m_bend = 0.0f;                        // channel 1 (or any channel, MPE off): every note
+    std::array<float, 17> m_channelBend {};     // MPE: each member channel's bend (-1..1)
+    float m_mpeBendRange = 48.0f;               // semitones (RPN 0 on a member channel sets it)
+    std::array<int, 17> m_rpnMsb, m_rpnLsb;     // the RPN each channel selected (CC 101/100; 127: none)
     bool m_sustainPedal = false;
     float m_lastNotePitch = -1.0f;
     std::array<bool, 128> m_keysDown {};
@@ -141,8 +145,8 @@ private:
     std::vector<float> m_scratchL, m_scratchR;
 
     void handleMidi(const juce::MidiMessage& m, const EngineParams& params);
-    void noteOn(int note, float velocity, const EngineParams& params);
-    void noteOff(int note);
+    void noteOn(int note, float velocity, const EngineParams& params, int channel = 1);
+    void noteOff(int note, int channel = 1, bool mpe = false);
     void advanceLfos(int numSamples, const EngineParams& params, const Transport& transport, double blockPpq);
     void renderVoices(juce::AudioBuffer<float>& buffer, int start, int numSamples,
                       const EngineParams& params, const Transport& transport);

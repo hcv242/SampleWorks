@@ -264,6 +264,10 @@ SampleWorks also builds **Sampler**, a multisampler plugin (VST3). Everything is
   tags), else its name ("120bpm", "Loop_120_Am"), else by listening to the phrase.
 - **Time Stretch section:** Per Zone (the zones set to Time Stretch) or All Zones; Speed
   (25 to 400 %) or Sync, which plays each zone at the host's tempo.
+- **MPE** (the switch in Play, on by default): notes on channels 2-16 each follow their own
+  pitch bend (±48 semitones, or as the controller sets it with RPN 0), so Ableton Live's
+  per-note pitch envelopes and MPE controllers bend single notes; channel 1 bends every note
+  (by Bend). In Live, turn on Enable MPE Mode in the device's menu.
 - **Unison:** up to 8 voices per note, detuned (up to 100 cents) and spread across the stereo
   field; the polyphony counts notes, not voices.
 - **Filters:** two, in series or parallel, from the Surge synthesizer's filters (sst-filters:

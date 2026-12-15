@@ -150,7 +150,7 @@ namespace id
         velocity = "velocity", glide = "glide", polyphony = "polyphony",
         routing = "routing", balance = "balance",
         speed = "speed", speedSync = "speedSync", drivePosition = "drivePosition",
-        stretchMode = "stretchMode", unisonVoices = "unisonVoices", unisonDetune = "unisonDetune", unisonSpread = "unisonSpread";
+        stretchMode = "stretchMode", unisonVoices = "unisonVoices", unisonDetune = "unisonDetune", unisonSpread = "unisonSpread", mpe = "mpe";
 
     // Filters: "f1Type", "f2Cutoff", ...
     inline juce::String filter(int index, const char* name) { return "f" + juce::String(index + 1) + name; }

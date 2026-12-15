@@ -151,6 +151,7 @@ struct SamplerEngine::Voice
 {
     bool active = false;
     int note = 60;
+    int channel = 1;            // MIDI channel (MPE: the note's own)
     float velocity = 1.0f;
     juce::uint64 order = 0;
     std::shared_ptr<const Program> program;
@@ -253,6 +254,8 @@ struct SamplerEngine::Voice
 
 SamplerEngine::SamplerEngine()
 {
+    m_rpnMsb.fill(127);
+    m_rpnLsb.fill(127);
     for (int i = 0; i < kMaxVoices; ++i)
         m_voices.push_back(std::make_unique<Voice>());
 }
@@ -305,12 +308,31 @@ void SamplerEngine::allNotesOff()
 
 void SamplerEngine::handleMidi(const juce::MidiMessage& m, const EngineParams& params)
 {
+    const int channel = juce::jlimit(1, 16, m.getChannel());
+    const bool member = params.mpe && channel != 1;   // an MPE member channel: its own note's expression
     if (m.isNoteOn())
-        noteOn(m.getNoteNumber(), m.getFloatVelocity(), params);
+        noteOn(m.getNoteNumber(), m.getFloatVelocity(), params, channel);
     else if (m.isNoteOff())
-        noteOff(m.getNoteNumber());
+        noteOff(m.getNoteNumber(), channel, params.mpe);
     else if (m.isPitchWheel())
-        m_bend = juce::jlimit(-1.0f, 1.0f, (float) (m.getPitchWheelValue() - 8192) / 8192.0f);
+    {
+        const float bend = juce::jlimit(-1.0f, 1.0f, (float) (m.getPitchWheelValue() - 8192) / 8192.0f);
+        if (member)
+            m_channelBend[(size_t) channel] = bend;
+        else
+            m_bend = bend;
+    }
+    else if (m.isController() && (m.getControllerNumber() == 101 || m.getControllerNumber() == 100 || m.getControllerNumber() == 6))
+    {
+        // RPN 0 (pitch bend sensitivity): MPE controllers set the member channels' range this way
+        const int value = m.getControllerValue();
+        if (m.getControllerNumber() == 101)
+            m_rpnMsb[(size_t) channel] = value;
+        else if (m.getControllerNumber() == 100)
+            m_rpnLsb[(size_t) channel] = value;
+        else if (member && m_rpnMsb[(size_t) channel] == 0 && m_rpnLsb[(size_t) channel] == 0)
+            m_mpeBendRange = (float) juce::jlimit(1, 96, value);
+    }
     else if (m.isSustainPedalOn())
         m_sustainPedal = true;
     else if (m.isSustainPedalOff())
@@ -332,7 +354,7 @@ void SamplerEngine::handleMidi(const juce::MidiMessage& m, const EngineParams& p
         allNotesOff();
 }
 
-void SamplerEngine::noteOn(int note, float velocity, const EngineParams& params)
+void SamplerEngine::noteOn(int note, float velocity, const EngineParams& params, int channel)
 {
     if (m_bank == nullptr)
         return;
@@ -398,6 +420,7 @@ void SamplerEngine::noteOn(int note, float velocity, const EngineParams& params)
         auto& v = *voice;
         v.active = true;
         v.note = note;
+        v.channel = channel;
         v.velocity = velocity;
         v.order = ++m_noteCounter;
         v.program = program;
@@ -447,11 +470,11 @@ void SamplerEngine::noteOn(int note, float velocity, const EngineParams& params)
     }
 }
 
-void SamplerEngine::noteOff(int note)
+void SamplerEngine::noteOff(int note, int channel, bool mpe)
 {
     m_keysDown[(size_t) note] = false;
     for (auto& v : m_voices)
-        if (v->active && v->note == note && ! v->released)
+        if (v->active && v->note == note && ! v->released && (! mpe || v->channel == channel))
         {
             if (m_sustainPedal)
             {
@@ -584,6 +607,7 @@ void SamplerEngine::renderVoices(juce::AudioBuffer<float>& buffer, int start, in
         const float pitchEnvValue = v.pitchEnv.level();
         const float semitones = v.pitch - (float) zone.root + (float) zone.tuneCents / 100.0f
                               + params.tune + params.fine / 100.0f + m_bend * params.bendRange
+                              + (params.mpe && v.channel != 1 ? m_channelBend[(size_t) v.channel] * m_mpeBendRange : 0.0f)
                               + pitchEnvValue * params.pitchEnvPitch + mods.pitch + v.unisonDetune;
         const double frames = (double) juce::jmax<juce::int64>(1, zone.loop.sampleEnd - zone.loop.sampleStart);
         const double offset = (double) (pitchEnvValue * params.pitchEnvPosition + mods.position) * frames;

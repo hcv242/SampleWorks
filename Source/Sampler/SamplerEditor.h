@@ -97,7 +97,7 @@ private:
 
     // Master
     std::vector<std::unique_ptr<ParamKnob>> m_master;
-    ParamToggle m_speedSync;
+    ParamToggle m_speedSync, m_mpe;
     ParamChoice m_stretchMode;
     ParamKnob m_unisonVoices, m_unisonDetune, m_unisonSpread;
 
