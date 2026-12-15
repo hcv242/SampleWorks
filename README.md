@@ -258,7 +258,9 @@ SampleWorks also builds **Sampler**, a multisampler plugin (VST3). Everything is
   LP/HP/BP/notch at 12/24 dB, ladder, OB-Xd, K35, diode, bell, shelves, allpass, flanger)
   plus a phaser and a vowel filter. Each has tanh drive, before or after the amp envelope.
 - **Modulation (tabbed):** amp, filter and pitch envelopes (the pitch envelope can also move
-  the playback position, scanning the sample), and two unipolar LFOs, free or synced
+  the playback position, scanning the sample). Each envelope's attack, decay and release has
+  a curve, logarithmic to linear to exponential: drag the segment up or down on its graph
+  (double-click: default). And two unipolar LFOs, free or synced
   (1/64 to 16 bars), whose phase can lock to the song position.
 
 Every knob shows its value in its units (Hz with the note for frequencies) and takes typed

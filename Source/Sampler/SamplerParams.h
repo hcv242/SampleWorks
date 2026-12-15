@@ -89,6 +89,30 @@ inline juce::String filterCutoffName(FilterKind kind)
 }
 
 //==============================================================================
+// Envelope curves: -1 logarithmic .. 0 linear .. +1 exponential
+
+/** The progress (0..1) of an envelope segment at time t (0..1) for a curve.
+    Rising (attack): exponential starts slow, logarithmic starts fast.
+    Falling (decay, release): exponential drops fast then tails off,
+    logarithmic holds then drops. */
+inline float envelopeCurve(float t, float curve, bool rising)
+{
+    const float k = std::abs(curve) * 8.0f;
+    if (k < 0.01f)
+        return t;
+    const bool slowStart = rising ? curve > 0.0f : curve < 0.0f;
+    return slowStart ? (std::exp(k * t) - 1.0f) / (std::exp(k) - 1.0f)
+                     : (1.0f - std::exp(-k * t)) / (1.0f - std::exp(-k));
+}
+
+/** "Exp 40 %", "Linear", "Log 25 %". */
+inline juce::String curveText(float curve)
+{
+    const int percent = juce::roundToInt(std::abs(curve) * 100.0f);
+    return percent == 0 ? juce::String("Linear") : (curve > 0.0f ? "Exp " : "Log ") + juce::String(percent) + " %";
+}
+
+//==============================================================================
 // LFOs
 
 enum class LfoShape { Sine, Triangle, SawUp, SawDown, Square, SampleHold, SmoothRandom, Count };

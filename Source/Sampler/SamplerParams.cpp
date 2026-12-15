@@ -210,6 +210,15 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout(std::s
         layout.add(floatParam(id::env(e.key, "Decay"), n + "Decay", skewed(0.0f, 20.0f, 1.0f), e.d, timeText, parseTime()));
         layout.add(floatParam(id::env(e.key, "Sustain"), n + "Sustain", { 0.0f, 1.0f }, e.s, percent(), parsePercent()));
         layout.add(floatParam(id::env(e.key, "Release"), n + "Release", skewed(0.0f, 20.0f, 1.0f), e.r, timeText, parseTime()));
+        // Curves of the segments
+        auto parseCurve = [](const juce::String& t)
+        {
+            const float v = juce::jlimit(0.0f, 1.0f, std::abs(parseNumber(t)) / 100.0f);
+            return t.containsIgnoreCase("log") || t.trim().startsWith("-") || t.contains(minus) ? -v : v;
+        };
+        layout.add(floatParam(id::env(e.key, "AttackCurve"), n + "Attack Curve", { -1.0f, 1.0f }, 0.0f, curveText, parseCurve));
+        layout.add(floatParam(id::env(e.key, "DecayCurve"), n + "Decay Curve", { -1.0f, 1.0f }, 0.6f, curveText, parseCurve));
+        layout.add(floatParam(id::env(e.key, "ReleaseCurve"), n + "Release Curve", { -1.0f, 1.0f }, 0.6f, curveText, parseCurve));
     }
     layout.add(floatParam(id::pitchEnvPitch, "Pitch Env to Pitch", { -48.0f, 48.0f, 0.01f }, 0.0f, [](float v) { return signedText(v, 2, " st"); }));
     layout.add(floatParam(id::pitchEnvPosition, "Pitch Env to Position", { -1.0f, 1.0f }, 0.0f, percent(true), parsePercent()));

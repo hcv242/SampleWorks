@@ -196,17 +196,32 @@ private:
 };
 
 //==============================================================================
-/** An envelope's shape from its four parameters (and, for the pitch
-    envelope, its amounts). */
+/** An envelope's shape from its parameters. Drag a segment (attack, decay,
+    release) up or down to bend it: logarithmic, linear, exponential;
+    double-click it for its default curve. */
 class EnvelopeView : public juce::Component, private juce::Timer
 {
 public:
     EnvelopeView(juce::AudioProcessorValueTreeState& state, const juce::String& prefix);
     void paint(juce::Graphics&) override;
+    void mouseMove(const juce::MouseEvent&) override;
+    void mouseExit(const juce::MouseEvent&) override;
+    void mouseDown(const juce::MouseEvent&) override;
+    void mouseDrag(const juce::MouseEvent&) override;
+    void mouseUp(const juce::MouseEvent&) override;
+    void mouseDoubleClick(const juce::MouseEvent&) override;
 
 private:
     std::atomic<float> *m_attack, *m_decay, *m_sustain, *m_release;
-    float m_last[4] {};
+    std::array<juce::RangedAudioParameter*, 3> m_curves {};   // attack, decay, release
+    float m_last[7] {};
+    int m_hover = -1, m_dragging = -1;
+    float m_dragStartCurve = 0.0f;
+
+    struct Layout { juce::Rectangle<float> area; float x0, x1, x2, x3, x4; };
+    Layout layout() const;
+    int segmentAt(float x) const;
+    float curve(int segment) const;
     void timerCallback() override;
 };
 

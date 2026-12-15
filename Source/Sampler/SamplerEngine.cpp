@@ -23,15 +23,20 @@ namespace sampler
 using Stretch = signalsmith::stretch::SignalsmithStretch<float>;
 
 //==============================================================================
-// Envelope: linear attack, exponential decay and release (to -60 dB in the time set)
+// Envelope: attack, decay and release reach their targets in the times set,
+// each along its curve (logarithmic, linear or exponential)
 
 void Envelope::set(const EngineParams::Env& e)
 {
     const double sr = m_sampleRate;
-    m_attackStep = e.attack > 0.0005f ? (float) (1.0 / (e.attack * sr)) : 1.0f;
-    m_decayCoef = e.decay > 0.0005f ? (float) std::exp(-6.907755 / (e.decay * sr)) : 0.0f;
-    m_releaseCoef = e.release > 0.0005f ? (float) std::exp(-6.907755 / (e.release * sr)) : 0.0f;
+    auto step = [sr](float seconds) { return seconds > 0.0005f ? (float) (1.0 / (seconds * sr)) : 1.0f; };
+    m_attackStep = step(e.attack);
+    m_decayStep = step(e.decay);
+    m_releaseStep = step(e.release);
     m_sustain = juce::jlimit(0.0f, 1.0f, e.sustain);
+    m_attackCurve = e.attackCurve;
+    m_decayCurve = e.decayCurve;
+    m_releaseCurve = e.releaseCurve;
 }
 
 float Envelope::next()
@@ -41,31 +46,38 @@ float Envelope::next()
         case Stage::Idle:
             return 0.0f;
         case Stage::Attack:
-            m_level += m_attackStep;
-            if (m_level >= 1.0f)
+            m_time += m_attackStep;
+            if (m_time >= 1.0f)
             {
                 m_level = 1.0f;
                 m_stage = Stage::Decay;
+                m_time = 0.0f;
             }
+            else
+                m_level = m_from + (1.0f - m_from) * envelopeCurve(m_time, m_attackCurve, true);
             break;
         case Stage::Decay:
-            m_level = m_sustain + (m_level - m_sustain) * m_decayCoef;
-            if (std::abs(m_level - m_sustain) < 1.0e-4f)
+            m_time += m_decayStep;
+            if (m_time >= 1.0f)
             {
                 m_level = m_sustain;
                 m_stage = Stage::Sustain;
             }
+            else
+                m_level = 1.0f - (1.0f - m_sustain) * envelopeCurve(m_time, m_decayCurve, false);
             break;
         case Stage::Sustain:
             m_level = m_sustain;
             break;
         case Stage::Release:
-            m_level *= m_releaseCoef;
-            if (m_level < 1.0e-4f)
+            m_time += m_releaseStep;
+            if (m_time >= 1.0f || m_from <= 0.0f)
             {
                 m_level = 0.0f;
                 m_stage = Stage::Idle;
             }
+            else
+                m_level = m_from * (1.0f - envelopeCurve(m_time, m_releaseCurve, false));
             break;
     }
     return m_level;

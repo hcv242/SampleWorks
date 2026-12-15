@@ -24,7 +24,7 @@ struct SamplerProcessor::Raw
     std::atomic<float> *drivePosition, *volume, *tune, *fine, *bendRange, *velocity, *glide, *polyphony, *speed, *speedSync, *routing, *balance;
     struct F { std::atomic<float> *type, *cutoff, *resonance, *drive, *keyTrack, *envAmount, *shape; };
     std::array<F, 2> filters;
-    struct E { std::atomic<float> *attack, *decay, *sustain, *release; };
+    struct E { std::atomic<float> *attack, *decay, *sustain, *release, *attackCurve, *decayCurve, *releaseCurve; };
     E amp, filterEnv, pitchEnv;
     std::atomic<float> *pitchEnvPitch, *pitchEnvPosition;
     struct L { std::atomic<float> *shape, *sync, *rate, *division, *phase, *songPos, *retrigger, *dest, *amount; };
@@ -54,7 +54,9 @@ SamplerProcessor::SamplerProcessor()
                                   get(id::filter(f, "Drive")), get(id::filter(f, "KeyTrack")), get(id::filter(f, "EnvAmount")),
                                   get(id::filter(f, "Shape")) };
     auto env = [&](const char* key) { return Raw::E { get(id::env(key, "Attack")), get(id::env(key, "Decay")),
-                                                      get(id::env(key, "Sustain")), get(id::env(key, "Release")) }; };
+                                                      get(id::env(key, "Sustain")), get(id::env(key, "Release")),
+                                                      get(id::env(key, "AttackCurve")), get(id::env(key, "DecayCurve")),
+                                                      get(id::env(key, "ReleaseCurve")) }; };
     r.amp = env("amp");
     r.filterEnv = env("filter");
     r.pitchEnv = env("pitch");
@@ -106,7 +108,8 @@ void SamplerProcessor::readParameters(EngineParams& p) const
         d.cutoff = s.cutoff->load(); d.resonance = s.resonance->load(); d.drive = s.drive->load();
         d.keyTrack = s.keyTrack->load(); d.envAmount = s.envAmount->load(); d.shape = s.shape->load();
     }
-    auto env = [](const Raw::E& e) { return EngineParams::Env { e.attack->load(), e.decay->load(), e.sustain->load(), e.release->load() }; };
+    auto env = [](const Raw::E& e) { return EngineParams::Env { e.attack->load(), e.decay->load(), e.sustain->load(), e.release->load(),
+                                                                e.attackCurve->load(), e.decayCurve->load(), e.releaseCurve->load() }; };
     p.amp = env(r.amp);
     p.filterEnv = env(r.filterEnv);
     p.pitchEnv = env(r.pitchEnv);

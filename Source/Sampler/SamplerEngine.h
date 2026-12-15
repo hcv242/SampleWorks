@@ -46,7 +46,7 @@ struct EngineParams
     struct Filter { FilterKind kind = FilterKind::Off; float cutoff = 1000, resonance = 0, drive = 0, keyTrack = 0, envAmount = 0, shape = 0.5f; };
     std::array<Filter, 2> filters;
 
-    struct Env { float attack = 0, decay = 0.3f, sustain = 1, release = 0.1f; };
+    struct Env { float attack = 0, decay = 0.3f, sustain = 1, release = 0.1f, attackCurve = 0, decayCurve = 0.6f, releaseCurve = 0.6f; };
     Env amp, filterEnv, pitchEnv;
     float pitchEnvPitch = 0.0f, pitchEnvPosition = 0.0f;
 
@@ -75,8 +75,8 @@ class Envelope
 public:
     void setSampleRate(double sr) { m_sampleRate = sr; }
     void set(const EngineParams::Env& e);
-    void noteOn() { m_stage = Stage::Attack; }
-    void noteOff() { if (m_stage != Stage::Idle) m_stage = Stage::Release; }
+    void noteOn() { m_stage = Stage::Attack; m_time = 0.0f; m_from = m_level; }
+    void noteOff() { if (m_stage != Stage::Idle && m_stage != Stage::Release) { m_stage = Stage::Release; m_time = 0.0f; m_from = m_level; } }
     void kill() { m_stage = Stage::Idle; m_level = 0.0f; }
     bool isActive() const { return m_stage != Stage::Idle; }
     float level() const { return m_level; }
@@ -86,7 +86,10 @@ private:
     enum class Stage { Idle, Attack, Decay, Sustain, Release };
     Stage m_stage = Stage::Idle;
     double m_sampleRate = 44100.0;
-    float m_level = 0.0f, m_attackStep = 1.0f, m_decayCoef = 0.0f, m_releaseCoef = 0.0f, m_sustain = 1.0f;
+    float m_level = 0.0f, m_sustain = 1.0f;
+    float m_time = 0.0f, m_from = 0.0f;   // progress through the segment (0..1), and the level it started at
+    float m_attackStep = 1.0f, m_decayStep = 1.0f, m_releaseStep = 1.0f;
+    float m_attackCurve = 0.0f, m_decayCurve = 0.6f, m_releaseCurve = 0.6f;
 };
 
 class SamplerEngine

@@ -745,13 +745,20 @@ EnvelopeView::EnvelopeView(juce::AudioProcessorValueTreeState& state, const juce
     : m_attack(state.getRawParameterValue(prefix + "Attack")), m_decay(state.getRawParameterValue(prefix + "Decay")),
       m_sustain(state.getRawParameterValue(prefix + "Sustain")), m_release(state.getRawParameterValue(prefix + "Release"))
 {
+    m_curves = { state.getParameter(prefix + "AttackCurve"), state.getParameter(prefix + "DecayCurve"), state.getParameter(prefix + "ReleaseCurve") };
     timerCallback();
     startTimerHz(15);
 }
 
+float EnvelopeView::curve(int segment) const
+{
+    auto* p = m_curves[(size_t) segment];
+    return p != nullptr ? p->convertFrom0to1(p->getValue()) : 0.0f;
+}
+
 void EnvelopeView::timerCallback()
 {
-    const float now[4] = { m_attack->load(), m_decay->load(), m_sustain->load(), m_release->load() };
+    const float now[7] = { m_attack->load(), m_decay->load(), m_sustain->load(), m_release->load(), curve(0), curve(1), curve(2) };
     if (std::memcmp(now, m_last, sizeof(now)) != 0)
     {
         std::memcpy(m_last, now, sizeof(now));
@@ -759,44 +766,148 @@ void EnvelopeView::timerCallback()
     }
 }
 
+EnvelopeView::Layout EnvelopeView::layout() const
+{
+    Layout l;
+    l.area = getLocalBounds().toFloat().reduced(8.0f, 8.0f).withTrimmedBottom(12.0f);
+    // Segment widths grow with the square root of their times (readable from 1 ms to 20 s)
+    auto width = [](float seconds) { return std::sqrt(juce::jmax(0.0f, seconds)) + 0.04f; };
+    const float a = width(m_last[0]), d = width(m_last[1]), hold = 0.6f, rel = width(m_last[3]);
+    const float scale = l.area.getWidth() / (a + d + hold + rel);
+    l.x0 = l.area.getX();
+    l.x1 = l.x0 + a * scale;
+    l.x2 = l.x1 + d * scale;
+    l.x3 = l.x2 + hold * scale;
+    l.x4 = l.area.getRight();
+    return l;
+}
+
+int EnvelopeView::segmentAt(float x) const
+{
+    const auto l = layout();
+    if (x < l.x1) return 0;
+    if (x < l.x2) return 1;
+    if (x >= l.x3) return 2;
+    return -1;   // sustain
+}
+
 void EnvelopeView::paint(juce::Graphics& g)
 {
     const auto bounds = getLocalBounds().toFloat();
     SamplerLook::drawLcd(g, bounds);
-    const auto r = bounds.reduced(8.0f, 8.0f);
-    // Segment widths grow with the square root of their times (readable from 1 ms to 20 s)
-    auto width = [](float seconds) { return std::sqrt(juce::jmax(0.0f, seconds)) + 0.04f; };
-    const float a = width(m_last[0]), d = width(m_last[1]), hold = 0.6f, rel = width(m_last[3]);
-    const float scale = r.getWidth() / (a + d + hold + rel);
+    const auto l = layout();
+    const auto& r = l.area;
     const float s = m_last[2];
-    const float x0 = r.getX(), x1 = x0 + a * scale, x2 = x1 + d * scale, x3 = x2 + hold * scale, x4 = r.getRight();
     auto y = [&](float level) { return r.getBottom() - level * r.getHeight(); };
 
-    juce::Path p;
-    p.startNewSubPath(x0, y(0.0f));
-    p.lineTo(x1, y(1.0f));
-    // Exponential decay and release, drawn as curves
-    for (int i = 1; i <= 16; ++i)
+    // Highlight of the segment under the mouse
+    const int hot = m_dragging >= 0 ? m_dragging : m_hover;
+    if (hot >= 0)
     {
-        const float t = (float) i / 16.0f;
-        p.lineTo(x1 + (x2 - x1) * t, y(s + (1.0f - s) * std::exp(-5.0f * t)));
+        const float from = hot == 0 ? l.x0 : hot == 1 ? l.x1 : l.x3;
+        const float to = hot == 0 ? l.x1 : hot == 1 ? l.x2 : l.x4;
+        g.setColour(amber.withAlpha(0.07f));
+        g.fillRect(juce::Rectangle<float>(from, bounds.getY() + 2.0f, to - from, bounds.getHeight() - 4.0f));
     }
-    p.lineTo(x3, y(s));
-    for (int i = 1; i <= 16; ++i)
+
+    juce::Path p;
+    p.startNewSubPath(l.x0, y(0.0f));
+    const int steps = 32;
+    for (int i = 1; i <= steps; ++i)
     {
-        const float t = (float) i / 16.0f;
-        p.lineTo(x3 + (x4 - x3) * t, y(s * std::exp(-5.0f * t)));
+        const float t = (float) i / steps;
+        p.lineTo(l.x0 + (l.x1 - l.x0) * t, y(envelopeCurve(t, m_last[4], true)));
+    }
+    for (int i = 1; i <= steps; ++i)
+    {
+        const float t = (float) i / steps;
+        p.lineTo(l.x1 + (l.x2 - l.x1) * t, y(1.0f - (1.0f - s) * envelopeCurve(t, m_last[5], false)));
+    }
+    p.lineTo(l.x3, y(s));
+    for (int i = 1; i <= steps; ++i)
+    {
+        const float t = (float) i / steps;
+        p.lineTo(l.x3 + (l.x4 - l.x3) * t, y(s * (1.0f - envelopeCurve(t, m_last[6], false))));
     }
     juce::Path fill(p);
-    fill.lineTo(x4, y(0.0f));
+    fill.lineTo(l.x4, y(0.0f));
     fill.closeSubPath();
     g.setColour(amber.withAlpha(0.10f));
     g.fillPath(fill);
     g.setColour(amber);
     g.strokePath(p, juce::PathStrokeType(1.6f));
     g.setColour(amber.withAlpha(0.25f));
-    for (float x : { x1, x2, x3 })
+    for (float x : { l.x1, l.x2, l.x3 })
         g.drawVerticalLine((int) x, r.getY(), r.getBottom());
+
+    // The curves, named under the graph (the one being shaped lit)
+    g.setFont(SamplerLook::valueFont(10.0f));
+    const char* names[] = { "ATK ", "DEC ", "REL " };
+    auto line = bounds.reduced(8.0f, 3.0f).removeFromBottom(12.0f);
+    const float w = line.getWidth() / 3.0f;
+    for (int c = 0; c < 3; ++c)
+    {
+        g.setColour(c == hot ? amber : amberDim);
+        g.drawText(names[c] + curveText(m_last[4 + c]).toUpperCase(), line.removeFromLeft(w), juce::Justification::centredLeft, false);
+    }
+}
+
+void EnvelopeView::mouseMove(const juce::MouseEvent& e)
+{
+    const int segment = segmentAt(e.position.x);
+    setMouseCursor(segment >= 0 ? juce::MouseCursor::UpDownResizeCursor : juce::MouseCursor::NormalCursor);
+    if (segment != m_hover)
+    {
+        m_hover = segment;
+        repaint();
+    }
+}
+
+void EnvelopeView::mouseExit(const juce::MouseEvent&)
+{
+    m_hover = -1;
+    repaint();
+}
+
+void EnvelopeView::mouseDown(const juce::MouseEvent& e)
+{
+    m_dragging = segmentAt(e.position.x);
+    if (m_dragging >= 0 && m_curves[(size_t) m_dragging] != nullptr)
+    {
+        m_dragStartCurve = curve(m_dragging);
+        m_curves[(size_t) m_dragging]->beginChangeGesture();
+    }
+}
+
+void EnvelopeView::mouseDrag(const juce::MouseEvent& e)
+{
+    if (m_dragging < 0 || m_curves[(size_t) m_dragging] == nullptr)
+        return;
+    // Up bends the segment up (towards logarithmic), down towards exponential
+    auto* p = m_curves[(size_t) m_dragging];
+    const float value = juce::jlimit(-1.0f, 1.0f, m_dragStartCurve + (float) e.getDistanceFromDragStartY() / (e.mods.isShiftDown() ? 400.0f : 100.0f));
+    p->setValueNotifyingHost(p->convertTo0to1(value));
+    timerCallback();
+}
+
+void EnvelopeView::mouseUp(const juce::MouseEvent&)
+{
+    if (m_dragging >= 0 && m_curves[(size_t) m_dragging] != nullptr)
+        m_curves[(size_t) m_dragging]->endChangeGesture();
+    m_dragging = -1;
+    repaint();
+}
+
+void EnvelopeView::mouseDoubleClick(const juce::MouseEvent& e)
+{
+    const int segment = segmentAt(e.position.x);
+    if (segment < 0 || m_curves[(size_t) segment] == nullptr)
+        return;
+    auto* p = m_curves[(size_t) segment];
+    p->beginChangeGesture();
+    p->setValueNotifyingHost(p->getDefaultValue());
+    p->endChangeGesture();
+    timerCallback();
 }
 
 //==============================================================================
