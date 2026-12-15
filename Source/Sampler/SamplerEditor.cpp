@@ -24,7 +24,7 @@ using namespace palette;
 
 namespace
 {
-    constexpr int kWidth = 1300, kHeight = 880;
+    constexpr int kWidth = 1240, kHeight = 860;
     const juce::String minus = juce::String::fromUTF8("\xe2\x88\x92");
 
     juce::String signedNumber(double v, int decimals, const juce::String& unit)
@@ -322,10 +322,6 @@ SamplerEditor::SamplerEditor(SamplerProcessor& p)
 
     addAndMakeVisible(m_meter);
     m_meter.setTooltip("Output level (click to clear the peaks)");
-    addAndMakeVisible(m_theme);
-    m_theme.setTooltip("Light or dark theme (for every Sampler)");
-    m_theme.onClick = [this] { toggleTheme(); };
-    m_theme.setButtonText(palette::dark ? "Light" : "Dark");
     m_prevProgram.setButtonText(juce::String::fromUTF8("\xe2\x80\xb9"));
     m_nextProgram.setButtonText(juce::String::fromUTF8("\xe2\x80\xba"));
     m_prevZone.setButtonText(juce::String::fromUTF8("\xe2\x80\xb9"));
@@ -337,7 +333,7 @@ SamplerEditor::SamplerEditor(SamplerProcessor& p)
     m_processor.addChangeListener(this);
     setSize(kWidth, kHeight);
     setResizable(true, true);
-    setResizeLimits(1300, 880, 2000, 1400);
+    setResizeLimits(1240, 860, 2000, 1400);
     getConstrainer()->setFixedAspectRatio(0.0);
     showTab(AmpTab);
     showTab(Lfo1Tab);
@@ -364,37 +360,22 @@ void SamplerEditor::paint(juce::Graphics& g)
 {
     g.fillAll(chassis);
 
-    // The wordmark: spaced capitals and a small wave
+    // Name
     {
-        auto mark = m_barArea.withWidth(320).toFloat();
-        g.setFont(juce::Font(juce::FontOptions(24.0f)).withExtraKerningFactor(0.32f));
-        g.setColour(silk.withAlpha(0.85f));
+        auto mark = m_barArea.withWidth(260).toFloat().withTrimmedLeft(2.0f);
+        g.setFont(juce::Font(juce::FontOptions(15.0f, juce::Font::bold)).withExtraKerningFactor(0.18f));
+        g.setColour(silk);
         const float textW = juce::GlyphArrangement::getStringWidth(g.getCurrentFont(), "SAMPLER");
         g.drawText("SAMPLER", mark, juce::Justification::centredLeft, false);
-        const float x0 = mark.getX() + textW + 4.0f, cy = mark.getCentreY() + 2.0f;
-        juce::Path wave;
-        wave.startNewSubPath(x0, cy);
-        wave.lineTo(x0 + 6.0f, cy);
-        wave.lineTo(x0 + 9.0f, cy + 6.0f);
-        wave.lineTo(x0 + 13.0f, cy - 9.0f);
-        wave.lineTo(x0 + 17.0f, cy + 3.0f);
-        wave.lineTo(x0 + 26.0f, cy + 3.0f);
-        g.strokePath(wave, juce::PathStrokeType(1.4f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-        g.setFont(SamplerLook::valueFont(12.0f));
+        g.setFont(SamplerLook::valueFont(11.5f));
         g.setColour(engraved);
-        g.drawText("SampleWorks", mark.withTrimmedLeft(textW + 34.0f), juce::Justification::centredLeft, false);
+        g.drawText("SampleWorks", mark.withTrimmedLeft(textW + 10.0f), juce::Justification::centredLeft, false);
     }
 
-    // The program pill (its arrows and name are buttons over it)
-    {
-        const auto pill = m_programPill.toFloat();
-        g.setColour(shadow.withAlpha(palette::dark ? 0.35f : 0.12f));
-        g.fillRoundedRectangle(pill.translated(0.0f, 1.0f), pill.getHeight() * 0.5f);
-        g.setColour(lcd);
-        g.fillRoundedRectangle(pill, pill.getHeight() * 0.5f);
-        g.setColour(rule);
-        g.drawVerticalLine(m_programButton.getX() - 2, pill.getY() + 6.0f, pill.getBottom() - 6.0f);
-    }
+    // The program box (its arrows and name are buttons over it)
+    SamplerLook::drawField(g, m_programPill.toFloat());
+    g.setColour(panelEdge);
+    g.drawVerticalLine(m_programButton.getX() - 3, (float) m_programPill.getY() + 4.0f, (float) m_programPill.getBottom() - 4.0f);
 
     // Status: loading, messages, the number of zones
     {
@@ -403,37 +384,26 @@ void SamplerEditor::paint(juce::Graphics& g)
             : m_message;
         if (text.isEmpty() && m_program != nullptr)
             text = juce::String((int) m_program->zones.size()) + ((int) m_program->zones.size() == 1 ? " zone" : " zones");
-        g.setFont(SamplerLook::valueFont(12.5f));
+        g.setFont(SamplerLook::valueFont(12.0f));
         g.setColour(engraved);
-        const auto status = m_barArea.withLeft(m_clear.getRight() + 16).withRight(m_outputArea.getX() - 8);
-        g.drawFittedText(text, status, juce::Justification::centredRight, 1, 0.8f);
+        g.drawFittedText(text, m_barArea.withLeft(m_clear.getRight() + 16), juce::Justification::centredRight, 1, 0.8f);
     }
 
-    SamplerLook::drawSection(g, m_sampleArea.toFloat(), "Sample", amber);
-    SamplerLook::drawSection(g, m_zoneArea.toFloat(), "Zone", marker);
-    SamplerLook::drawSection(g, m_filterAreas[0].toFloat(), "Filter 1", amber);
-    SamplerLook::drawSection(g, m_filterAreas[1].toFloat(), "Filter 2", marker);
-    SamplerLook::drawSection(g, m_envArea.toFloat(), "Envelope", lavender);
-    SamplerLook::drawSection(g, m_lfoArea.toFloat(), "LFO", loop);
-    SamplerLook::drawSection(g, m_routingArea.toFloat(), "Routing", butter);
-    SamplerLook::drawSection(g, m_masterArea.toFloat(), "Play", sky);
-    SamplerLook::drawSection(g, m_keysArea.toFloat(), "Keyzones", sky);
-
-    // The output column: no card, as on the case itself
-    g.setFont(SamplerLook::valueFont(12.5f));
-    g.setColour(engraved);
-    g.drawText("Out", m_meter.getBounds().withTop(m_meter.getBottom()).withHeight(18), juce::Justification::centred, false);
+    SamplerLook::drawSection(g, m_sampleArea.toFloat(), "Sample");
+    SamplerLook::drawSection(g, m_zoneArea.toFloat(), "Zone");
+    SamplerLook::drawSection(g, m_filterAreas[0].toFloat(), "Filter 1");
+    SamplerLook::drawSection(g, m_filterAreas[1].toFloat(), "Filter 2");
+    SamplerLook::drawSection(g, m_envArea.toFloat(), "Envelope");
+    SamplerLook::drawSection(g, m_lfoArea.toFloat(), "LFO");
+    SamplerLook::drawSection(g, m_routingArea.toFloat(), "Routing");
+    SamplerLook::drawSection(g, m_masterArea.toFloat(), "Play");
+    SamplerLook::drawSection(g, m_outputArea.toFloat(), "Output");
+    SamplerLook::drawSection(g, m_keysArea.toFloat(), "Keyzones");
 }
 
 void SamplerEditor::applyAccents()
 {
-    for (int k = 0; k < 6; ++k)
-    {
-        SamplerLook::setAccent(*m_filterKnobs[0][(size_t) k], amber);
-        SamplerLook::setAccent(*m_filterKnobs[1][(size_t) k], marker);
-    }
-    SamplerLook::setAccent(*m_filterType[0], amber);
-    SamplerLook::setAccent(*m_filterType[1], marker);
+    // One accent for most things; the envelopes blue, the LFOs teal
     for (int e = 0; e < 3; ++e)
     {
         SamplerLook::setAccent(*m_envViews[(size_t) e], lavender);
@@ -448,141 +418,107 @@ void SamplerEditor::applyAccents()
         for (juce::Component* comp : std::initializer_list<juce::Component*> { c.view.get(), c.shape.get(), c.dest.get(), c.division.get(), c.rate.get(),
                                                                               c.phase.get(), c.amount.get(), c.sync.get(), c.songPos.get(), c.retrigger.get() })
             SamplerLook::setAccent(*comp, loop);
-    for (juce::Component* comp : std::initializer_list<juce::Component*> { &m_routing, &m_drivePosition, &m_balance })
-        SamplerLook::setAccent(*comp, butter);
-    for (auto& m : m_master)
-        SamplerLook::setAccent(*m, sky);
-    SamplerLook::setAccent(m_speedSync, sky);
-    SamplerLook::setHeavy(*m_master[0]);   // the volume: the big dark knob by the meter
     SamplerLook::setAccent(m_seam, loop);
     SamplerLook::setAccent(m_zoneMap, amber);
 }
 
-void SamplerEditor::toggleTheme()
-{
-    palette::setTheme(! palette::dark);
-    saveDarkThemePreference(palette::dark);
-    m_look.applyTheme();
-    applyAccents();   // the colours are the new theme's
-    m_theme.setButtonText(palette::dark ? "Light" : "Dark");
-    sendLookAndFeelChange();
-    m_wave.setZone(selectedZone(), m_selectedZone);
-    repaint();
-}
-
 void SamplerEditor::resized()
 {
-    // One grid: every knob takes the same cell; each card is as big as what it
-    // holds, and the room left over goes to the waveform, the envelope's graph
-    // and the keyzones.
-    constexpr int margin = 16, gap = 12, header = 28, padX = 12, padY = 8;
-    constexpr int cellW = ParamKnob::cellWidth, cellH = ParamKnob::cellHeight;
-    constexpr int choiceH = 38, fieldH = 24, buttonH = 24;
-    auto card = [&](juce::Rectangle<int> area) { return area.withTrimmedTop(header).reduced(padX, padY); };
-
+    // One grid of 16 equal columns across the panel: every knob takes one
+    // column, every section starts and ends on a column, so the knobs line up
+    // from section to section. Extra height goes to the sample and the keyzones.
+    constexpr int margin = 12, header = 22, columns = 16;
+    constexpr int knobRowH = 104, fieldH = 24, buttonH = 24, choiceH = 38;
     auto r = getLocalBounds().reduced(margin, 0);
-    m_barArea = r.removeFromTop(50);
+    m_barArea = r.removeFromTop(40);
     r.removeFromBottom(margin);
 
-    // Heights: what the cards need (the zone grid; the filters' type and two
-    // knob rows; two knob rows below), the keyzones take the rest
-    const int row1H = header + 2 * padY + 6 * fieldH + 8 + buttonH;
-    const int row2H = header + 2 * padY + 24 + 6 + 2 * cellH;
-    const int row3H = header + 2 * padY + 2 * cellH;
-    const int spare = juce::jmax(0, r.getHeight() - (row1H + row2H + row3H + 3 * gap) - 150);
-    auto row1 = r.removeFromTop(row1H + spare / 2);   // the waveform gets half the spare height
-    r.removeFromTop(gap);
-    auto row2 = r.removeFromTop(row2H);
-    r.removeFromTop(gap);
-    auto row3 = r.removeFromTop(row3H);
-    r.removeFromTop(gap);
+    const int colW = r.getWidth() / columns;
+    r = r.withWidth(colW * columns);
+    auto colX = [&](int c) { return r.getX() + c * colW; };
+    auto span = [&](juce::Rectangle<int> row, int from, int count) { return juce::Rectangle<int>(colX(from), row.getY(), colW * count, row.getHeight()); };
+    auto cell = [&](juce::Rectangle<int> section, int column, int rowIndex = 0)   // a knob cell (column of the whole grid)
+    {
+        return juce::Rectangle<int>(colX(column), section.getY() + header + 6 + rowIndex * ParamKnob::cellHeight, colW, ParamKnob::cellHeight);
+    };
+
+    const int zoneH = header + 8 + 6 * fieldH + 6 + buttonH + 8;
+    const int keysMin = header + 8 + 170 + 4 + 60 + 8;
+    const int spare = juce::jmax(0, r.getHeight() - (zoneH + 3 * knobRowH + keysMin));
+    auto rowA = r.removeFromTop(zoneH + spare / 3);
+    auto rowB = r.removeFromTop(knobRowH);
+    auto rowC = r.removeFromTop(knobRowH);
+    auto rowD = r.removeFromTop(knobRowH);
     m_keysArea = r;
 
-    // The case's right edge: the output meter, the volume, the theme switch
-    m_outputArea = row1.getUnion(row3).removeFromRight(118);
-    for (auto* row : { &row1, &row2, &row3 })
-        row->removeFromRight(118 + gap);
+    // Top bar: program box (arrows, name), the file buttons, status
     {
-        auto o = m_outputArea;
-        m_theme.setBounds(o.removeFromBottom(28).withSizeKeepingCentre(84, 28));
-        o.removeFromBottom(8);
-        m_master[0]->setBounds(o.removeFromBottom(cellH).withSizeKeepingCentre(cellW, cellH));
-        o.removeFromBottom(4);
-        m_meter.setBounds(o.withTrimmedBottom(18).withSizeKeepingCentre(76, o.getHeight() - 18));
-    }
-
-    // Top bar: wordmark, program pill (arrows, name), the file buttons, status
-    {
-        auto bar = m_barArea.reduced(0, 9).withTrimmedLeft(330);
-        m_programPill = bar.removeFromLeft(340);
-        auto pill = m_programPill.reduced(5, 3);
-        m_prevProgram.setBounds(pill.removeFromLeft(28));
+        auto bar = m_barArea.reduced(0, 8).withX(colX(3)).withWidth(colW * 13);
+        m_programPill = bar.removeFromLeft(colW * 5);
+        auto pill = m_programPill.reduced(3, 2);
+        m_prevProgram.setBounds(pill.removeFromLeft(24));
         pill.removeFromLeft(2);
-        m_nextProgram.setBounds(pill.removeFromLeft(28));
+        m_nextProgram.setBounds(pill.removeFromLeft(24));
         pill.removeFromLeft(8);
         m_programButton.setBounds(pill);
-        bar.removeFromLeft(gap);
-        for (auto* b : { &m_load, &m_addSamples, &m_clear })
-        {
-            m_load.setButtonText("Load");
-            m_clear.setButtonText("Clear");
-            b->setBounds(bar.removeFromLeft(b == &m_addSamples ? 112 : 72).reduced(0, 1));
-            bar.removeFromLeft(8);
-        }
+        bar.removeFromLeft(10);
+        m_load.setButtonText("Load");
+        m_clear.setButtonText("Clear");
+        m_load.setBounds(bar.removeFromLeft(colW - 10));
+        bar.removeFromLeft(6);
+        m_addSamples.setBounds(bar.removeFromLeft(colW + 30));
+        bar.removeFromLeft(6);
+        m_clear.setBounds(bar.removeFromLeft(colW - 10));
     }
 
-    // Row 1: the sample | its zone (three columns of fields, buttons below)
-    m_zoneArea = row1.removeFromRight(3 * 150 + 2 * padX);
-    row1.removeFromRight(gap);
-    m_sampleArea = row1;
-    m_wave.setBounds(card(m_sampleArea));
+    // A: the sample (10 columns) | the zone (6)
+    m_sampleArea = span(rowA, 0, 10);
+    m_zoneArea = span(rowA, 10, 6);
+    m_wave.setBounds(m_sampleArea.withTrimmedTop(header).reduced(8, 8));
     {
-        auto z = card(m_zoneArea);
+        auto z = m_zoneArea.withTrimmedTop(header).reduced(10, 8);
         auto buttons = z.removeFromBottom(buttonH);
         const int columnW = z.getWidth() / 3;
         for (size_t i = 0; i < m_fields.size(); ++i)
             m_fields[i]->setBounds(z.getX() + (int) (i % 3) * columnW, z.getY() + (int) (i / 3) * fieldH,
                                    columnW - 6, fieldH - 4);
         m_prevZone.setBounds(buttons.removeFromLeft(buttonH));
-        buttons.removeFromLeft(4);
+        buttons.removeFromLeft(3);
         m_nextZone.setBounds(buttons.removeFromLeft(buttonH));
-        buttons.removeFromLeft(10);
-        m_deleteZone.setBounds(buttons.removeFromRight(64));
-        buttons.removeFromRight(10);
-        const int w = (buttons.getWidth() - 3 * 6) / 4;
+        buttons.removeFromLeft(8);
+        m_deleteZone.setBounds(buttons.removeFromRight(58));
+        buttons.removeFromRight(8);
+        const int w = (buttons.getWidth() - 3 * 4) / 4;
         for (auto* b : { &m_findLoop, &m_cutLoop, &m_resetLoop, &m_seam })
         {
             b->setBounds(buttons.removeFromLeft(w));
-            buttons.removeFromLeft(6);
+            buttons.removeFromLeft(4);
         }
     }
 
-    // Row 2: filter 1 | filter 2 (type, then 3 x 2 knobs) | envelope (graph, 3 x 2 knobs)
+    // B: filter 1 | filter 2, each: its type (2 columns) and six knobs
     for (int i = 0; i < 2; ++i)
     {
-        m_filterAreas[(size_t) i] = row2.removeFromLeft(3 * cellW + 2 * padX);
-        row2.removeFromLeft(gap);
-        auto f = card(m_filterAreas[(size_t) i]);
-        m_filterType[(size_t) i]->setBounds(f.removeFromTop(24));
-        f.removeFromTop(6);
+        const int c0 = i * 8;
+        m_filterAreas[(size_t) i] = span(rowB, c0, 8);
+        m_filterType[(size_t) i]->setBounds(span(cell(rowB, c0), c0, 2).reduced(10, 0).withSizeKeepingCentre(colW * 2 - 20, 24));
         for (int k = 0; k < 6; ++k)
-            m_filterKnobs[(size_t) i][(size_t) k]->setBounds(f.getX() + (k % 3) * cellW, f.getY() + (k / 3) * cellH, cellW, cellH);
+            m_filterKnobs[(size_t) i][(size_t) k]->setBounds(cell(rowB, c0 + 2 + k));
     }
-    m_envArea = row2;
+
+    // C: envelope (a small graph, then the knobs) | LFO (graph, knobs, selectors, switches)
+    m_envArea = span(rowC, 0, 8);
     {
-        auto head = m_envArea.withHeight(header).withTrimmedRight(padX).reduced(0, 4);
+        auto head = m_envArea.withHeight(header).withTrimmedRight(6).reduced(0, 3);
         for (int t = 2; t >= 0; --t)
         {
-            m_tabs[(size_t) t].setBounds(head.removeFromRight(64));
-            head.removeFromRight(4);
+            m_tabs[(size_t) t].setBounds(head.removeFromRight(52));
+            head.removeFromRight(3);
         }
-        // The graph across the card, the knobs in one row under it
-        auto e = card(m_envArea);
-        auto knobs = e.removeFromBottom(cellH);
-        e.removeFromBottom(4);
+        const auto graph = span(cell(rowC, 0), 0, 2).reduced(10, 6);
         for (int env = 0; env < 3; ++env)
         {
-            m_envViews[(size_t) env]->setBounds(e);
+            m_envViews[(size_t) env]->setBounds(graph);
             std::vector<juce::Component*> cells;
             for (auto& k : m_envKnobs[(size_t) env])
                 cells.push_back(k.get());
@@ -592,78 +528,63 @@ void SamplerEditor::resized()
                 cells.push_back(&m_positionAmount);
             }
             for (size_t c = 0; c < cells.size(); ++c)
-                cells[c]->setBounds(knobs.getX() + (int) c * cellW, knobs.getY(), cellW, cellH);
+                cells[c]->setBounds(cell(rowC, 2 + (int) c));
         }
     }
-
-    // Row 3: LFO (graph; rate, phase, amount and the switches over shape and
-    // destination) | routing | play (4 x 2)
-    m_masterArea = row3.removeFromRight(4 * cellW + 2 * padX);
-    row3.removeFromRight(gap);
-    m_routingArea = row3.removeFromRight(150 + gap + cellW + 2 * padX);
-    row3.removeFromRight(gap);
-    m_lfoArea = row3;
+    m_lfoArea = span(rowC, 8, 8);
     {
-        auto head = m_lfoArea.withHeight(header).withTrimmedRight(padX).reduced(0, 4);
+        auto head = m_lfoArea.withHeight(header).withTrimmedRight(6).reduced(0, 3);
         for (int t = 4; t >= 3; --t)
         {
-            m_tabs[(size_t) t].setBounds(head.removeFromRight(64));
-            head.removeFromRight(4);
+            m_tabs[(size_t) t].setBounds(head.removeFromRight(52));
+            head.removeFromRight(3);
         }
-        auto l = card(m_lfoArea);
-        constexpr int switchW = 96;
-        auto controls = l.removeFromRight(3 * cellW + switchW);
-        l.removeFromRight(gap);
-        auto top = controls.removeFromTop(cellH);
-        auto bottom = controls;
+        const auto graph = span(cell(rowC, 8), 8, 2).reduced(10, 6);
+        const auto selectors = span(cell(rowC, 13), 13, 2).reduced(6, 0);
+        const auto switches = cell(rowC, 15).reduced(4, 0);
         for (auto& c : m_lfos)
         {
-            c.view->setBounds(l);
-            auto t = top;
-            auto rateCell = t.removeFromLeft(cellW);
-            c.rate->setBounds(rateCell);
-            c.division->setBounds(rateCell.withSizeKeepingCentre(cellW - 6, choiceH));
-            c.phase->setBounds(t.removeFromLeft(cellW));
-            c.amount->setBounds(t.removeFromLeft(cellW));
-            auto sw = t.withSizeKeepingCentre(switchW - 8, 3 * 20 + 2 * 4).withX(t.getX() + 8);
+            c.view->setBounds(graph);
+            c.rate->setBounds(cell(rowC, 10));
+            c.division->setBounds(cell(rowC, 10).withSizeKeepingCentre(colW - 8, choiceH));
+            c.phase->setBounds(cell(rowC, 11));
+            c.amount->setBounds(cell(rowC, 12));
+            auto sel = selectors.withSizeKeepingCentre(selectors.getWidth(), 2 * choiceH);
+            c.shape->setBounds(sel.removeFromTop(choiceH));
+            c.dest->setBounds(sel.removeFromTop(choiceH));
+            auto sw = switches.withSizeKeepingCentre(switches.getWidth(), 3 * 20 + 2 * 3);
             for (auto* b : { c.sync.get(), c.songPos.get(), c.retrigger.get() })
             {
                 b->setBounds(sw.removeFromTop(20));
-                sw.removeFromTop(4);
+                sw.removeFromTop(3);
             }
             c.sync->setButtonText("Sync");
-            c.songPos->setButtonText("Song Pos");
+            c.songPos->setButtonText("Song");
             c.retrigger->setButtonText("Retrig");
-            auto b = bottom.withSizeKeepingCentre(bottom.getWidth(), choiceH);
-            c.shape->setBounds(b.removeFromLeft(2 * cellW).withTrimmedRight(8).withTrimmedLeft(4));
-            c.dest->setBounds(b.withTrimmedRight(4));
         }
-    }
-    {
-        auto f = card(m_routingArea);
-        m_balance.setBounds(f.removeFromRight(cellW).withSizeKeepingCentre(cellW, cellH));
-        f.removeFromRight(gap);
-        auto column = f.withSizeKeepingCentre(f.getWidth(), 2 * choiceH + 10);
-        m_routing.setBounds(column.removeFromTop(choiceH));
-        column.removeFromTop(10);
-        m_drivePosition.setBounds(column.removeFromTop(choiceH));
-    }
-    {
-        // Tune, fine, bend, velocity / glide, voices, speed, tempo sync
-        auto m = card(m_masterArea);
-        for (size_t i = 1; i < m_master.size(); ++i)
-        {
-            const int slot = (int) i - 1;
-            m_master[i]->setBounds(m.getX() + (slot % 4) * cellW, m.getY() + (slot / 4) * cellH, cellW, cellH);
-        }
-        m_speedSync.setButtonText("Sync");
-        m_speedSync.setBounds(juce::Rectangle<int>(m.getX() + 3 * cellW, m.getY() + cellH, cellW, cellH).withSizeKeepingCentre(cellW - 10, 20));
     }
 
-    // Keyzones: the zone map over all 128 keys
+    // D: routing (selectors, balance) | play (volume ... speed, tempo sync) | output
+    m_routingArea = span(rowD, 0, 3);
     {
-        auto k = card(m_keysArea);
-        auto keys = k.removeFromBottom(juce::jlimit(44, 70, (int) ((float) k.getHeight() * 0.5f)));
+        const auto selectors = span(cell(rowD, 0), 0, 2).reduced(10, 0);
+        auto sel = selectors.withSizeKeepingCentre(selectors.getWidth(), 2 * choiceH);
+        m_routing.setBounds(sel.removeFromTop(choiceH));
+        m_drivePosition.setBounds(sel.removeFromTop(choiceH));
+        m_balance.setBounds(cell(rowD, 2));
+    }
+    m_masterArea = span(rowD, 3, 9);
+    for (size_t i = 0; i < m_master.size(); ++i)   // volume, tune, fine, bend, velocity, glide, voices, speed
+        m_master[i]->setBounds(cell(rowD, 3 + (int) i));
+    m_speedSync.setButtonText("Sync");
+    m_speedSync.setBounds(cell(rowD, 11).withSizeKeepingCentre(colW - 8, 20));
+    m_outputArea = span(rowD, 12, 4);
+    m_meter.setBounds(m_outputArea.withTrimmedTop(header).reduced(12, 10));
+
+    // Keyzones: the zone map (key across, velocity up) over all 128 keys
+    {
+        auto k = m_keysArea.withTrimmedTop(header).reduced(8, 8);
+        auto keys = k.removeFromBottom(60);
         m_keyboard.setKeyWidth((float) keys.getWidth() / 75.0f);   // 75 white keys in 0..127
         m_keyboard.setBounds(keys);
         m_keyboard.setLowestVisibleKey(0);

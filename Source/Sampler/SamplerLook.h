@@ -10,9 +10,9 @@
     the Free Software Foundation, either version 3 of the License, or
     (at your option) any later version.
 
-    The look: soft panels on a light grey (or charcoal) case, each section
-    marked with a pastel dot; raised white knobs with a thin coloured arc for
-    the value; soft inset displays; rounded pill buttons and switches.
+    The look: one flat mid-grey panel divided into sections by hairlines, each
+    with a title strip; grey knobs with a thin coloured arc for the value, all
+    the same size on one grid; inset displays and fields; small switches.
 
   ==============================================================================
 */
@@ -31,13 +31,9 @@ namespace palette
     inline juce::Colour amber, amberDim, loop, marker, lavender, sky, butter;   // rose, sage, peach, lavender, slate, butter
     inline bool dark = false;
 
-    /** Light (soft grey) or dark (charcoal), with the same pastel colours. */
+    /** Sets the colours (one theme for now: a mid grey). */
     void setTheme(bool darkTheme);
 }
-
-/** The theme chosen last (a preference shared by every Sampler), and saving it. */
-bool loadDarkThemePreference();
-void saveDarkThemePreference(bool darkTheme);
 
 class SamplerLook : public juce::LookAndFeel_V4
 {

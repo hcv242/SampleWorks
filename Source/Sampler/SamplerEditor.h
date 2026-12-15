@@ -101,14 +101,12 @@ private:
 
     // Output and theme
     LevelMeter m_meter;
-    juce::TextButton m_theme;
 
     // Layout areas (for painting the cards)
     juce::Rectangle<int> m_barArea, m_programPill, m_sampleArea, m_zoneArea, m_keysArea, m_routingArea, m_masterArea, m_outputArea;
     std::array<juce::Rectangle<int>, 2> m_filterAreas;
     juce::Rectangle<int> m_envArea, m_lfoArea;
     void applyAccents();
-    void toggleTheme();
 
     void changeListenerCallback(juce::ChangeBroadcaster*) override { refresh(); }
     void timerCallback() override;

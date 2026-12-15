@@ -683,6 +683,16 @@ void ZoneMap::paint(juce::Graphics& g)
         g.drawText(sampleworks::noteName(key), juce::Rectangle<float>(x + 2.0f, bounds.getBottom() - 12.0f, 30.0f, 10.0f), juce::Justification::left);
     }
 
+    // Velocity guides: 32, 64, 96 (the map is velocity from 1 at the bottom to 127 at the top)
+    for (int vel : { 32, 64, 96 })
+    {
+        const float y = bounds.getY() + bounds.getHeight() * (127.0f - (float) vel) / 127.0f;
+        g.setColour(rule.withAlpha(0.7f));
+        g.drawHorizontalLine((int) y, bounds.getX() + 2.0f, bounds.getRight() - 2.0f);
+        g.setColour(engraved.withAlpha(0.7f));
+        g.drawText("v" + juce::String(vel), juce::Rectangle<float>(bounds.getRight() - 32.0f, y - 11.0f, 28.0f, 10.0f), juce::Justification::right);
+    }
+
     if (m_program != nullptr)
     {
         std::vector<int> sounding;
@@ -698,7 +708,7 @@ void ZoneMap::paint(juce::Graphics& g)
                 const bool selected = i == m_selected;
                 const bool playing = std::find(sounding.begin(), sounding.end(), i) != sounding.end();
                 const auto colour = selected ? amber : loop;
-                g.setColour(colour.withAlpha(playing ? 0.75f : selected ? 0.45f : 0.28f));
+                g.setColour(colour.withAlpha(playing ? 0.6f : selected ? 0.3f : 0.16f));
                 g.fillRoundedRectangle(r, 3.0f);
                 g.setColour(colour.darker(selected ? 0.15f : 0.0f).withAlpha(selected ? 1.0f : 0.7f));
                 g.drawRoundedRectangle(r, 3.0f, selected ? 1.5f : 1.0f);
@@ -935,6 +945,16 @@ void EnvelopeView::paint(juce::Graphics& g)
     g.setFont(SamplerLook::labelFont(8.5f));
     const char* names[] = { "ATK ", "DEC ", "REL " };
     auto line = bounds.reduced(8.0f, 3.0f).removeFromBottom(12.0f);
+    if (bounds.getWidth() < 240.0f)
+    {
+        // Small: only the curve being shaped, while it is
+        if (hot >= 0 && hot < 3)
+        {
+            g.setColour(silk);
+            g.drawText(names[hot] + curveText(m_last[4 + hot]).toUpperCase(), line, juce::Justification::centred, false);
+        }
+        return;
+    }
     const float w = line.getWidth() / 3.0f;
     for (int c = 0; c < 3; ++c)
     {
@@ -1097,44 +1117,52 @@ void LevelMeter::timerCallback()
 
 void LevelMeter::paint(juce::Graphics& g)
 {
+    // Two horizontal bars (L over R), -60..+6 dB, the held peak in dB at the right
     auto r = getLocalBounds().toFloat();
-    auto labels = r.removeFromTop(18.0f);
-    auto names = r.removeFromBottom(16.0f);
     const float floorDb = -60.0f;
-    auto toY = [&](float gain)
+    auto names = r.removeFromLeft(14.0f);
+    auto readouts = r.removeFromRight(58.0f);
+    r.removeFromRight(6.0f);
+    auto toX = [&](float gain)
     {
         const float db = juce::jlimit(floorDb, 6.0f, juce::Decibels::gainToDecibels(gain, floorDb));
-        return r.getBottom() - r.getHeight() * (db - floorDb) / (6.0f - floorDb);
+        return r.getX() + r.getWidth() * (db - floorDb) / (6.0f - floorDb);
     };
-    const float w = r.getWidth() / 2.0f;
+    const float rowH = 9.0f, spacing = 8.0f;
+    const float top = r.getCentreY() - rowH - spacing * 0.5f;
     for (size_t ch = 0; ch < 2; ++ch)
     {
-        const float cx = r.getX() + w * ((float) ch + 0.5f);
-        const auto bar = juce::Rectangle<float>(cx - 2.0f, r.getY(), 4.0f, r.getHeight());
-        g.setColour(track);
+        const auto bar = juce::Rectangle<float>(r.getX(), top + (float) ch * (rowH + spacing), r.getWidth(), rowH);
+        g.setColour(lcd);
         g.fillRoundedRectangle(bar, 2.0f);
-        const float y = toY(m_level[ch]);
-        g.setColour(m_level[ch] > 1.0f ? amber : palette::dark ? silk.withAlpha(0.8f) : silk);
-        g.fillRoundedRectangle(bar.withTop(y), 2.0f);
-        // The held peak: a short bar
+        const float x = toX(m_level[ch]);
+        const float zeroX = toX(1.0f);
+        g.setColour(sky);
+        g.fillRoundedRectangle(bar.withRight(juce::jmin(x, zeroX)), 2.0f);
+        if (x > zeroX)
+        {
+            g.setColour(marker);
+            g.fillRect(bar.withLeft(zeroX).withRight(x));
+        }
         if (m_held[ch] > 0.0f)
         {
-            g.setColour(m_held[ch] > 1.0f ? amber : silk);
-            g.fillRoundedRectangle(juce::Rectangle<float>(cx - 9.0f, toY(m_held[ch]) - 1.5f, 18.0f, 3.0f), 1.5f);
+            g.setColour(m_held[ch] > 1.0f ? marker : silk);
+            g.fillRect(juce::Rectangle<float>(toX(m_held[ch]) - 1.0f, bar.getY(), 2.0f, rowH));
         }
-        g.setFont(SamplerLook::valueFont(11.0f));
+        g.setFont(SamplerLook::valueFont(10.5f));
+        g.setColour(engraved);
+        g.drawText(ch == 0 ? "L" : "R", names.withY(bar.getY() - 2.0f).withHeight(rowH + 4.0f), juce::Justification::centredLeft, false);
         g.setColour(silk);
         const float db = juce::Decibels::gainToDecibels(m_held[ch], -100.0f);
-        g.drawText(m_held[ch] <= 0.0f ? juce::String::fromUTF8("\xe2\x80\x94") : juce::String(db, 1) + "dB",
-                   labels.withX(cx - w * 0.5f).withWidth(w), juce::Justification::centred, false);
-        g.setColour(engraved);
-        g.drawText(ch == 0 ? "L" : "R", names.withX(cx - w * 0.5f).withWidth(w), juce::Justification::centred, false);
+        g.drawText(m_held[ch] <= 0.0f ? juce::String("-inf") : juce::String(db, 1) + " dB",
+                   readouts.withY(bar.getY() - 3.0f).withHeight(rowH + 6.0f), juce::Justification::centredRight, false);
     }
-    // dB marks between the bars
+    // The scale under the bars
     g.setFont(SamplerLook::valueFont(9.0f));
     g.setColour(engraved.withAlpha(0.8f));
-    for (float db : { 0.0f, -12.0f, -24.0f, -48.0f })
-        g.drawText(juce::String((int) db), juce::Rectangle<float>(r.getCentreX() - 12.0f, toY(juce::Decibels::decibelsToGain(db)) - 6.0f, 24.0f, 12.0f),
+    const float scaleY = top + 2.0f * rowH + spacing + 3.0f;
+    for (float db : { -48.0f, -24.0f, -12.0f, -6.0f, 0.0f })
+        g.drawText(juce::String((int) db), juce::Rectangle<float>(toX(juce::Decibels::decibelsToGain(db)) - 14.0f, scaleY, 28.0f, 11.0f),
                    juce::Justification::centred, false);
 }
 

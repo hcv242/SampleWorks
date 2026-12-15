@@ -267,8 +267,8 @@ SampleWorks also builds **Sampler**, a multisampler plugin (VST3). Everything is
   (1/64 to 16 bars), whose phase can lock to the song position.
 
 Every knob shows its value in its units (Hz with the note for frequencies) and takes typed
-values; every parameter, the filter types included, can be automated. The panel comes in a
-light and a dark theme (the switch under the output meter; it applies to every Sampler).
+values; every parameter, the filter types included, can be automated. The panel is
+laid out on one grid, so the knobs line up from section to section.
 On a Mac a build
 installs it in ~/Library/Audio/Plug-Ins/VST3.
 

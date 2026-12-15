@@ -20,56 +20,22 @@ namespace sampler
 
 using namespace palette;
 
-void palette::setTheme(bool darkTheme)
+void palette::setTheme(bool)
 {
-    dark = darkTheme;
-    if (! darkTheme)
-    {
-        chassis = juce::Colour(0xffdcdcdf); panel = juce::Colour(0xffe9e9eb); panelEdge = juce::Colour(0xffcfcfd4);
-        rule = juce::Colour(0xffd3d3d8); engraved = juce::Colour(0xff8d8d94); silk = juce::Colour(0xff55555d);
-        lcd = juce::Colour(0xffdfdfe3); lcdEdge = juce::Colour(0xffcbcbd1); field = juce::Colour(0xfff7f7f8);
-        track = juce::Colour(0xffcdcdd3); shadow = juce::Colour(0xff70707e);
-        amber = juce::Colour(0xffd98c99); amberDim = juce::Colour(0xfff1d3d8); loop = juce::Colour(0xff86be8c);
-        marker = juce::Colour(0xffe7a56d); lavender = juce::Colour(0xff9d94c6); sky = juce::Colour(0xff86a5bd);
-        butter = juce::Colour(0xffe0c36a);
-    }
-    else
-    {
-        chassis = juce::Colour(0xff1d1d21); panel = juce::Colour(0xff28282d); panelEdge = juce::Colour(0xff3a3a41);
-        rule = juce::Colour(0xff35353c); engraved = juce::Colour(0xff8e8e98); silk = juce::Colour(0xffdedee4);
-        lcd = juce::Colour(0xff202024); lcdEdge = juce::Colour(0xff38383f); field = juce::Colour(0xff3a3a42);
-        track = juce::Colour(0xff46464e); shadow = juce::Colour(0xff000000);
-        amber = juce::Colour(0xffe59ba7); amberDim = juce::Colour(0xff5a4047); loop = juce::Colour(0xff90cd97);
-        marker = juce::Colour(0xffedb07c); lavender = juce::Colour(0xffaaa1d6); sky = juce::Colour(0xff93b1c9);
-        butter = juce::Colour(0xffe6cc7c);
-    }
-}
-
-namespace
-{
-    std::unique_ptr<juce::PropertiesFile> openPreferences()
-    {
-        juce::PropertiesFile::Options o;
-        o.applicationName = "Sampler";
-        o.folderName = "SampleWorks";
-        o.filenameSuffix = ".settings";
-        o.osxLibrarySubFolder = "Application Support";
-        return std::make_unique<juce::PropertiesFile>(o);
-    }
-}
-
-bool loadDarkThemePreference() { return openPreferences()->getBoolValue("darkTheme", false); }
-
-void saveDarkThemePreference(bool darkTheme)
-{
-    auto prefs = openPreferences();
-    prefs->setValue("darkTheme", darkTheme);
-    prefs->saveIfNeeded();
+    // One theme for now: a mid grey (neither white nor black), muted colours
+    dark = true;
+    chassis = juce::Colour(0xff3b3e44); panel = juce::Colour(0xff484b52); panelEdge = juce::Colour(0xff35383d);
+    rule = juce::Colour(0xff50545b); engraved = juce::Colour(0xffa6aab2); silk = juce::Colour(0xffe9e9eb);
+    lcd = juce::Colour(0xff33363b); lcdEdge = juce::Colour(0xff2b2d32); field = juce::Colour(0xff3c3f45);
+    track = juce::Colour(0xff35373c); shadow = juce::Colour(0xff1b1c1f);
+    amber = juce::Colour(0xffe2ad5e); amberDim = juce::Colour(0xff655642); loop = juce::Colour(0xff62b7a5);
+    marker = juce::Colour(0xffdd876b); lavender = juce::Colour(0xff8eaadc); sky = juce::Colour(0xff9fb4c9);
+    butter = juce::Colour(0xffd6c172);
 }
 
 SamplerLook::SamplerLook()
 {
-    static const bool themeLoaded = [] { palette::setTheme(loadDarkThemePreference()); return true; }();
+    static const bool themeLoaded = [] { palette::setTheme(true); return true; }();
     juce::ignoreUnused(themeLoaded);
     applyTheme();
 }
@@ -150,44 +116,31 @@ void SamplerLook::drawLcd(juce::Graphics& g, juce::Rectangle<float> area)
 
 void SamplerLook::drawField(juce::Graphics& g, juce::Rectangle<float> area, bool enabled)
 {
-    const float radius = juce::jmin(7.0f, area.getHeight() * 0.5f);
-    g.setColour(shadow.withAlpha(0.18f));
-    g.fillRoundedRectangle(area.translated(0.0f, 1.0f), radius);
+    const float radius = 3.0f;
     g.setColour(enabled ? field : field.interpolatedWith(panel, 0.6f));
     g.fillRoundedRectangle(area, radius);
     g.setColour(panelEdge);
     g.drawRoundedRectangle(area.reduced(0.5f), radius, 1.0f);
 }
 
-void SamplerLook::drawSection(juce::Graphics& g, juce::Rectangle<float> area, const juce::String& title, juce::Colour accent)
+void SamplerLook::drawSection(juce::Graphics& g, juce::Rectangle<float> area, const juce::String& title, juce::Colour)
 {
-    // A raised card: a soft shadow under it, a lighter top edge
-    for (int i = 3; i >= 1; --i)
-    {
-        g.setColour(shadow.withAlpha(dark ? 0.16f : 0.06f));
-        g.fillRoundedRectangle(area.translated(0.0f, (float) i * 1.5f).expanded((float) i * 0.5f), 7.0f);
-    }
+    // Flat: the panel, a slightly darker title strip, hairlines where sections meet
     g.setColour(panel);
-    g.fillRoundedRectangle(area, 6.0f);
-    g.setColour(dark ? juce::Colours::white.withAlpha(0.05f) : juce::Colours::white.withAlpha(0.8f));
-    g.drawRoundedRectangle(area.reduced(0.5f), 6.0f, 1.0f);
-
+    g.fillRect(area);
     if (title.isNotEmpty())
     {
-        auto header = area.removeFromTop(28.0f);
-        g.setColour(rule);
-        g.fillRect(header.getX() + 1.0f, header.getBottom() - 1.0f, header.getWidth() - 2.0f, 1.0f);
-        auto line = header.reduced(12.0f, 0.0f);
-        const auto dot = line.removeFromLeft(11.0f).withSizeKeepingCentre(11.0f, 11.0f);
-        g.setColour(shadow.withAlpha(0.25f));
-        g.fillEllipse(dot.translated(0.0f, 0.8f));
-        g.setColour(accent);
-        g.fillEllipse(dot);
-        line.removeFromLeft(9.0f);
-        g.setFont(juce::Font(juce::FontOptions(14.5f)).withExtraKerningFactor(0.06f));
-        g.setColour(silk);
-        g.drawText(title.toUpperCase(), line, juce::Justification::centredLeft, false);
+        auto header = area.withHeight(22.0f);
+        g.setColour(panel.darker(0.12f));
+        g.fillRect(header);
+        g.setColour(panelEdge);
+        g.fillRect(header.withY(header.getBottom() - 1.0f).withHeight(1.0f));
+        g.setFont(juce::Font(juce::FontOptions(11.0f, juce::Font::bold)).withExtraKerningFactor(0.1f));
+        g.setColour(engraved);
+        g.drawText(title.toUpperCase(), header.reduced(10.0f, 0.0f), juce::Justification::centredLeft, false);
     }
+    g.setColour(panelEdge);
+    g.drawRect(area, 1.0f);
 }
 
 void SamplerLook::drawRotarySlider(juce::Graphics& g, int x, int y, int width, int height, float pos,
@@ -316,7 +269,7 @@ void SamplerLook::drawButtonBackground(juce::Graphics& g, juce::Button& button, 
 {
     // A pill: white, or filled with its colour when on
     auto r = button.getLocalBounds().toFloat().reduced(0.5f);
-    const float radius = r.getHeight() * 0.5f;
+    const float radius = 3.0f;
     const auto accent = accentOf(button);
     if (button.getToggleState())
     {
@@ -329,7 +282,7 @@ void SamplerLook::drawButtonBackground(juce::Graphics& g, juce::Button& button, 
         g.setColour(shadow.withAlpha(0.18f));
         g.fillRoundedRectangle(r.translated(0.0f, 1.0f), radius);
     }
-    g.setColour(down ? track : highlighted ? field.interpolatedWith(accent, 0.12f) : field);
+    g.setColour(down ? track : highlighted ? panel.brighter(0.12f) : panel.brighter(0.06f));
     g.fillRoundedRectangle(r, radius);
     g.setColour(highlighted ? accent.withAlpha(0.6f) : panelEdge);
     g.drawRoundedRectangle(r.reduced(0.5f), radius, 1.0f);
@@ -338,7 +291,7 @@ void SamplerLook::drawButtonBackground(juce::Graphics& g, juce::Button& button, 
 void SamplerLook::drawButtonText(juce::Graphics& g, juce::TextButton& button, bool, bool)
 {
     g.setFont(valueFont(12.0f));
-    g.setColour(! button.isEnabled() ? engraved.withAlpha(0.5f) : button.getToggleState() && ! palette::dark ? juce::Colours::white : silk);
+    g.setColour(! button.isEnabled() ? engraved.withAlpha(0.5f) : button.getToggleState() ? juce::Colour(0xff26282c) : silk);
     g.drawFittedText(button.getButtonText(), button.getLocalBounds().reduced(6, 0), juce::Justification::centred, 1, 0.8f);
 }
 
