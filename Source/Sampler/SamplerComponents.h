@@ -37,6 +37,10 @@ public:
     ParamKnob(juce::AudioProcessorValueTreeState& state, const juce::String& paramId, const juce::String& label, bool bipolar = false);
     ~ParamKnob() override;
 
+    /** Every knob is the same size: the dial, and the cell a knob takes in a grid
+        (the dial, its name and its value). */
+    static constexpr int dial = 44, cellWidth = 78, cellHeight = 72;
+
     void setLabel(const juce::String& label) { m_label = label; repaint(); }
     void refreshValue() { repaint(); }
 

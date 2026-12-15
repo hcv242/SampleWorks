@@ -61,11 +61,13 @@ ParamKnob::~ParamKnob() { m_slider.removeListener(this); }
 
 void ParamKnob::resized()
 {
-    auto r = getLocalBounds();
-    m_valueArea = r.removeFromBottom(14);
-    m_labelArea = r.removeFromBottom(15);
-    const int size = juce::jmin(r.getWidth(), r.getHeight());
-    m_slider.setBounds(r.withSizeKeepingCentre(size, size));
+    // The same block whatever the bounds: the dial, its name, its value (centred)
+    const int blockH = dial + 1 + 14 + 13;
+    auto r = getLocalBounds().withSizeKeepingCentre(getWidth(), blockH);
+    m_slider.setBounds(r.removeFromTop(dial).withSizeKeepingCentre(dial, dial));
+    r.removeFromTop(1);
+    m_labelArea = r.removeFromTop(14);
+    m_valueArea = r.removeFromTop(13);
 }
 
 void ParamKnob::paint(juce::Graphics& g)
@@ -73,7 +75,7 @@ void ParamKnob::paint(juce::Graphics& g)
     auto r = getLocalBounds().toFloat();
     juce::ignoreUnused(r);
     g.setColour(isEnabled() ? silk : engraved.withAlpha(0.5f));
-    g.setFont(SamplerLook::valueFont(12.5f));
+    g.setFont(SamplerLook::valueFont(12.0f));
     g.drawFittedText(m_label, m_labelArea, juce::Justification::centred, 1, 0.7f);
     const auto window = m_valueArea.toFloat().reduced(1.0f, 0.0f);
     if (m_param != nullptr && m_editor == nullptr)
