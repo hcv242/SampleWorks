@@ -24,7 +24,7 @@ using namespace palette;
 
 namespace
 {
-    constexpr int kWidth = 1180, kHeight = 800;
+    constexpr int kWidth = 1280, kHeight = 880;
     const juce::String minus = juce::String::fromUTF8("\xe2\x88\x92");
 
     juce::String signedNumber(double v, int decimals, const juce::String& unit)
@@ -45,7 +45,8 @@ SamplerEditor::SamplerEditor(SamplerProcessor& p)
       m_balance(p.getParameters(), id::balance, "Balance", true),
       m_pitchAmount(p.getParameters(), id::pitchEnvPitch, "To Pitch", true),
       m_positionAmount(p.getParameters(), id::pitchEnvPosition, "To Position", true),
-      m_speedSync(p.getParameters(), id::speedSync, "Sync to Tempo")
+      m_speedSync(p.getParameters(), id::speedSync, "Sync to Tempo"),
+      m_meter(p.outputPeak)
 {
     setLookAndFeel(&m_look);
     auto& state = p.getParameters();
@@ -255,7 +256,7 @@ SamplerEditor::SamplerEditor(SamplerProcessor& p)
                                        { "KeyTrack", "Key Track" }, { "EnvAmount", "Env" }, { "Shape", "Shape" } };
     for (int f = 0; f < 2; ++f)
     {
-        m_filterType[(size_t) f] = std::make_unique<ParamChoice>(state, id::filter(f, "Type"), "Filter " + juce::String(f + 1));
+        m_filterType[(size_t) f] = std::make_unique<ParamChoice>(state, id::filter(f, "Type"), juce::String());
         addAndMakeVisible(*m_filterType[(size_t) f]);
         for (int k = 0; k < 6; ++k)
         {
@@ -268,7 +269,7 @@ SamplerEditor::SamplerEditor(SamplerProcessor& p)
     addAndMakeVisible(m_balance);
 
     // Modulation
-    const char* tabNames[] = { "Amp Env", "Filter Env", "Pitch Env", "LFO 1", "LFO 2" };
+    const char* tabNames[] = { "Amp", "Filter", "Pitch", "LFO 1", "LFO 2" };
     for (int t = 0; t < 5; ++t)
     {
         m_tabs[(size_t) t].setButtonText(tabNames[t]);
@@ -319,12 +320,27 @@ SamplerEditor::SamplerEditor(SamplerProcessor& p)
     }
     addAndMakeVisible(m_speedSync);
 
+    addAndMakeVisible(m_meter);
+    m_meter.setTooltip("Output level (click to clear the peaks)");
+    addAndMakeVisible(m_theme);
+    m_theme.setTooltip("Light or dark theme (for every Sampler)");
+    m_theme.onClick = [this] { toggleTheme(); };
+    m_theme.setButtonText(palette::dark ? "Light" : "Dark");
+    m_prevProgram.setButtonText(juce::String::fromUTF8("\xe2\x80\xb9"));
+    m_nextProgram.setButtonText(juce::String::fromUTF8("\xe2\x80\xba"));
+    m_prevZone.setButtonText(juce::String::fromUTF8("\xe2\x80\xb9"));
+    m_nextZone.setButtonText(juce::String::fromUTF8("\xe2\x80\xba"));
+    for (auto& t : m_tabs)
+        t.setClickingTogglesState(false);
+    applyAccents();
+
     m_processor.addChangeListener(this);
     setSize(kWidth, kHeight);
     setResizable(true, true);
-    setResizeLimits(980, 700, 1800, 1200);
+    setResizeLimits(1100, 780, 1900, 1300);
     getConstrainer()->setFixedAspectRatio(0.0);
     showTab(AmpTab);
+    showTab(Lfo1Tab);
     refresh();
     startTimerHz(15);
 }
@@ -348,92 +364,204 @@ void SamplerEditor::paint(juce::Graphics& g)
 {
     g.fillAll(chassis);
 
-    // Program bar: the wordmark, cut into the panel
-    g.setColour(juce::Colour(0xff141311));
-    g.fillRect(m_barArea);
-    g.setColour(juce::Colours::black.withAlpha(0.6f));
-    g.drawHorizontalLine(m_barArea.getBottom() - 1, 0.0f, (float) getWidth());
-    const auto mark = m_barArea.withWidth(150).reduced(14, 0).toFloat();
-    g.setFont(SamplerLook::labelFont(17.0f).withExtraKerningFactor(0.3f));
-    g.setColour(silk);
-    g.drawText("SAMPLER", mark, juce::Justification::centredLeft);
-    g.setColour(amber);
-    g.fillRect(mark.getX(), mark.getCentreY() + 10.0f, 22.0f, 2.0f);
+    // The wordmark: spaced capitals and a small wave
+    {
+        auto mark = m_barArea.withWidth(330).reduced(8, 0).toFloat();
+        g.setFont(juce::Font(juce::FontOptions(24.0f)).withExtraKerningFactor(0.32f));
+        g.setColour(silk.withAlpha(0.85f));
+        const float textW = juce::GlyphArrangement::getStringWidth(g.getCurrentFont(), "SAMPLER");
+        g.drawText("SAMPLER", mark, juce::Justification::centredLeft, false);
+        const float x0 = mark.getX() + textW + 4.0f, cy = mark.getCentreY() + 2.0f;
+        juce::Path wave;
+        wave.startNewSubPath(x0, cy);
+        wave.lineTo(x0 + 6.0f, cy);
+        wave.lineTo(x0 + 9.0f, cy + 6.0f);
+        wave.lineTo(x0 + 13.0f, cy - 9.0f);
+        wave.lineTo(x0 + 17.0f, cy + 3.0f);
+        wave.lineTo(x0 + 26.0f, cy + 3.0f);
+        g.strokePath(wave, juce::PathStrokeType(1.4f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        g.setFont(SamplerLook::valueFont(12.0f));
+        g.setColour(engraved);
+        g.drawText("SampleWorks", mark.withTrimmedLeft(textW + 34.0f), juce::Justification::centredLeft, false);
+    }
 
-    SamplerLook::drawSection(g, m_sampleArea.toFloat(), "Sample");
-    SamplerLook::drawSection(g, m_zoneArea.toFloat(), "Zone");
-    SamplerLook::drawSection(g, m_keysArea.toFloat(), "Keyzones");
-    SamplerLook::drawSection(g, m_filterArea.toFloat(), "Filters");
-    SamplerLook::drawSection(g, m_modArea.toFloat(), "Modulation");
-    SamplerLook::drawSection(g, m_masterArea.toFloat(), "Master");
+    // The program pill (its arrows and name are buttons over it)
+    {
+        const auto pill = m_programPill.toFloat();
+        g.setColour(shadow.withAlpha(palette::dark ? 0.35f : 0.12f));
+        g.fillRoundedRectangle(pill.translated(0.0f, 1.0f), pill.getHeight() * 0.5f);
+        g.setColour(lcd);
+        g.fillRoundedRectangle(pill, pill.getHeight() * 0.5f);
+        g.setColour(rule);
+        g.drawVerticalLine(m_programButton.getX() - 2, pill.getY() + 6.0f, pill.getBottom() - 6.0f);
+    }
 
-    // Status: loading, messages
-    const auto status = m_barArea.withTrimmedLeft(m_barArea.getWidth() - 330).reduced(10, 9).toFloat();
-    SamplerLook::drawLcd(g, status);
-    g.setFont(SamplerLook::valueFont(11.5f));
-    g.setColour(amber);
-    juce::String text = m_processor.isLoading()
-        ? "LOADING " + juce::String(juce::roundToInt(m_processor.getLoadProgress() * 100.0f)) + " %"
-        : m_message;
-    if (text.isEmpty() && m_program != nullptr)
-        text = juce::String((int) m_program->zones.size()) + " ZONES";
-    g.drawFittedText(text, status.reduced(6.0f, 0.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.8f);
+    // Status: loading, messages, the number of zones
+    {
+        juce::String text = m_processor.isLoading()
+            ? "Loading " + juce::String(juce::roundToInt(m_processor.getLoadProgress() * 100.0f)) + " %"
+            : m_message;
+        if (text.isEmpty() && m_program != nullptr)
+            text = juce::String((int) m_program->zones.size()) + ((int) m_program->zones.size() == 1 ? " zone" : " zones");
+        g.setFont(SamplerLook::valueFont(12.5f));
+        g.setColour(engraved);
+        const auto status = m_barArea.withLeft(m_clear.getRight() + 16).withRight(m_outputArea.getX() - 8);
+        g.drawFittedText(text, status, juce::Justification::centredRight, 1, 0.8f);
+    }
+
+    SamplerLook::drawSection(g, m_sampleArea.toFloat(), "Sample", amber);
+    SamplerLook::drawSection(g, m_zoneArea.toFloat(), "Zone", marker);
+    SamplerLook::drawSection(g, m_filterAreas[0].toFloat(), "Filter 1", amber);
+    SamplerLook::drawSection(g, m_filterAreas[1].toFloat(), "Filter 2", marker);
+    SamplerLook::drawSection(g, m_envArea.toFloat(), "Envelope", lavender);
+    SamplerLook::drawSection(g, m_lfoArea.toFloat(), "LFO", loop);
+    SamplerLook::drawSection(g, m_routingArea.toFloat(), "Routing", butter);
+    SamplerLook::drawSection(g, m_masterArea.toFloat(), "Play", sky);
+    SamplerLook::drawSection(g, m_keysArea.toFloat(), "Keyzones", sky);
+
+    // The output column: no card, as on the case itself
+    g.setFont(SamplerLook::valueFont(12.5f));
+    g.setColour(engraved);
+    g.drawText("Out", m_meter.getBounds().withTop(m_meter.getBottom()).withHeight(18), juce::Justification::centred, false);
+}
+
+void SamplerEditor::applyAccents()
+{
+    for (int k = 0; k < 6; ++k)
+    {
+        SamplerLook::setAccent(*m_filterKnobs[0][(size_t) k], amber);
+        SamplerLook::setAccent(*m_filterKnobs[1][(size_t) k], marker);
+    }
+    SamplerLook::setAccent(*m_filterType[0], amber);
+    SamplerLook::setAccent(*m_filterType[1], marker);
+    for (int e = 0; e < 3; ++e)
+    {
+        SamplerLook::setAccent(*m_envViews[(size_t) e], lavender);
+        for (auto& k : m_envKnobs[(size_t) e])
+            SamplerLook::setAccent(*k, lavender);
+    }
+    SamplerLook::setAccent(m_pitchAmount, lavender);
+    SamplerLook::setAccent(m_positionAmount, lavender);
+    for (int t = 0; t < 5; ++t)
+        SamplerLook::setAccent(m_tabs[(size_t) t], t < 3 ? lavender : loop);
+    for (auto& c : m_lfos)
+        for (juce::Component* comp : std::initializer_list<juce::Component*> { c.view.get(), c.shape.get(), c.dest.get(), c.division.get(), c.rate.get(),
+                                                                              c.phase.get(), c.amount.get(), c.sync.get(), c.songPos.get(), c.retrigger.get() })
+            SamplerLook::setAccent(*comp, loop);
+    for (juce::Component* comp : std::initializer_list<juce::Component*> { &m_routing, &m_drivePosition, &m_balance })
+        SamplerLook::setAccent(*comp, butter);
+    for (auto& m : m_master)
+        SamplerLook::setAccent(*m, sky);
+    SamplerLook::setAccent(m_speedSync, sky);
+    SamplerLook::setHeavy(*m_master[0]);   // the volume: the big dark knob by the meter
+    SamplerLook::setAccent(m_seam, loop);
+    SamplerLook::setAccent(m_zoneMap, amber);
+}
+
+void SamplerEditor::toggleTheme()
+{
+    palette::setTheme(! palette::dark);
+    saveDarkThemePreference(palette::dark);
+    m_look.applyTheme();
+    applyAccents();   // the colours are the new theme's
+    m_theme.setButtonText(palette::dark ? "Light" : "Dark");
+    sendLookAndFeelChange();
+    m_wave.setZone(selectedZone(), m_selectedZone);
+    repaint();
 }
 
 void SamplerEditor::resized()
 {
-    auto r = getLocalBounds();
-    m_barArea = r.removeFromTop(46);
+    constexpr int gap = 12, pad = 10, header = 28;
+    auto r = getLocalBounds().reduced(16, 0);
+    m_barArea = r.removeFromTop(60);
+    r.removeFromBottom(16);
+
+    // Rows: the sample and its zone; the filters and envelopes; the LFOs,
+    // routing and play settings; the keyzones over the keyboard (full width)
+    const int total = r.getHeight() - 3 * gap;
+    m_keysArea = r.removeFromBottom((int) ((float) total * 0.2f));
+    r.removeFromBottom(gap);
+
+    // The case's right edge: the output meter over the volume, the theme switch
+    m_outputArea = r.removeFromRight(118);
+    r.removeFromRight(gap);
     {
-        auto bar = m_barArea.reduced(10, 9);
-        bar.removeFromLeft(140);
-        m_prevProgram.setBounds(bar.removeFromLeft(28));
-        bar.removeFromLeft(2);
-        m_programButton.setBounds(bar.removeFromLeft(260));
-        bar.removeFromLeft(2);
-        m_nextProgram.setBounds(bar.removeFromLeft(28));
-        bar.removeFromLeft(14);
-        m_load.setBounds(bar.removeFromLeft(72));
-        bar.removeFromLeft(6);
-        m_addSamples.setBounds(bar.removeFromLeft(110));
-        bar.removeFromLeft(6);
-        m_clear.setBounds(bar.removeFromLeft(64));
+        auto o = m_outputArea.withTrimmedTop(4);
+        m_theme.setBounds(o.removeFromBottom(30).withSizeKeepingCentre(84, 30));
+        o.removeFromBottom(14);
+        m_master[0]->setBounds(o.removeFromBottom(112).withSizeKeepingCentre(100, 112));
+        o.removeFromBottom(4);
+        m_meter.setBounds(o.withTrimmedBottom(18).withSizeKeepingCentre(76, o.getHeight() - 18));
     }
 
-    // As on a hardware-style sampler: the sample on top, the synth sections
-    // across the middle, the keyzones over the keyboard at the bottom
-    r.reduce(6, 4);
-    m_keysArea = r.removeFromBottom(juce::jmax(140, (int) ((float) r.getHeight() * 0.2f)));
-    r.removeFromBottom(4);
-    auto bottom = r.removeFromBottom(juce::jmax(300, (int) ((float) r.getHeight() * 0.53f)));
-    r.removeFromBottom(4);
-    m_zoneArea = r.removeFromRight(330);
-    r.removeFromRight(4);
-    m_sampleArea = r;
+    // Top bar: program pill (arrows, name), the file buttons beside it
+    {
+        auto bar = m_barArea.reduced(0, 13).withTrimmedLeft(340);
+        m_programPill = bar.removeFromLeft(340);
+        auto pill = m_programPill.reduced(6, 3);
+        m_prevProgram.setBounds(pill.removeFromLeft(28));
+        pill.removeFromLeft(2);
+        m_nextProgram.setBounds(pill.removeFromLeft(28));
+        pill.removeFromLeft(8);
+        m_programButton.setBounds(pill);
+        bar.removeFromLeft(12);
+        m_load.setBounds(bar.removeFromLeft(70));
+        bar.removeFromLeft(8);
+        m_addSamples.setBounds(bar.removeFromLeft(112));
+        bar.removeFromLeft(8);
+        m_clear.setBounds(bar.removeFromLeft(66));
+    }
+
+    auto row1 = r.removeFromTop((int) ((float) total * 0.29f));
+    r.removeFromTop(gap);
+    auto row2 = r.removeFromTop((int) ((float) total * 0.28f));
+    r.removeFromTop(gap);
+    auto row3 = r;
+
+    m_zoneArea = row1.removeFromRight(juce::jmax(450, (int) ((float) row1.getWidth() * 0.41f)));
+    row1.removeFromRight(gap);
+    m_sampleArea = row1;
+
+    const int filterW = (int) ((float) row2.getWidth() * 0.27f);
+    m_filterAreas[0] = row2.removeFromLeft(filterW);
+    row2.removeFromLeft(gap);
+    m_filterAreas[1] = row2.removeFromLeft(filterW);
+    row2.removeFromLeft(gap);
+    m_envArea = row2;
+
+    m_lfoArea = row3.removeFromLeft((int) ((float) row3.getWidth() * 0.5f));
+    row3.removeFromLeft(gap);
+    m_routingArea = row3.removeFromLeft(190);
+    row3.removeFromLeft(gap);
+    m_masterArea = row3;
 
     // Sample
-    m_wave.setBounds(m_sampleArea.withTrimmedTop(20).reduced(8, 6));
-
-    // Zone fields: a grid of read-outs, the zone and loop buttons below
     {
-        auto z = m_zoneArea.withTrimmedTop(20).reduced(8, 4);
-        auto buttons = z.removeFromBottom(24);
-        m_prevZone.setBounds(buttons.removeFromLeft(24));
-        buttons.removeFromLeft(2);
-        m_nextZone.setBounds(buttons.removeFromLeft(24));
-        buttons.removeFromLeft(6);
-        m_deleteZone.setBounds(buttons.removeFromRight(52));
-        buttons.removeFromRight(6);
+        auto s = m_sampleArea.withTrimmedTop(header).reduced(pad, 8);
+        m_wave.setBounds(s);
+    }
+
+    // Zone: the fields in a grid, the zone and loop buttons below
+    {
+        auto z = m_zoneArea.withTrimmedTop(header).reduced(pad, 8);
+        auto buttons = z.removeFromBottom(26);
+        m_prevZone.setBounds(buttons.removeFromLeft(26));
+        buttons.removeFromLeft(4);
+        m_nextZone.setBounds(buttons.removeFromLeft(26));
+        buttons.removeFromLeft(8);
+        m_deleteZone.setBounds(buttons.removeFromRight(60));
+        buttons.removeFromRight(8);
         const int w = buttons.getWidth() / 4;
-        m_findLoop.setBounds(buttons.removeFromLeft(w + 20).reduced(1, 0));
-        m_cutLoop.setBounds(buttons.removeFromLeft(w - 8).reduced(1, 0));
-        m_resetLoop.setBounds(buttons.removeFromLeft(w - 4).reduced(1, 0));
-        m_seam.setBounds(buttons.reduced(1, 0));
-        z.removeFromBottom(6);
-        const int columns = 4;
+        m_findLoop.setBounds(buttons.removeFromLeft(w + 18).reduced(2, 0));
+        m_cutLoop.setBounds(buttons.removeFromLeft(w - 8).reduced(2, 0));
+        m_resetLoop.setBounds(buttons.removeFromLeft(w - 4).reduced(2, 0));
+        m_seam.setBounds(buttons.reduced(2, 0));
+        z.removeFromBottom(8);
+        const int columns = 3;
         const int rows = ((int) m_fields.size() + columns - 1) / columns;
         const int cellW = z.getWidth() / columns;
-        const int cellH = juce::jmin(36, z.getHeight() / rows);
+        const int cellH = juce::jmin(30, z.getHeight() / rows);
         for (size_t i = 0; i < m_fields.size(); ++i)
         {
             const int col = (int) i % columns, row = (int) i / columns;
@@ -441,122 +569,148 @@ void SamplerEditor::resized()
         }
     }
 
-    // Keys: the zone map over a keyboard of all 128 keys
+    // Filters: the type, then the six knobs in two rows
+    for (int i = 0; i < 2; ++i)
     {
-        auto k = m_keysArea.withTrimmedTop(20).reduced(8, 4);
-        auto keys = k.removeFromBottom(juce::jmax(44, (int) ((float) k.getHeight() * 0.36f)));
+        auto f = m_filterAreas[(size_t) i].withTrimmedTop(header).reduced(pad, 6);
+        m_filterType[(size_t) i]->setBounds(f.removeFromTop(24));
+        f.removeFromTop(2);
+        const int rowH = f.getHeight() / 2, knobW = f.getWidth() / 3;
+        for (int k = 0; k < 6; ++k)
+            m_filterKnobs[(size_t) i][(size_t) k]->setBounds(f.getX() + (k % 3) * knobW, f.getY() + (k / 3) * rowH, knobW, rowH);
+    }
+
+    // Envelope: the tabs in the card's header, the shape, the knobs
+    {
+        auto head = m_envArea.withHeight(header).withTrimmedRight(10).reduced(0, 4);
+        for (int t = 2; t >= 0; --t)
+        {
+            m_tabs[(size_t) t].setBounds(head.removeFromRight(64));
+            head.removeFromRight(4);
+        }
+        auto e = m_envArea.withTrimmedTop(header).reduced(pad, 8);
+        auto display = e.removeFromLeft((int) ((float) e.getWidth() * 0.42f));
+        e.removeFromLeft(8);
+        for (int env = 0; env < 3; ++env)
+        {
+            m_envViews[(size_t) env]->setBounds(display);
+            auto row = e;
+            if (env == 2)
+            {
+                // Pitch: the stages on top, the amounts below
+                auto stagesRow = row.removeFromTop(row.getHeight() / 2);
+                const int w = stagesRow.getWidth() / 4;
+                for (int k = 0; k < 4; ++k)
+                    m_envKnobs[2][(size_t) k]->setBounds(stagesRow.removeFromLeft(w));
+                m_pitchAmount.setBounds(row.removeFromLeft(w));
+                m_positionAmount.setBounds(row.removeFromLeft(w));
+            }
+            else
+            {
+                const int w = row.getWidth() / 4;
+                auto knobs = row.withSizeKeepingCentre(row.getWidth(), juce::jmin(row.getHeight(), 100));
+                for (int k = 0; k < 4; ++k)
+                    m_envKnobs[(size_t) env][(size_t) k]->setBounds(knobs.removeFromLeft(w));
+            }
+        }
+    }
+
+    // LFO: tabs in the header; the wave, its selectors, knobs and switches
+    {
+        auto head = m_lfoArea.withHeight(header).withTrimmedRight(10).reduced(0, 4);
+        for (int t = 4; t >= 3; --t)
+        {
+            m_tabs[(size_t) t].setBounds(head.removeFromRight(64));
+            head.removeFromRight(4);
+        }
+        auto l = m_lfoArea.withTrimmedTop(header).reduced(pad, 8);
+        auto display = l.removeFromLeft((int) ((float) l.getWidth() * 0.3f));
+        l.removeFromLeft(10);
+        auto selectors = l.removeFromLeft(124);
+        l.removeFromLeft(8);
+        auto switches = l.removeFromBottom(22);
+        for (auto& c : m_lfos)
+        {
+            c.view->setBounds(display);
+            auto sel = selectors;
+            c.shape->setBounds(sel.removeFromTop(40));
+            sel.removeFromTop(4);
+            c.dest->setBounds(sel.removeFromTop(40));
+            const int w = l.getWidth() / 3;
+            auto knobs = l;
+            auto rateArea = knobs.removeFromLeft(w);
+            c.rate->setBounds(rateArea);
+            c.division->setBounds(rateArea.withSizeKeepingCentre(rateArea.getWidth() - 4, 40));
+            c.phase->setBounds(knobs.removeFromLeft(w));
+            c.amount->setBounds(knobs);
+            auto sw = switches;
+            const int sww = sw.getWidth() / 3;
+            c.sync->setBounds(sw.removeFromLeft(sww - 2));
+            c.songPos->setBounds(sw.removeFromLeft(sww + 10));
+            c.retrigger->setBounds(sw);
+            // Song position needs the width
+            c.sync->setButtonText("Sync");
+            c.songPos->setButtonText("Song Pos");
+            c.retrigger->setButtonText("Retrig");
+        }
+    }
+
+    // Routing
+    {
+        auto f = m_routingArea.withTrimmedTop(header).reduced(pad, 6);
+        m_routing.setBounds(f.removeFromTop(40));
+        f.removeFromTop(2);
+        m_drivePosition.setBounds(f.removeFromTop(40));
+        m_balance.setBounds(f.withSizeKeepingCentre(90, f.getHeight()));
+    }
+
+    // Play: tune, fine, bend, velocity, glide, voices, speed, tempo sync
+    {
+        auto m = m_masterArea.withTrimmedTop(header).reduced(pad, 6);
+        const int rowH = m.getHeight() / 2, w = m.getWidth() / 4;
+        for (size_t i = 1; i < m_master.size(); ++i)
+        {
+            const int slot = (int) i - 1;
+            m_master[i]->setBounds(m.getX() + (slot % 4) * w, m.getY() + (slot / 4) * rowH, w, rowH);
+        }
+        m_speedSync.setButtonText("Sync");
+        m_speedSync.setBounds(juce::Rectangle<int>(m.getX() + 3 * w + 4, m.getY() + rowH, w - 4, rowH).withSizeKeepingCentre(w - 4, 22));
+    }
+
+    // Keys: the zone map over all 128 keys
+    {
+        auto k = m_keysArea.withTrimmedTop(header).reduced(pad, 8);
+        auto keys = k.removeFromBottom(juce::jmax(44, (int) ((float) k.getHeight() * 0.42f)));
         const float whiteKeys = 75.0f;   // of 0..127
         m_keyboard.setKeyWidth((float) keys.getWidth() / whiteKeys);
         m_keyboard.setBounds(keys);
         m_keyboard.setLowestVisibleKey(0);
-        k.removeFromBottom(2);
-        m_zoneMap.setBounds(k.withX(keys.getX()).withWidth(keys.getWidth()));
+        k.removeFromBottom(3);
+        m_zoneMap.setBounds(k);
     }
-
-    // Bottom: filters | modulation | master
-    m_filterArea = bottom.removeFromLeft((int) ((float) bottom.getWidth() * 0.47f));
-    bottom.removeFromLeft(4);
-    m_masterArea = bottom.removeFromRight(232);
-    bottom.removeFromRight(4);
-    m_modArea = bottom;
-
-    {
-        auto f = m_filterArea.withTrimmedTop(20).reduced(8, 2);
-        auto routing = f.removeFromBottom(60);
-        m_routing.setBounds(routing.removeFromLeft(120).withTrimmedTop(8).withHeight(38));
-        routing.removeFromLeft(8);
-        m_balance.setBounds(routing.removeFromLeft(90));
-        routing.removeFromLeft(8);
-        m_drivePosition.setBounds(routing.removeFromLeft(150).withTrimmedTop(8).withHeight(38));
-        // Each filter: its type at the left, its six knobs beside it
-        const int rowH = f.getHeight() / 2;
-        for (int i = 0; i < 2; ++i)
-        {
-            auto row = f.removeFromTop(rowH).reduced(0, 3);
-            auto typeColumn = row.removeFromLeft(130);
-            m_filterType[(size_t) i]->setBounds(typeColumn.withSizeKeepingCentre(typeColumn.getWidth(), 38).translated(0, -8));
-            row.removeFromLeft(8);
-            const int knobW = row.getWidth() / 6;
-            for (int k = 0; k < 6; ++k)
-                m_filterKnobs[(size_t) i][(size_t) k]->setBounds(row.removeFromLeft(knobW).reduced(1, 0));
-        }
-    }
-
-    {
-        auto m = m_modArea.withTrimmedTop(20).reduced(8, 2);
-        auto tabs = m.removeFromTop(24);
-        const int tabW = tabs.getWidth() / 5;
-        for (auto& t : m_tabs)
-            t.setBounds(tabs.removeFromLeft(tabW).reduced(1, 0));
-        m.removeFromTop(6);
-        auto display = m.removeFromTop(juce::jmax(70, m.getHeight() - 110));
-        auto controls = m.reduced(0, 2);
-        for (int e = 0; e < 3; ++e)
-        {
-            m_envViews[(size_t) e]->setBounds(display);
-            auto row = controls;
-            const int knobs = e == 2 ? 6 : 4;
-            const int knobW = row.getWidth() / knobs;
-            for (int k = 0; k < 4; ++k)
-                m_envKnobs[(size_t) e][(size_t) k]->setBounds(row.removeFromLeft(knobW).reduced(1, 0));
-            if (e == 2)
-            {
-                m_pitchAmount.setBounds(row.removeFromLeft(knobW).reduced(1, 0));
-                m_positionAmount.setBounds(row.removeFromLeft(knobW).reduced(1, 0));
-            }
-        }
-        for (auto& c : m_lfos)
-        {
-            auto d = display;
-            auto side = d.removeFromRight(150);
-            c.view->setBounds(d.withTrimmedRight(6));
-            c.shape->setBounds(side.removeFromTop(38));
-            side.removeFromTop(4);
-            c.dest->setBounds(side.removeFromTop(38));
-            auto row = controls;
-            const int w = row.getWidth() / 5;
-            auto rateArea = row.removeFromLeft(w).reduced(1, 0);
-            c.rate->setBounds(rateArea);
-            c.division->setBounds(rateArea.withTrimmedTop(20).withHeight(38));
-            c.phase->setBounds(row.removeFromLeft(w).reduced(1, 0));
-            c.amount->setBounds(row.removeFromLeft(w).reduced(1, 0));
-            auto toggles = row.reduced(6, 10);
-            const int th = toggles.getHeight() / 3;
-            c.sync->setBounds(toggles.removeFromTop(th));
-            c.songPos->setBounds(toggles.removeFromTop(th));
-            c.retrigger->setBounds(toggles.removeFromTop(th));
-        }
-    }
-
-    {
-        auto m = m_masterArea.withTrimmedTop(20).reduced(8, 2);
-        m_speedSync.setBounds(m.removeFromBottom(22).withTrimmedLeft(4));
-        const int rowH = m.getHeight() / 2, w = m.getWidth() / 4;
-        for (size_t i = 0; i < m_master.size(); ++i)
-            m_master[i]->setBounds(m.getX() + (int) (i % 4) * w, m.getY() + (int) (i / 4) * rowH, w - 2, rowH - 2);
-    }
-    showTab(m_tab);
+    showTab(m_envTab);
+    showTab(m_lfoTab);
 }
 
 //==============================================================================
 
 void SamplerEditor::showTab(int tab)
 {
-    m_tab = tab;
+    if (tab < Lfo1Tab) m_envTab = tab; else m_lfoTab = tab;
     for (int t = 0; t < 5; ++t)
-        m_tabs[(size_t) t].setToggleState(t == tab, juce::dontSendNotification);
+        m_tabs[(size_t) t].setToggleState(t == m_envTab || t == m_lfoTab, juce::dontSendNotification);
     for (int e = 0; e < 3; ++e)
     {
-        m_envViews[(size_t) e]->setVisible(tab == e);
+        m_envViews[(size_t) e]->setVisible(m_envTab == e);
         for (auto& k : m_envKnobs[(size_t) e])
-            k->setVisible(tab == e);
+            k->setVisible(m_envTab == e);
     }
-    m_pitchAmount.setVisible(tab == PitchTab);
-    m_positionAmount.setVisible(tab == PitchTab);
+    m_pitchAmount.setVisible(m_envTab == PitchTab);
+    m_positionAmount.setVisible(m_envTab == PitchTab);
     for (int l = 0; l < 2; ++l)
     {
         auto& c = m_lfos[(size_t) l];
-        const bool shown = tab == Lfo1Tab + l;
+        const bool shown = m_lfoTab == Lfo1Tab + l;
         const bool synced = c.sync->getToggleState();
         for (juce::Component* comp : std::initializer_list<juce::Component*> { c.view.get(), c.shape.get(), c.dest.get(), c.phase.get(),
                                                                               c.amount.get(), c.sync.get(), c.songPos.get(), c.retrigger.get() })
@@ -589,12 +743,11 @@ void SamplerEditor::timerCallback()
     m_master[7]->setEnabled(state.getRawParameterValue(id::speedSync)->load() < 0.5f);
 
     // LFO rate or length, as synced
-    if (m_tab >= Lfo1Tab)
     {
-        auto& c = m_lfos[(size_t) (m_tab - Lfo1Tab)];
+        auto& c = m_lfos[(size_t) (m_lfoTab - Lfo1Tab)];
         const bool synced = c.sync->getToggleState();
         if (c.rate->isVisible() == synced)
-            showTab(m_tab);
+            showTab(m_lfoTab);
     }
 
     m_zoneMap.repaint();

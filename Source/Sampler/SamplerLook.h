@@ -10,9 +10,9 @@
     the Free Software Foundation, either version 3 of the License, or
     (at your option) any later version.
 
-    The look of a rack instrument: a warm charcoal chassis with engraved
-    section labels, machined knob caps on a tick scale, and recessed amber
-    phosphor read-outs for values and the waveform.
+    The look: soft panels on a light grey (or charcoal) case, each section
+    marked with a pastel dot; raised white knobs with a thin coloured arc for
+    the value; soft inset displays; rounded pill buttons and switches.
 
   ==============================================================================
 */
@@ -26,23 +26,27 @@ namespace sampler
 
 namespace palette
 {
-    const juce::Colour chassis   { 0xff1b1a17 };
-    const juce::Colour panel     { 0xff23221e };
-    const juce::Colour rule      { 0xff3b3933 };
-    const juce::Colour engraved  { 0xff9c968a };   // labels
-    const juce::Colour silk      { 0xffe9e2d2 };   // bright labels
-    const juce::Colour lcd       { 0xff0f0d09 };
-    const juce::Colour lcdEdge   { 0xff050403 };
-    const juce::Colour amber     { 0xffffb341 };   // phosphor: values, waveform, active
-    const juce::Colour amberDim  { 0xff7a5520 };
-    const juce::Colour loop      { 0xff58c4b4 };   // loop region and points
-    const juce::Colour marker    { 0xffe8573f };   // sample start / end
+    // The current theme's colours (set by setTheme; light by default)
+    inline juce::Colour chassis, panel, panelEdge, rule, engraved, silk, lcd, lcdEdge, field, track, shadow;
+    inline juce::Colour amber, amberDim, loop, marker, lavender, sky, butter;   // rose, sage, peach, lavender, slate, butter
+    inline bool dark = false;
+
+    /** Light (soft grey) or dark (charcoal), with the same pastel colours. */
+    void setTheme(bool darkTheme);
 }
+
+/** The theme chosen last (a preference shared by every Sampler), and saving it. */
+bool loadDarkThemePreference();
+void saveDarkThemePreference(bool darkTheme);
 
 class SamplerLook : public juce::LookAndFeel_V4
 {
 public:
     SamplerLook();
+    /** Re-reads the palette (after palette::setTheme). */
+    void applyTheme();
+    /** A dark, heavy knob (like a main control). */
+    static void setHeavy(juce::Component& c) { c.getProperties().set("heavy", true); }
 
     static juce::Font labelFont(float height = 10.5f);   // engraved, spaced capitals
     static juce::Font valueFont(float height = 12.0f);   // read-outs (monospaced)
@@ -52,8 +56,14 @@ public:
                              juce::Justification just, juce::Colour colour = palette::engraved, float height = 10.5f);
     /** A recessed read-out window. */
     static void drawLcd(juce::Graphics& g, juce::Rectangle<float> area);
-    /** A section: its title engraved on a rule across the top. */
-    static void drawSection(juce::Graphics& g, juce::Rectangle<float> area, const juce::String& title);
+    /** A section: a rounded panel, its title (with a dot of its colour) at the top left. */
+    static void drawSection(juce::Graphics& g, juce::Rectangle<float> area, const juce::String& title,
+                            juce::Colour accent = palette::amber);
+    /** A raised value field (white pill). */
+    static void drawField(juce::Graphics& g, juce::Rectangle<float> area, bool enabled = true);
+    /** The colour a component asked for (its "accent" property), else pink. */
+    static juce::Colour accentOf(const juce::Component& c);
+    static void setAccent(juce::Component& c, juce::Colour colour) { c.getProperties().set("accent", (juce::int64) colour.getARGB()); }
 
     void drawRotarySlider(juce::Graphics&, int x, int y, int width, int height, float sliderPos,
                           float rotaryStartAngle, float rotaryEndAngle, juce::Slider&) override;

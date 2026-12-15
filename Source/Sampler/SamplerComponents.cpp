@@ -62,9 +62,8 @@ ParamKnob::~ParamKnob() { m_slider.removeListener(this); }
 void ParamKnob::resized()
 {
     auto r = getLocalBounds();
-    r.removeFromTop(14);
-    m_valueArea = r.removeFromBottom(16);
-    r.removeFromBottom(2);
+    m_valueArea = r.removeFromBottom(14);
+    m_labelArea = r.removeFromBottom(15);
     const int size = juce::jmin(r.getWidth(), r.getHeight());
     m_slider.setBounds(r.withSizeKeepingCentre(size, size));
 }
@@ -72,15 +71,16 @@ void ParamKnob::resized()
 void ParamKnob::paint(juce::Graphics& g)
 {
     auto r = getLocalBounds().toFloat();
-    SamplerLook::drawEngraved(g, m_label, r.removeFromTop(14.0f), juce::Justification::centred,
-                              isEnabled() ? engraved : engraved.withAlpha(0.4f), 9.5f);
-    const auto window = m_valueArea.toFloat().reduced(2.0f, 0.0f);
-    SamplerLook::drawLcd(g, window);
+    juce::ignoreUnused(r);
+    g.setColour(isEnabled() ? silk : engraved.withAlpha(0.5f));
+    g.setFont(SamplerLook::valueFont(12.5f));
+    g.drawFittedText(m_label, m_labelArea, juce::Justification::centred, 1, 0.7f);
+    const auto window = m_valueArea.toFloat().reduced(1.0f, 0.0f);
     if (m_param != nullptr && m_editor == nullptr)
     {
-        g.setColour(isEnabled() ? amber : amberDim);
-        g.setFont(SamplerLook::valueFont(window.getWidth() < 64.0f ? 10.5f : 11.0f));
-        g.drawFittedText(m_param->getCurrentValueAsText(), window.reduced(3.0f, 0.0f).toNearestInt(), juce::Justification::centred, 1, 0.7f);
+        g.setColour(isEnabled() ? engraved : engraved.withAlpha(0.45f));
+        g.setFont(SamplerLook::valueFont(10.5f));
+        g.drawFittedText(m_param->getCurrentValueAsText(), window.toNearestInt(), juce::Justification::centred, 1, 0.7f);
     }
 }
 
@@ -132,7 +132,7 @@ ParamChoice::ParamChoice(juce::AudioProcessorValueTreeState& state, const juce::
 void ParamChoice::paint(juce::Graphics& g)
 {
     if (m_label.isNotEmpty())
-        SamplerLook::drawEngraved(g, m_label, getLocalBounds().toFloat().removeFromTop(14.0f), juce::Justification::centredLeft, engraved, 9.5f);
+        SamplerLook::drawEngraved(g, m_label, getLocalBounds().toFloat().removeFromTop(14.0f).withTrimmedLeft(2.0f), juce::Justification::centredLeft, engraved, 11.0f);
 }
 
 void ParamChoice::resized()
@@ -140,7 +140,7 @@ void ParamChoice::resized()
     auto r = getLocalBounds();
     if (m_label.isNotEmpty())
         r.removeFromTop(14);
-    m_box.setBounds(r.removeFromTop(22));
+    m_box.setBounds(r.removeFromTop(24));
 }
 
 //==============================================================================
@@ -163,15 +163,19 @@ ValueField::ValueField(const juce::String& label) : m_label(label)
 
 void ValueField::paint(juce::Graphics& g)
 {
-    auto r = getLocalBounds().toFloat();
-    SamplerLook::drawEngraved(g, m_label, r.removeFromTop(13.0f), juce::Justification::centredLeft,
-                              isEnabled() ? engraved : engraved.withAlpha(0.4f), 9.0f);
-    SamplerLook::drawLcd(g, r);
+    // One pill: the name at the left, the value at the right
+    auto r = getLocalBounds().toFloat().reduced(0.5f);
+    SamplerLook::drawField(g, r, isEnabled());
+    r.reduce(8.0f, 0.0f);
+    g.setFont(SamplerLook::valueFont(11.0f));
+    g.setColour(isEnabled() ? engraved : engraved.withAlpha(0.45f));
+    g.drawText(m_label, r, juce::Justification::centredLeft, false);
     if (m_editor == nullptr && getText)
     {
-        g.setColour(isEnabled() ? amber : amberDim);
+        const float labelW = juce::GlyphArrangement::getStringWidth(g.getCurrentFont(), m_label) + 6.0f;
+        g.setColour(isEnabled() ? silk : engraved.withAlpha(0.5f));
         g.setFont(SamplerLook::valueFont(12.0f));
-        g.drawFittedText(getText(), r.reduced(4.0f, 0.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.7f);
+        g.drawFittedText(getText(), r.withTrimmedLeft(labelW).toNearestInt(), juce::Justification::centredRight, 1, 0.7f);
     }
 }
 
@@ -217,7 +221,7 @@ void ValueField::mouseDoubleClick(const juce::MouseEvent&)
 {
     if (! isEnabled() || onTyped == nullptr || ! getText)
         return;
-    m_editor = makeInlineEditor(*this, getLocalBounds().withTrimmedTop(13), getText());
+    m_editor = makeInlineEditor(*this, getLocalBounds().withTrimmedLeft(getWidth() / 2), getText());
     auto finish = [this](bool apply)
     {
         if (m_editor == nullptr)
@@ -263,11 +267,11 @@ void WaveView::paintSeam(juce::Graphics& g)
 {
     const auto a = waveArea();
     const float mid = a.getCentreX();
-    g.setColour(amber.withAlpha(0.06f));
+    g.setColour(rule);
     g.drawHorizontalLine((int) a.getCentreY(), a.getX(), a.getRight());
     if (! m_loop.loopOn)
     {
-        g.setColour(amberDim);
+        g.setColour(engraved);
         g.setFont(SamplerLook::valueFont(13.0f));
         g.drawText("NO LOOP: DOUBLE-CLICK THE WAVEFORM OR SET LOOP ON", a, juce::Justification::centred);
         return;
@@ -302,10 +306,10 @@ void WaveView::paintSeam(juce::Graphics& g)
         const float y = a.getCentreY() - valueAt(offset) * half;
         if (x == 0) wave.startNewSubPath(a.getX(), y); else wave.lineTo(a.getX() + (float) x, y);
     }
-    g.setColour(loop.withAlpha(0.6f));
-    g.drawVerticalLine((int) mid, a.getY(), a.getBottom());
-    g.setColour(amber);
-    g.strokePath(wave, juce::PathStrokeType(1.3f));
+    g.setColour(loop);
+    g.fillRect(mid - 1.0f, a.getY(), 2.0f, a.getHeight());
+    g.setColour(amber.darker(0.25f));
+    g.strokePath(wave, juce::PathStrokeType(1.6f));
     if (m_seamFramesPerPixel < 0.25)
         for (int x = 0; x < (int) a.getWidth(); ++x)
         {
@@ -313,8 +317,8 @@ void WaveView::paintSeam(juce::Graphics& g)
             if (std::abs(offset - std::round(offset)) < m_seamFramesPerPixel * 0.5)
                 g.fillEllipse(a.getX() + (float) x - 1.5f, a.getCentreY() - valueAt(offset) * half - 1.5f, 3.0f, 3.0f);
         }
-    g.setFont(SamplerLook::valueFont(10.5f));
-    g.setColour(amber.withAlpha(0.8f));
+    g.setFont(SamplerLook::labelFont(9.5f));
+    g.setColour(silk.withAlpha(0.8f));
     const float error = LoopEdit::seamErrorDb(audio, m_loop, 64);
     g.drawText("SEAM  LOOP END | LOOP START    ERROR " + juce::String(error, 1) + " dB"
                + (error <= -30.0f ? "  (SEAMLESS)" : "") + "    " + juce::String(1.0 / m_seamFramesPerPixel, 1) + " PX/FRAME",
@@ -375,8 +379,8 @@ void WaveView::paint(juce::Graphics& g)
 
     if (m_sample == nullptr)
     {
-        g.setColour(amberDim);
-        g.setFont(SamplerLook::valueFont(13.0f));
+        g.setColour(engraved);
+        g.setFont(SamplerLook::labelFont(11.0f));
         g.drawText("DROP AN INSTRUMENT OR SAMPLES HERE, OR PRESS LOAD", a, juce::Justification::centred);
         return;
     }
@@ -389,7 +393,7 @@ void WaveView::paint(juce::Graphics& g)
         buildPeaks();
 
     // Graticule
-    g.setColour(amber.withAlpha(0.06f));
+    g.setColour(rule);
     for (int i = 1; i < 8; ++i)
         g.drawVerticalLine((int) (a.getX() + a.getWidth() * (float) i / 8.0f), a.getY(), a.getBottom());
     g.drawHorizontalLine((int) a.getCentreY(), a.getX(), a.getRight());
@@ -398,7 +402,7 @@ void WaveView::paint(juce::Graphics& g)
     if (m_loop.loopOn)
     {
         const float lx = frameToX((double) m_loop.loopStart), rx = frameToX((double) m_loop.loopEnd);
-        g.setColour(loop.withAlpha(0.10f));
+        g.setColour(loop.withAlpha(0.18f));
         g.fillRect(juce::Rectangle<float>(lx, a.getY(), rx - lx, a.getHeight()).getIntersection(a));
         if (m_loop.crossfade > 0)
         {
@@ -408,24 +412,33 @@ void WaveView::paint(juce::Graphics& g)
             ramp.lineTo(rx, a.getY());
             ramp.lineTo(rx, a.getBottom());
             ramp.closeSubPath();
-            g.setColour(loop.withAlpha(0.16f));
+            g.setColour(loop.withAlpha(0.22f));
             g.fillPath(ramp);
         }
     }
 
-    // The waveform: phosphor lines, brighter inside start..end
-    const float mid = a.getCentreY(), half = a.getHeight() * 0.48f;
+    // The waveform: a filled shape (pink to lavender), its outline darker
+    const float mid = a.getCentreY(), half = a.getHeight() * 0.46f;
     const float sx = frameToX((double) m_loop.sampleStart), ex = frameToX((double) m_loop.sampleEnd);
-    for (size_t c = 0; c < m_peaks.size(); ++c)
     {
-        const float x = a.getX() + (float) c + 0.5f;
-        const bool inside = x >= sx && x <= ex;
-        g.setColour(inside ? amber.withAlpha(0.85f) : amber.withAlpha(0.25f));
-        g.drawVerticalLine((int) x, mid - m_peaks[c].second * half, mid - m_peaks[c].first * half + 1.0f);
+        juce::Path shape;
+        const auto n = m_peaks.size();
+        for (size_t c = 0; c < n; ++c)
+        {
+            const float x = a.getX() + (float) c + 0.5f, y = mid - m_peaks[c].second * half - 0.5f;
+            if (c == 0) shape.startNewSubPath(x, y); else shape.lineTo(x, y);
+        }
+        for (size_t c = n; c-- > 0;)
+            shape.lineTo(a.getX() + (float) c + 0.5f, mid - m_peaks[c].first * half + 0.5f);
+        shape.closeSubPath();
+        g.setGradientFill(juce::ColourGradient(amber, 0.0f, a.getY(), lavender, 0.0f, a.getBottom(), false));
+        g.fillPath(shape);
+        g.setColour(amber.darker(0.2f).withAlpha(0.7f));
+        g.strokePath(shape, juce::PathStrokeType(0.8f));
     }
 
-    // Outside start..end: shaded
-    g.setColour(juce::Colours::black.withAlpha(0.45f));
+    // Outside start..end: veiled
+    g.setColour(lcd.withAlpha(0.72f));
     if (sx > a.getX()) g.fillRect(juce::Rectangle<float>(a.getX(), a.getY(), sx - a.getX(), a.getHeight()));
     if (ex < a.getRight()) g.fillRect(juce::Rectangle<float>(ex, a.getY(), a.getRight() - ex, a.getHeight()));
 
@@ -438,8 +451,8 @@ void WaveView::paint(juce::Graphics& g)
         g.setColour(colour.withAlpha(hot ? 1.0f : 0.85f));
         g.fillRect(x - (hot ? 1.0f : 0.5f), a.getY(), hot ? 2.0f : 1.0f, a.getHeight());
         const auto tag = juce::Rectangle<float>(juce::jlimit(bounds.getX(), bounds.getRight() - 18.0f, x - 9.0f), bounds.getY(), 18.0f, 14.0f);
-        g.fillRect(tag);
-        g.setColour(lcd);
+        g.fillRoundedRectangle(tag, 4.0f);
+        g.setColour(juce::Colours::white);
         g.setFont(SamplerLook::labelFont(9.5f));
         g.drawText(flag, tag, juce::Justification::centred);
     };
@@ -455,26 +468,26 @@ void WaveView::paint(juce::Graphics& g)
         juce::Path diamond;
         diamond.addTriangle(cx - 5.0f, a.getBottom() - 6.0f, cx, a.getBottom() - 11.0f, cx + 5.0f, a.getBottom() - 6.0f);
         diamond.addTriangle(cx - 5.0f, a.getBottom() - 6.0f, cx, a.getBottom() - 1.0f, cx + 5.0f, a.getBottom() - 6.0f);
-        g.setColour(hot ? silk : loop);
+        g.setColour(hot ? silk : loop.darker(0.15f));
         g.fillPath(diamond);
     }
 
     // Playheads
-    g.setColour(silk.withAlpha(0.9f));
+    g.setColour(silk.withAlpha(0.8f));
     for (auto& [zone, position] : m_playheads)
         if (zone == m_zoneIndex)
             g.fillRect(frameToX((double) position) - 0.5f, a.getY(), 1.0f, a.getHeight());
 
     // Read-outs: the sample and the loop
-    g.setFont(SamplerLook::valueFont(10.5f));
-    g.setColour(amber.withAlpha(0.75f));
+    g.setFont(SamplerLook::valueFont(11.0f));
+    g.setColour(silk.withAlpha(0.75f));
     const double sr = m_sample->sampleRate;
     juce::String info = m_sample->name + "  " + juce::String(sr / 1000.0, 1) + " kHz  "
                       + LoopEdit::formatTime(m_loop.sampleEnd - m_loop.sampleStart, sr);
     if (m_loop.loopOn)
         info << "   LOOP " << LoopEdit::formatTime(m_loop.loopLength(), sr)
              << (m_loop.crossfade > 0 ? "  XF " + LoopEdit::formatTime(m_loop.crossfade, sr) : juce::String());
-    g.drawText(info, a.reduced(6.0f, 3.0f), juce::Justification::topLeft, true);
+    g.drawText(info, a.reduced(8.0f, 4.0f), juce::Justification::topLeft, true);
 }
 
 WaveView::Handle WaveView::handleAt(juce::Point<float> p) const
@@ -662,9 +675,9 @@ void ZoneMap::paint(juce::Graphics& g)
     for (int key = 0; key < 128; key += 12)
     {
         const float x = keyLeft(key);
-        g.setColour(amber.withAlpha(0.08f));
+        g.setColour(rule);
         g.drawVerticalLine((int) x, bounds.getY() + 2.0f, bounds.getBottom() - 2.0f);
-        g.setColour(amberDim.withAlpha(0.7f));
+        g.setColour(engraved.withAlpha(0.8f));
         g.drawText(sampleworks::noteName(key), juce::Rectangle<float>(x + 2.0f, bounds.getBottom() - 12.0f, 30.0f, 10.0f), juce::Justification::left);
     }
 
@@ -682,10 +695,11 @@ void ZoneMap::paint(juce::Graphics& g)
                 const auto r = zoneRect(z).reduced(0.5f, 0.5f);
                 const bool selected = i == m_selected;
                 const bool playing = std::find(sounding.begin(), sounding.end(), i) != sounding.end();
-                g.setColour((selected ? amber : loop).withAlpha(playing ? 0.45f : selected ? 0.16f : 0.08f));
-                g.fillRect(r);
-                g.setColour((selected ? amber : loop).withAlpha(selected ? 1.0f : 0.55f));
-                g.drawRect(r, selected ? 1.5f : 1.0f);
+                const auto colour = selected ? amber : loop;
+                g.setColour(colour.withAlpha(playing ? 0.75f : selected ? 0.45f : 0.28f));
+                g.fillRoundedRectangle(r, 3.0f);
+                g.setColour(colour.darker(selected ? 0.15f : 0.0f).withAlpha(selected ? 1.0f : 0.7f));
+                g.drawRoundedRectangle(r, 3.0f, selected ? 1.5f : 1.0f);
                 // The root key
                 if (z.root >= z.keyLow && z.root <= z.keyHigh)
                 {
@@ -703,7 +717,7 @@ void ZoneMap::paint(juce::Graphics& g)
     if (m_dropHover)
     {
         g.setColour(amber);
-        g.drawRect(bounds, 2.0f);
+        g.drawRoundedRectangle(bounds.reduced(1.0f), 6.0f, 2.0f);
     }
 }
 
@@ -872,6 +886,7 @@ void EnvelopeView::paint(juce::Graphics& g)
     const auto l = layout();
     const auto& r = l.area;
     const float s = m_last[2];
+    const auto accent = SamplerLook::accentOf(*this);
     auto y = [&](float level) { return r.getBottom() - level * r.getHeight(); };
 
     // Highlight of the segment under the mouse
@@ -880,7 +895,7 @@ void EnvelopeView::paint(juce::Graphics& g)
     {
         const float from = hot == 0 ? l.x0 : hot == 1 ? l.x1 : l.x3;
         const float to = hot == 0 ? l.x1 : hot == 1 ? l.x2 : l.x4;
-        g.setColour(amber.withAlpha(0.07f));
+        g.setColour(field.withAlpha(0.5f));
         g.fillRect(juce::Rectangle<float>(from, bounds.getY() + 2.0f, to - from, bounds.getHeight() - 4.0f));
     }
 
@@ -906,22 +921,22 @@ void EnvelopeView::paint(juce::Graphics& g)
     juce::Path fill(p);
     fill.lineTo(l.x4, y(0.0f));
     fill.closeSubPath();
-    g.setColour(amber.withAlpha(0.10f));
+    g.setGradientFill(juce::ColourGradient(accent.withAlpha(0.55f), 0.0f, r.getY(), accent.withAlpha(0.1f), 0.0f, r.getBottom(), false));
     g.fillPath(fill);
-    g.setColour(amber);
-    g.strokePath(p, juce::PathStrokeType(1.6f));
-    g.setColour(amber.withAlpha(0.25f));
+    g.setColour(accent.darker(0.2f));
+    g.strokePath(p, juce::PathStrokeType(2.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+    g.setColour(rule);
     for (float x : { l.x1, l.x2, l.x3 })
         g.drawVerticalLine((int) x, r.getY(), r.getBottom());
 
     // The curves, named under the graph (the one being shaped lit)
-    g.setFont(SamplerLook::valueFont(10.0f));
+    g.setFont(SamplerLook::labelFont(8.5f));
     const char* names[] = { "ATK ", "DEC ", "REL " };
     auto line = bounds.reduced(8.0f, 3.0f).removeFromBottom(12.0f);
     const float w = line.getWidth() / 3.0f;
     for (int c = 0; c < 3; ++c)
     {
-        g.setColour(c == hot ? amber : amberDim);
+        g.setColour(c == hot ? silk : engraved);
         g.drawText(names[c] + curveText(m_last[4 + c]).toUpperCase(), line.removeFromLeft(w), juce::Justification::centredLeft, false);
     }
 }
@@ -1041,16 +1056,84 @@ void LfoView::paint(juce::Graphics& g)
         const float y = r.getBottom() - v * r.getHeight();
         if (i == 0) p.startNewSubPath(x, y); else p.lineTo(x, y);
     }
-    g.setColour(amber.withAlpha(0.25f));
-    g.drawHorizontalLine((int) r.getBottom(), r.getX(), r.getRight());
-    g.setColour(amber);
-    g.strokePath(p, juce::PathStrokeType(1.5f));
+    const auto accent = SamplerLook::accentOf(*this);
+    juce::Path fill(p);
+    fill.lineTo(r.getRight(), r.getBottom());
+    fill.lineTo(r.getX(), r.getBottom());
+    fill.closeSubPath();
+    g.setGradientFill(juce::ColourGradient(accent.withAlpha(0.45f), 0.0f, r.getY(), accent.withAlpha(0.05f), 0.0f, r.getBottom(), false));
+    g.fillPath(fill);
+    g.setColour(accent.darker(0.2f));
+    g.strokePath(p, juce::PathStrokeType(2.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
 
     // The live value
-    SamplerLook::drawLcd(g, meter.expanded(1.0f));
+    g.setColour(track);
+    g.fillRoundedRectangle(meter, 4.0f);
     const float h = meter.getHeight() * juce::jlimit(0.0f, 1.0f, m_current);
-    g.setColour(amber);
-    g.fillRect(meter.withTop(meter.getBottom() - h).reduced(2.0f, 0.0f));
+    g.setColour(accent);
+    g.fillRoundedRectangle(meter.withTop(meter.getBottom() - h), 4.0f);
+}
+
+//==============================================================================
+// LevelMeter
+
+LevelMeter::LevelMeter(std::array<std::atomic<float>, 2>& peaks) : m_peaks(peaks)
+{
+    startTimerHz(30);
+}
+
+void LevelMeter::timerCallback()
+{
+    for (size_t ch = 0; ch < 2; ++ch)
+    {
+        const float peak = m_peaks[ch].exchange(0.0f);
+        m_level[ch] = juce::jmax(peak, m_level[ch] * 0.86f);   // falls ~20 dB a second
+        m_held[ch] = juce::jmax(m_held[ch], peak);
+    }
+    repaint();
+}
+
+void LevelMeter::paint(juce::Graphics& g)
+{
+    auto r = getLocalBounds().toFloat();
+    auto labels = r.removeFromTop(18.0f);
+    auto names = r.removeFromBottom(16.0f);
+    const float floorDb = -60.0f;
+    auto toY = [&](float gain)
+    {
+        const float db = juce::jlimit(floorDb, 6.0f, juce::Decibels::gainToDecibels(gain, floorDb));
+        return r.getBottom() - r.getHeight() * (db - floorDb) / (6.0f - floorDb);
+    };
+    const float w = r.getWidth() / 2.0f;
+    for (size_t ch = 0; ch < 2; ++ch)
+    {
+        const float cx = r.getX() + w * ((float) ch + 0.5f);
+        const auto bar = juce::Rectangle<float>(cx - 2.0f, r.getY(), 4.0f, r.getHeight());
+        g.setColour(track);
+        g.fillRoundedRectangle(bar, 2.0f);
+        const float y = toY(m_level[ch]);
+        g.setColour(m_level[ch] > 1.0f ? amber : palette::dark ? silk.withAlpha(0.8f) : silk);
+        g.fillRoundedRectangle(bar.withTop(y), 2.0f);
+        // The held peak: a short bar
+        if (m_held[ch] > 0.0f)
+        {
+            g.setColour(m_held[ch] > 1.0f ? amber : silk);
+            g.fillRoundedRectangle(juce::Rectangle<float>(cx - 9.0f, toY(m_held[ch]) - 1.5f, 18.0f, 3.0f), 1.5f);
+        }
+        g.setFont(SamplerLook::valueFont(11.0f));
+        g.setColour(silk);
+        const float db = juce::Decibels::gainToDecibels(m_held[ch], -100.0f);
+        g.drawText(m_held[ch] <= 0.0f ? juce::String::fromUTF8("\xe2\x80\x94") : juce::String(db, 1) + "dB",
+                   labels.withX(cx - w * 0.5f).withWidth(w), juce::Justification::centred, false);
+        g.setColour(engraved);
+        g.drawText(ch == 0 ? "L" : "R", names.withX(cx - w * 0.5f).withWidth(w), juce::Justification::centred, false);
+    }
+    // dB marks between the bars
+    g.setFont(SamplerLook::valueFont(9.0f));
+    g.setColour(engraved.withAlpha(0.8f));
+    for (float db : { 0.0f, -12.0f, -24.0f, -48.0f })
+        g.drawText(juce::String((int) db), juce::Rectangle<float>(r.getCentreX() - 12.0f, toY(juce::Decibels::decibelsToGain(db)) - 6.0f, 24.0f, 12.0f),
+                   juce::Justification::centred, false);
 }
 
 } // namespace sampler

@@ -50,7 +50,7 @@ private:
     juce::Slider m_slider;
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> m_attachment;
     std::unique_ptr<juce::TextEditor> m_editor;
-    juce::Rectangle<int> m_valueArea;
+    juce::Rectangle<int> m_valueArea, m_labelArea;
 
     void sliderValueChanged(juce::Slider*) override { repaint(m_valueArea); }
     void showEditor();
@@ -246,6 +246,22 @@ private:
     std::atomic<float> *m_shape, *m_phase;
     std::function<float()> m_value;
     float m_current = 0.0f;
+    void timerCallback() override;
+};
+
+//==============================================================================
+/** The output level: two slim bars (left, right) with the peak above in dB;
+    click to clear the held peaks. */
+class LevelMeter : public juce::Component, public juce::SettableTooltipClient, private juce::Timer
+{
+public:
+    explicit LevelMeter(std::array<std::atomic<float>, 2>& peaks);
+    void paint(juce::Graphics&) override;
+    void mouseDown(const juce::MouseEvent&) override { m_held = { 0.0f, 0.0f }; repaint(); }
+
+private:
+    std::array<std::atomic<float>, 2>& m_peaks;
+    std::array<float, 2> m_level {}, m_held {};
     void timerCallback() override;
 };
 

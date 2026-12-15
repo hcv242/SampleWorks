@@ -81,8 +81,8 @@ private:
 
     // Modulation tabs
     enum Tab { AmpTab, FilterTab, PitchTab, Lfo1Tab, Lfo2Tab };
-    std::array<juce::TextButton, 5> m_tabs;
-    int m_tab = AmpTab;
+    std::array<juce::TextButton, 5> m_tabs;   // the envelopes' (in their card) and the LFOs' (in theirs)
+    int m_envTab = AmpTab, m_lfoTab = Lfo1Tab;
     std::array<std::unique_ptr<EnvelopeView>, 3> m_envViews;
     std::array<std::array<std::unique_ptr<ParamKnob>, 4>, 3> m_envKnobs;
     ParamKnob m_pitchAmount, m_positionAmount;
@@ -99,8 +99,16 @@ private:
     std::vector<std::unique_ptr<ParamKnob>> m_master;
     ParamToggle m_speedSync;
 
-    // Layout areas (for painting the sections)
-    juce::Rectangle<int> m_barArea, m_sampleArea, m_zoneArea, m_keysArea, m_filterArea, m_modArea, m_masterArea;
+    // Output and theme
+    LevelMeter m_meter;
+    juce::TextButton m_theme;
+
+    // Layout areas (for painting the cards)
+    juce::Rectangle<int> m_barArea, m_programPill, m_sampleArea, m_zoneArea, m_keysArea, m_routingArea, m_masterArea, m_outputArea;
+    std::array<juce::Rectangle<int>, 2> m_filterAreas;
+    juce::Rectangle<int> m_envArea, m_lfoArea;
+    void applyAccents();
+    void toggleTheme();
 
     void changeListenerCallback(juce::ChangeBroadcaster*) override { refresh(); }
     void timerCallback() override;

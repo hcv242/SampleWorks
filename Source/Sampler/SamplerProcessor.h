@@ -31,6 +31,9 @@ class SamplerProcessor : public juce::AudioProcessor,
                          private juce::Timer
 {
 public:
+    /** The output's peak since the UI last read it (left, right). */
+    std::array<std::atomic<float>, 2> outputPeak {};
+
     SamplerProcessor();
     ~SamplerProcessor() override;
 

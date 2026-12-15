@@ -159,6 +159,14 @@ void SamplerProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Midi
         }
 
     m_engine.process(buffer, midi, params, transport);
+
+    // The output level, for the meter (the UI lets it fall)
+    for (int ch = 0; ch < juce::jmin(2, buffer.getNumChannels()); ++ch)
+    {
+        const float peak = buffer.getMagnitude(ch, 0, buffer.getNumSamples());
+        if (peak > outputPeak[(size_t) ch].load())
+            outputPeak[(size_t) ch].store(peak);
+    }
 }
 
 //==============================================================================
