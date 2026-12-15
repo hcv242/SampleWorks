@@ -174,6 +174,10 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout(std::s
     layout.add(std::make_unique<juce::AudioParameterChoice>(juce::ParameterID { id::stretchMode, 1 }, "Time Stretch",
                                                             juce::StringArray { "Per Zone", "All Zones" }, 0));
 
+    // Wavetable position (zones that are wavetables): 0 the first frame, 1 the last;
+    // the LFOs' and the pitch envelope's Position move it
+    layout.add(floatParam(id::wavePosition, "Wavetable Position", { 0.0f, 1.0f }, 0.0f, percent(), parsePercent()));
+
     // MPE: each note on its own channel (2-16) with its own pitch bend (±48 semitones,
     // or as the controller sets with RPN 0); channel 1 bends every note (by Bend)
     layout.add(std::make_unique<juce::AudioParameterBool>(juce::ParameterID { id::mpe, 1 }, "MPE", true));

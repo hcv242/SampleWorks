@@ -256,6 +256,8 @@ void WaveView::setZone(const Zone* zone, int zoneIndex)
     m_zoneIndex = zoneIndex;
     m_loop = zone != nullptr ? zone->loop : LoopEdit::State {};
     m_crossfade = zone != nullptr ? zone->crossfade : nullptr;
+    m_waveFrame = zone != nullptr && zone->isWavetable() ? zone->wavetableFrame : 0;
+    m_waveFrames = zone != nullptr && zone->isWavetable() ? zone->wavetable->numFrames : 0;
     if (newSample)
     {
         m_viewStart = 0.0;
@@ -474,6 +476,26 @@ void WaveView::paint(juce::Graphics& g)
         g.fillPath(diamond);
     }
 
+    // A wavetable: its frames marked, the one Position plays lit
+    if (m_waveFrame > 0 && m_waveFrames > 0)
+    {
+        const float framePos = juce::jlimit(0.0f, 1.0f, m_wavePosition) * (float) (m_waveFrames - 1);
+        const int current = juce::roundToInt(framePos);
+        const float x0 = frameToX((double) current * m_waveFrame), x1 = frameToX((double) (current + 1) * m_waveFrame);
+        g.setColour(amber.withAlpha(0.22f));
+        g.fillRect(juce::Rectangle<float>(x0, a.getY(), juce::jmax(2.0f, x1 - x0), a.getHeight()).getIntersection(a));
+        if (frameToX((double) m_waveFrame) - frameToX(0.0) >= 4.0f)
+        {
+            g.setColour(rule);
+            for (int f = 1; f < m_waveFrames; ++f)
+            {
+                const float x = frameToX((double) f * m_waveFrame);
+                if (x > a.getX() && x < a.getRight())
+                    g.drawVerticalLine((int) x, a.getY(), a.getBottom());
+            }
+        }
+    }
+
     // Playheads
     g.setColour(silk.withAlpha(0.8f));
     for (auto& [zone, position] : m_playheads)
@@ -486,7 +508,9 @@ void WaveView::paint(juce::Graphics& g)
     const double sr = m_sample->sampleRate;
     juce::String info = m_sample->name + "  " + juce::String(sr / 1000.0, 1) + " kHz  "
                       + LoopEdit::formatTime(m_loop.sampleEnd - m_loop.sampleStart, sr);
-    if (m_loop.loopOn)
+    if (m_waveFrame > 0)
+        info << "   WAVETABLE " << m_waveFrames << " x " << m_waveFrame;
+    else if (m_loop.loopOn)
         info << "   LOOP " << LoopEdit::formatTime(m_loop.loopLength(), sr)
              << (m_loop.crossfade > 0 ? "  XF " + LoopEdit::formatTime(m_loop.crossfade, sr) : juce::String());
     g.drawText(info, a.reduced(8.0f, 4.0f), juce::Justification::topLeft, true);

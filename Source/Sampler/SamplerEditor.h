@@ -59,7 +59,7 @@ private:
     std::vector<std::unique_ptr<ValueField>> m_fields;
     ValueField *m_root = nullptr, *m_tune = nullptr, *m_keyLow = nullptr, *m_keyHigh = nullptr, *m_velLow = nullptr,
                *m_velHigh = nullptr, *m_volume = nullptr, *m_pan = nullptr, *m_rr = nullptr, *m_loopOn = nullptr,
-               *m_loopMode = nullptr, *m_crossfade = nullptr, *m_stretch = nullptr, *m_formant = nullptr, *m_bpm = nullptr,
+               *m_loopMode = nullptr, *m_crossfade = nullptr, *m_stretch = nullptr, *m_formant = nullptr, *m_bpm = nullptr, *m_wavetable = nullptr,
                *m_curve = nullptr, *m_lengthLock = nullptr;
     bool m_lockLength = false;
 
@@ -99,7 +99,7 @@ private:
     std::vector<std::unique_ptr<ParamKnob>> m_master;
     ParamToggle m_speedSync, m_mpe;
     ParamChoice m_stretchMode;
-    ParamKnob m_unisonVoices, m_unisonDetune, m_unisonSpread;
+    ParamKnob m_unisonVoices, m_unisonDetune, m_unisonSpread, m_wavePosition;
 
     // Output and theme
     LevelMeter m_meter;

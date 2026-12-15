@@ -175,7 +175,10 @@ struct SamplerEngine::Voice
     std::unique_ptr<Stretch> stretch;
     std::vector<float> inL, inR, seekL, seekR;
     double inputCarry = 0.0;
-    int tailFrames = -1;        // once the sample has ended: what the stretcher still holds, to play out
+    int tailFrames = -1;
+    // Wavetable zones: the cycle's phase and the position across the frames (eased per block)
+    double wavePhase = 0.0;
+    float wavePosition = -1.0f;        // once the sample has ended: what the stretcher still holds, to play out
 
     std::vector<float> left, right, scratchL, scratchR;
 
@@ -458,6 +461,10 @@ void SamplerEngine::noteOn(int note, float velocity, const EngineParams& params,
         v.stretched = v.stretchesTime || zone.formant;
         v.inputCarry = 0.0;
         v.tailFrames = -1;
+        v.wavePhase = 0.0;
+        v.wavePosition = -1.0f;
+        if (zone.isWavetable())
+            v.stretched = v.stretchesTime = false;   // a wavetable plays its cycle at the note's pitch
         if (v.stretched)
         {
             const double step = zone.sample->sampleRate / m_sampleRate;
@@ -613,7 +620,28 @@ void SamplerEngine::renderVoices(juce::AudioBuffer<float>& buffer, int start, in
         const double offset = (double) (pitchEnvValue * params.pitchEnvPosition + mods.position) * frames;
 
         bool playing = true;
-        if (v.stretched)
+        if (zone.isWavetable())
+        {
+            // The cycle at the note's frequency, from the band-limited copy for it;
+            // the position eased across the block (no steps when it moves)
+            const auto& table = *zone.wavetable;
+            const double frequency = 440.0 * std::pow(2.0, ((double) zone.root + semitones - 69.0) / 12.0);
+            const double increment = frequency / m_sampleRate;
+            const int level = table.levelFor(frequency, m_sampleRate);
+            const float target = juce::jlimit(0.0f, 1.0f, params.wavePosition + pitchEnvValue * params.pitchEnvPosition + mods.position);
+            const float from = v.wavePosition < 0.0f ? target : v.wavePosition;
+            for (int i = 0; i < n; ++i)
+            {
+                const float position = from + (target - from) * (float) (i + 1) / (float) n;
+                const float s = table.read(level, v.wavePhase, position);
+                v.left[(size_t) i] = v.right[(size_t) i] = s;
+                v.wavePhase += increment;
+                if (v.wavePhase >= 1.0)
+                    v.wavePhase -= std::floor(v.wavePhase);
+            }
+            v.wavePosition = target;
+        }
+        else if (v.stretched)
         {
             const double step = zone.sample->sampleRate / m_sampleRate;
             float speed = 1.0f;

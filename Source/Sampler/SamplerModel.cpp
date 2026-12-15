@@ -36,6 +36,12 @@ void Zone::prepare()
     LoopEdit::normalise(loop);
     if (original.totalSamples != total)
         original = loop;
+    // The wavetable: made once per sample and frame size (kept when other settings change)
+    if (wavetableFrame <= 0 || sample == nullptr || numFrames() < wavetableFrame)
+        wavetable.reset();
+    else if (wavetable == nullptr || wavetable->source != sample.get() || wavetable->frameSize != wavetableFrame)
+        wavetable = Wavetable::build(sample->audio, wavetableFrame, sample.get());
+
     crossfade.reset();
     if (sample != nullptr && loop.loopOn && loop.crossfade > 0)
     {
@@ -118,7 +124,7 @@ void detectTempos(Program& program)
     std::map<const SampleData*, float> found;
     for (auto& z : program.zones)
     {
-        if (z.bpm > 0.0f || z.sample == nullptr)
+        if (z.bpm > 0.0f || z.sample == nullptr || z.wavetableFrame > 0)
             continue;
         auto it = found.find(z.sample.get());
         if (it == found.end())
@@ -220,7 +226,11 @@ juce::Result addAudioFiles(const juce::Array<juce::File>& files, Program& progra
         auto z = baseZone(info, data);
         // The tempo the file states (ACID, iXML, tags) or its name gives
         const auto tempo = sampleworks::readTempoInfo(file, data->audio.getNumSamples() / data->sampleRate);
-        if (tempo.isValid())
+        // A wavetable (its frame size in the file): single cycles, no tempo, no loop
+        z.wavetableFrame = wavetableFrameSizeOf(file);
+        if (z.wavetableFrame > 0)
+            z.loop.loopOn = false;
+        else if (tempo.isValid())
             z.bpm = (float) tempo.bpm;
         added.push_back(std::move(z));
     }
@@ -358,6 +368,7 @@ juce::ValueTree toValueTree(const Program& program)
         v.setProperty("origCrossfade", (juce::int64) z.original.crossfade, nullptr);
         v.setProperty("stretch", z.stretch, nullptr);
         v.setProperty("bpm", z.bpm, nullptr);
+        v.setProperty("wavetable", z.wavetableFrame, nullptr);
         zones.appendChild(v, nullptr);
     }
     tree.appendChild(zones, nullptr);
@@ -418,6 +429,7 @@ std::shared_ptr<Program> fromValueTree(const juce::ValueTree& tree)
         }
         z.stretch = (bool) v["stretch"];
         z.bpm = (float) (double) v["bpm"];
+        z.wavetableFrame = (int) v.getProperty("wavetable", 0);
         z.prepare();
         program->zones.push_back(std::move(z));
     }

@@ -52,6 +52,7 @@ SamplerEditor::SamplerEditor(SamplerProcessor& p)
       m_unisonVoices(p.getParameters(), id::unisonVoices, "Voices"),
       m_unisonDetune(p.getParameters(), id::unisonDetune, "Detune"),
       m_unisonSpread(p.getParameters(), id::unisonSpread, "Spread"),
+      m_wavePosition(p.getParameters(), id::wavePosition, "Position"),
       m_meter(p.outputPeak)
 {
     setLookAndFeel(&m_look);
@@ -231,6 +232,21 @@ SamplerEditor::SamplerEditor(SamplerProcessor& p)
     m_bpm->onDrag = [this](int steps, bool fine) { editZone([=](Zone& z) { z.bpm = juce::jlimit(0.0f, 400.0f, (z.bpm > 0.0f ? z.bpm : 120.0f) + (float) steps * (fine ? 0.1f : 1.0f)); }); };
     m_bpm->onTyped = [this](const juce::String& t) { editZone([v = (float) typedNumber(t)](Zone& z) { z.bpm = juce::jlimit(0.0f, 400.0f, v); }); };
 
+    m_wavetable = addField("Wavetable");
+    m_wavetable->getText = [this] { auto* z = selectedZone(); return z ? (z->wavetableFrame > 0 ? juce::String(z->wavetableFrame) : juce::String("Off")) : juce::String(); };
+    m_wavetable->onClick = [this]
+    {
+        // Off, 256, 512, 1024, 2048, 4096 in turn
+        editZone([](Zone& z)
+        {
+            const auto& sizes = wavetableFrameSizes();
+            auto it = std::find(sizes.begin(), sizes.end(), z.wavetableFrame);
+            z.wavetableFrame = it == sizes.end() || it + 1 == sizes.end() ? 0 : *(it + 1);
+        });
+    };
+    m_wavetable->setTooltip("Plays the sample as a wavetable of single-cycle frames this long, moved through by Position "
+                            "(found in the file for Serum, Vital, Bitwig and Surge wavetables)");
+
     // Keys
     m_keyboard.setAvailableRange(0, 127);
     m_keyboard.setScrollButtonsVisible(false);
@@ -332,7 +348,7 @@ SamplerEditor::SamplerEditor(SamplerProcessor& p)
     addAndMakeVisible(m_mpe);
     m_mpe.setTooltip("MPE: notes on channels 2-16 bend by themselves (per-note pitch, e.g. Ableton Live's MPE envelopes; "
                      "turn on Enable MPE Mode in the device's menu in Live). Channel 1 bends every note.");
-    for (juce::Component* c : std::initializer_list<juce::Component*> { &m_stretchMode, &m_unisonVoices, &m_unisonDetune, &m_unisonSpread })
+    for (juce::Component* c : std::initializer_list<juce::Component*> { &m_stretchMode, &m_unisonVoices, &m_unisonDetune, &m_unisonSpread, &m_wavePosition })
         addAndMakeVisible(c);
 
     addAndMakeVisible(m_meter);
@@ -492,7 +508,9 @@ void SamplerEditor::resized()
     // A: the sample (10 columns) | the zone (6)
     m_sampleArea = span(rowA, 0, 10);
     m_zoneArea = span(rowA, 10, 6);
-    m_wave.setBounds(m_sampleArea.withTrimmedTop(header).reduced(8, 8));
+    // The sample view, and at its right the wavetable position (one knob column)
+    m_wavePosition.setBounds(juce::Rectangle<int>(colX(9), rowA.getY() + header + 6, colW, ParamKnob::cellHeight));
+    m_wave.setBounds(m_sampleArea.withTrimmedTop(header).withRight(colX(9)).reduced(8, 8));
     {
         auto z = m_zoneArea.withTrimmedTop(header).reduced(10, 8);
         auto buttons = z.removeFromBottom(buttonH);
@@ -674,6 +692,15 @@ void SamplerEditor::timerCallback()
     }
     m_balance.setEnabled(state.getRawParameterValue(id::routing)->load() > 0.5f);
     m_master[7]->setEnabled(state.getRawParameterValue(id::speedSync)->load() < 0.5f);
+    {
+        // Position: for wavetable zones (lit when the program has one)
+        bool anyWavetable = false;
+        if (m_program != nullptr)
+            for (auto& z : m_program->zones)
+                anyWavetable = anyWavetable || z.isWavetable();
+        m_wavePosition.setEnabled(anyWavetable);
+        m_wave.setWavePosition(state.getRawParameterValue(id::wavePosition)->load());
+    }
     const bool unison = state.getRawParameterValue(id::unisonVoices)->load() > 1.5f;
     m_unisonDetune.setEnabled(unison);
     m_unisonSpread.setEnabled(unison);

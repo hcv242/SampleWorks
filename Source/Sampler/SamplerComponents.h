@@ -89,7 +89,7 @@ private:
 
 /** A read-out for one of a zone's settings: drag up/down to change it,
     double-click to type. */
-class ValueField : public juce::Component
+class ValueField : public juce::Component, public juce::SettableTooltipClient
 {
 public:
     ValueField(const juce::String& label);
@@ -126,6 +126,8 @@ public:
     void setZone(const Zone* zone, int zoneIndex);
     /** Dragging a loop point keeps the loop's length (moves the other point). */
     void setLengthLock(bool lock) { m_lengthLock = lock; }
+    /** Wavetable zones: where Position is (0..1), shown as the frame it plays. */
+    void setWavePosition(float position) { if (std::abs(position - m_wavePosition) > 1.0e-4f) { m_wavePosition = position; if (m_waveFrame > 0) repaint(); } }
     /** Seam view: the end of the loop (as played, crossfade in) joined to its
         start, zoomed in, with the seam's error. */
     void setSeamView(bool seam) { m_seam = seam; m_peaks.clear(); repaint(); }
@@ -148,6 +150,8 @@ private:
     std::shared_ptr<const SampleData> m_sample;
     std::shared_ptr<const juce::AudioBuffer<float>> m_crossfade;
     LoopEdit::State m_loop;
+    int m_waveFrame = 0, m_waveFrames = 0;   // a wavetable zone: its frame size and count
+    float m_wavePosition = 0.0f;
     bool m_lengthLock = false, m_seam = false;
     double m_seamFramesPerPixel = 1.0;
     void paintSeam(juce::Graphics& g);

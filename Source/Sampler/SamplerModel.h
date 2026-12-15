@@ -26,6 +26,7 @@
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <juce_data_structures/juce_data_structures.h>
 #include "../DSP/LoopEditModel.h"
+#include "SamplerWavetable.h"
 #include <array>
 #include <memory>
 #include <vector>
@@ -61,10 +62,14 @@ struct Zone
     bool stretch = false;           // time-stretch: plays at the Speed (or host tempo), pitch kept apart
     bool formant = false;           // keep the formants when transposed (played through the stretcher)
     float bpm = 0.0f;               // the sample's tempo (for syncing to the host), 0: unknown
+    int wavetableFrame = 0;         // > 0: a wavetable of frames this long (single cycles), played by Position
 
     // Derived (prepare()): the crossfaded samples that replace
     // [loop.loopEnd - n, loop.loopEnd) when the loop is played forwards
     std::shared_ptr<const juce::AudioBuffer<float>> crossfade;
+    // ...and the wavetable's band-limited frames (wavetableFrame > 0)
+    std::shared_ptr<const Wavetable> wavetable;
+    bool isWavetable() const { return wavetable != nullptr; }
 
     int numFrames() const { return sample ? sample->audio.getNumSamples() : 0; }
     bool hasLoop() const { return loop.loopOn && loop.loopEnd > loop.loopStart; }
