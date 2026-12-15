@@ -236,7 +236,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout(std::s
     juce::StringArray divisions;
     for (auto& d : syncDivisions())
         divisions.add(d.name);
-    for (int l = 0; l < 2; ++l)
+    for (int l = 0; l < kNumLfos; ++l)
     {
         const juce::String n = "LFO " + juce::String(l + 1) + " ";
         layout.add(std::make_unique<juce::AudioParameterChoice>(juce::ParameterID { id::lfo(l, "Shape"), 1 }, n + "Shape", lfoShapeNames(), 0));

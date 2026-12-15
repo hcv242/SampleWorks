@@ -164,8 +164,8 @@ void SamplerLook::drawRotarySlider(juce::Graphics& g, int x, int y, int width, i
     }
     else
     {
-        top = dark ? juce::Colour(0xff55555e) : juce::Colours::white;
-        bottom = dark ? juce::Colour(0xff393940) : juce::Colour(0xffe6e6ea);
+        top = dark ? juce::Colour(0xff3c3e45) : juce::Colours::white;      // a bit darker than the panel
+        bottom = dark ? juce::Colour(0xff2f3136) : juce::Colour(0xffe6e6ea);
     }
     if (! enabled)
     {

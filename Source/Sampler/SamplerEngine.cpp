@@ -346,7 +346,7 @@ void SamplerEngine::noteOn(int note, float velocity, const EngineParams& params)
     ++m_roundRobin;
 
     // LFOs set to restart with each note
-    for (int l = 0; l < 2; ++l)
+    for (int l = 0; l < kNumLfos; ++l)
         if (params.lfos[(size_t) l].retrigger && ! (params.lfos[(size_t) l].sync && params.lfos[(size_t) l].songPosition))
             m_lfos[(size_t) l].phase = params.lfos[(size_t) l].phase / 360.0f;
 
@@ -468,7 +468,7 @@ void SamplerEngine::noteOff(int note)
 void SamplerEngine::advanceLfos(int numSamples, const EngineParams& params, const Transport& transport, double blockPpq)
 {
     std::uniform_real_distribution<float> random(0.0f, 1.0f);
-    for (int l = 0; l < 2; ++l)
+    for (int l = 0; l < kNumLfos; ++l)
     {
         const auto& p = params.lfos[(size_t) l];
         auto& s = m_lfos[(size_t) l];
@@ -541,7 +541,7 @@ void SamplerEngine::renderVoices(juce::AudioBuffer<float>& buffer, int start, in
 {
     // LFO modulations
     Mods mods;
-    for (int l = 0; l < 2; ++l)
+    for (int l = 0; l < kNumLfos; ++l)
     {
         const auto& p = params.lfos[(size_t) l];
         const float value = m_lfos[(size_t) l].value * p.amount;

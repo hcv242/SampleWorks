@@ -62,7 +62,7 @@ struct EngineParams
         int division = 10;
         ModDest dest = ModDest::Off;
     };
-    std::array<Lfo, 2> lfos;
+    std::array<Lfo, kNumLfos> lfos;
 };
 
 /** The host's transport for a block. */
@@ -118,7 +118,7 @@ public:
 
     /** For the UI: the LFO values (0..1) and the playheads of the sounding
         voices (zone index, position in frames). */
-    std::array<std::atomic<float>, 2> lfoValues {};
+    std::array<std::atomic<float>, kNumLfos> lfoValues {};
     struct Playhead { std::atomic<int> zone { -1 }; std::atomic<float> position { 0.0f }; };
     std::array<Playhead, 8> playheads;
 
@@ -135,7 +135,7 @@ private:
     std::array<bool, 128> m_keysDown {};
 
     struct LfoState { double phase = 0.0; float value = 0.0f, held = 0.0f, from = 0.0f, to = 0.0f; };
-    std::array<LfoState, 2> m_lfos;
+    std::array<LfoState, kNumLfos> m_lfos;
     std::mt19937 m_random { 12345 };
 
     std::vector<float> m_scratchL, m_scratchR;

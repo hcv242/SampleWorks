@@ -28,7 +28,7 @@ struct SamplerProcessor::Raw
     E amp, filterEnv, pitchEnv;
     std::atomic<float> *pitchEnvPitch, *pitchEnvPosition;
     struct L { std::atomic<float> *shape, *sync, *rate, *division, *phase, *songPos, *retrigger, *dest, *amount; };
-    std::array<L, 2> lfos;
+    std::array<L, kNumLfos> lfos;
 };
 
 SamplerProcessor::SamplerProcessor()
@@ -63,7 +63,7 @@ SamplerProcessor::SamplerProcessor()
     r.pitchEnv = env("pitch");
     r.pitchEnvPitch = get(id::pitchEnvPitch);
     r.pitchEnvPosition = get(id::pitchEnvPosition);
-    for (int l = 0; l < 2; ++l)
+    for (int l = 0; l < kNumLfos; ++l)
         r.lfos[(size_t) l] = { get(id::lfo(l, "Shape")), get(id::lfo(l, "Sync")), get(id::lfo(l, "Rate")), get(id::lfo(l, "Division")),
                                get(id::lfo(l, "Phase")), get(id::lfo(l, "SongPos")), get(id::lfo(l, "Retrigger")),
                                get(id::lfo(l, "Dest")), get(id::lfo(l, "Amount")) };
@@ -120,7 +120,7 @@ void SamplerProcessor::readParameters(EngineParams& p) const
     p.pitchEnv = env(r.pitchEnv);
     p.pitchEnvPitch = r.pitchEnvPitch->load();
     p.pitchEnvPosition = r.pitchEnvPosition->load();
-    for (size_t l = 0; l < 2; ++l)
+    for (size_t l = 0; l < (size_t) kNumLfos; ++l)
     {
         auto& d = p.lfos[l];
         const auto& s = r.lfos[l];

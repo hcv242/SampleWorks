@@ -26,6 +26,10 @@
 namespace sampler
 {
 
+/** The number of LFOs. */
+constexpr int kNumLfos = 3;
+
+
 //==============================================================================
 // Filters
 

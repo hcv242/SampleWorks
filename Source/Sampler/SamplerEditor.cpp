@@ -273,8 +273,8 @@ SamplerEditor::SamplerEditor(SamplerProcessor& p)
     addAndMakeVisible(m_balance);
 
     // Modulation
-    const char* tabNames[] = { "Amp", "Filter", "Pitch", "LFO 1", "LFO 2" };
-    for (int t = 0; t < 5; ++t)
+    const char* tabNames[] = { "Amp", "Filter", "Pitch", "LFO 1", "LFO 2", "LFO 3" };
+    for (int t = 0; t < (int) m_tabs.size(); ++t)
     {
         m_tabs[(size_t) t].setButtonText(tabNames[t]);
         m_tabs[(size_t) t].setClickingTogglesState(false);
@@ -295,7 +295,7 @@ SamplerEditor::SamplerEditor(SamplerProcessor& p)
     }
     addChildComponent(m_pitchAmount);
     addChildComponent(m_positionAmount);
-    for (int l = 0; l < 2; ++l)
+    for (int l = 0; l < kNumLfos; ++l)
     {
         auto& c = m_lfos[(size_t) l];
         c.view = std::make_unique<LfoView>(state, l, [this, l] { return m_processor.getEngine().lfoValues[(size_t) l].load(); });
@@ -421,7 +421,7 @@ void SamplerEditor::applyAccents()
     }
     SamplerLook::setAccent(m_pitchAmount, lavender);
     SamplerLook::setAccent(m_positionAmount, lavender);
-    for (int t = 0; t < 5; ++t)
+    for (int t = 0; t < (int) m_tabs.size(); ++t)
         SamplerLook::setAccent(m_tabs[(size_t) t], t < 3 ? lavender : loop);
     for (auto& c : m_lfos)
         for (juce::Component* comp : std::initializer_list<juce::Component*> { c.view.get(), c.shape.get(), c.dest.get(), c.division.get(), c.rate.get(),
@@ -543,7 +543,7 @@ void SamplerEditor::resized()
     m_lfoArea = span(rowC, 8, 8);
     {
         auto head = m_lfoArea.withHeight(header).withTrimmedRight(6).reduced(0, 3);
-        for (int t = 4; t >= 3; --t)
+        for (int t = 2 + kNumLfos; t >= 3; --t)
         {
             m_tabs[(size_t) t].setBounds(head.removeFromRight(52));
             head.removeFromRight(3);
@@ -620,7 +620,7 @@ void SamplerEditor::resized()
 void SamplerEditor::showTab(int tab)
 {
     if (tab < Lfo1Tab) m_envTab = tab; else m_lfoTab = tab;
-    for (int t = 0; t < 5; ++t)
+    for (int t = 0; t < (int) m_tabs.size(); ++t)
         m_tabs[(size_t) t].setToggleState(t == m_envTab || t == m_lfoTab, juce::dontSendNotification);
     for (int e = 0; e < 3; ++e)
     {
@@ -630,7 +630,7 @@ void SamplerEditor::showTab(int tab)
     }
     m_pitchAmount.setVisible(m_envTab == PitchTab);
     m_positionAmount.setVisible(m_envTab == PitchTab);
-    for (int l = 0; l < 2; ++l)
+    for (int l = 0; l < kNumLfos; ++l)
     {
         auto& c = m_lfos[(size_t) l];
         const bool shown = m_lfoTab == Lfo1Tab + l;
