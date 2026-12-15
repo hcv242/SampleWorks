@@ -108,7 +108,9 @@ if(APPLE)
     target_link_libraries(Sampler PRIVATE "-framework Accelerate")
 endif()
 if(MSVC)
-    target_compile_options(Sampler PRIVATE /bigobj /utf-8)
+    # /Zc:__cplusplus: report C++20 (sst-filters checks it); M_PI and friends
+    target_compile_options(Sampler PRIVATE /bigobj /utf-8 /Zc:__cplusplus)
+    target_compile_definitions(Sampler PRIVATE _USE_MATH_DEFINES NOMINMAX)
 endif()
 
 sampleworks_use_sndfile(Sampler PRIVATE)
