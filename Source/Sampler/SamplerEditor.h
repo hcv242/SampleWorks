@@ -1,0 +1,118 @@
+/*
+  ==============================================================================
+
+    SamplerEditor.h
+    Sampler (SampleWorks' multisampler plugin)
+    Copyright (C) 2025 ZQ SFX
+
+    This program is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    One panel: the program bar, the sample (start, end, loop) with the
+    zone's settings, the zones over the keyboard, the filters, the tabbed
+    envelopes and LFOs, and the master section.
+
+  ==============================================================================
+*/
+
+#pragma once
+
+#include "SamplerProcessor.h"
+#include "SamplerComponents.h"
+
+namespace sampler
+{
+
+class SamplerEditor : public juce::AudioProcessorEditor,
+                      public juce::FileDragAndDropTarget,
+                      private juce::ChangeListener,
+                      private juce::Timer
+{
+public:
+    explicit SamplerEditor(SamplerProcessor&);
+    ~SamplerEditor() override;
+
+    void paint(juce::Graphics&) override;
+    void resized() override;
+
+    bool isInterestedInFileDrag(const juce::StringArray& files) override;
+    void filesDropped(const juce::StringArray& files, int x, int y) override;
+
+private:
+    SamplerProcessor& m_processor;
+    SamplerLook m_look;
+    int m_selectedZone = 0;
+    std::shared_ptr<const Program> m_program;
+    juce::String m_message;
+
+    // Program bar
+    juce::TextButton m_prevProgram { juce::String::fromUTF8("\xe2\x97\x80") }, m_nextProgram { juce::String::fromUTF8("\xe2\x96\xb6") };
+    juce::TextButton m_programButton, m_load { "Load" }, m_addSamples { "Add Samples" }, m_clear { "Clear" };
+
+    // Sample and zone
+    WaveView m_wave;
+    juce::TextButton m_prevZone { juce::String::fromUTF8("\xe2\x97\x80") }, m_nextZone { juce::String::fromUTF8("\xe2\x96\xb6") };
+    juce::TextButton m_findLoop { "Find Loop" }, m_deleteZone { "Delete" };
+    std::vector<std::unique_ptr<ValueField>> m_fields;
+    ValueField *m_root = nullptr, *m_tune = nullptr, *m_keyLow = nullptr, *m_keyHigh = nullptr, *m_velLow = nullptr,
+               *m_velHigh = nullptr, *m_volume = nullptr, *m_pan = nullptr, *m_rr = nullptr, *m_loopOn = nullptr,
+               *m_loopMode = nullptr, *m_crossfade = nullptr, *m_stretch = nullptr, *m_formant = nullptr, *m_bpm = nullptr;
+
+    // Keys
+    juce::MidiKeyboardComponent m_keyboard;
+    ZoneMap m_zoneMap;
+
+    // Filters
+    std::array<std::unique_ptr<ParamChoice>, 2> m_filterType;
+    std::array<std::array<std::unique_ptr<ParamKnob>, 6>, 2> m_filterKnobs;
+    ParamChoice m_routing, m_drivePosition;
+    ParamKnob m_balance;
+
+    // Modulation tabs
+    enum Tab { AmpTab, FilterTab, PitchTab, Lfo1Tab, Lfo2Tab };
+    std::array<juce::TextButton, 5> m_tabs;
+    int m_tab = AmpTab;
+    std::array<std::unique_ptr<EnvelopeView>, 3> m_envViews;
+    std::array<std::array<std::unique_ptr<ParamKnob>, 4>, 3> m_envKnobs;
+    ParamKnob m_pitchAmount, m_positionAmount;
+    struct LfoControls
+    {
+        std::unique_ptr<LfoView> view;
+        std::unique_ptr<ParamChoice> shape, dest, division;
+        std::unique_ptr<ParamKnob> rate, phase, amount;
+        std::unique_ptr<ParamToggle> sync, songPos, retrigger;
+    };
+    std::array<LfoControls, 2> m_lfos;
+
+    // Master
+    std::vector<std::unique_ptr<ParamKnob>> m_master;
+    ParamToggle m_speedSync;
+
+    // Layout areas (for painting the sections)
+    juce::Rectangle<int> m_barArea, m_sampleArea, m_zoneArea, m_keysArea, m_filterArea, m_modArea, m_masterArea;
+
+    void changeListenerCallback(juce::ChangeBroadcaster*) override { refresh(); }
+    void timerCallback() override;
+
+    void refresh();
+    void refreshZoneFields();
+    void showTab(int tab);
+    void showProgramMenu();
+    void selectProgram(int slot);
+    void loadFiles(const juce::StringArray& files, int key);
+    void chooseFiles(bool add);
+    const Zone* selectedZone() const;
+    void editZone(const std::function<void(Zone&)>& change);
+    void findLoop();
+    ValueField* addField(const juce::String& label);
+    void setMessage(const juce::String& message);
+    int currentSlot() const { return m_processor.getCurrentProgram(); }
+
+    std::unique_ptr<juce::FileChooser> m_chooser;
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(SamplerEditor)
+};
+
+} // namespace sampler

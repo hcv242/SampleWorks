@@ -118,6 +118,22 @@ jobs:
           cd build/SampleWorks_artefacts/Release
           zip -r ../../../SampleWorks-macOS-universal.zip SampleWorks.app
 
+      - name: Build Sampler plugin (VST3)
+        run: cmake --build build --config Release --target Sampler_VST3 --parallel 2
+
+      - name: Package Sampler plugin
+        run: |
+          cd build/Sampler_artefacts/Release/VST3
+          ls -la
+          zip -r ../../../../Sampler-VST3-macOS-universal.zip Sampler.vst3
+
+      - name: Upload Sampler plugin
+        uses: actions/upload-artifact@v4
+        with:
+          name: Sampler-VST3-macOS-universal
+          path: Sampler-VST3-macOS-universal.zip
+          retention-days: 30
+
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
@@ -214,6 +230,23 @@ jobs:
             [ -e "$dll" ] || { echo "::error::$dll is missing beside SampleWorks.exe"; exit 1; }
           done
           7z a ../../../SampleWorks-Windows-x64.zip SampleWorks.exe *.dll Keymaps Toolbars
+
+      - name: Build Sampler plugin (VST3)
+        run: cmake --build build --config Release --target Sampler_VST3 --parallel 2
+
+      - name: Package Sampler plugin
+        shell: bash
+        run: |
+          cd build/Sampler_artefacts/Release/VST3
+          ls -la
+          7z a ../../../../Sampler-VST3-Windows-x64.zip Sampler.vst3
+
+      - name: Upload Sampler plugin
+        uses: actions/upload-artifact@v4
+        with:
+          name: Sampler-VST3-Windows-x64
+          path: Sampler-VST3-Windows-x64.zip
+          retention-days: 30
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4

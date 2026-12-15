@@ -1330,3 +1330,6 @@ if(SAMPLEWORKS_BUILD_TESTS)
     endif()
 
 endif() # SAMPLEWORKS_BUILD_TESTS
+
+# The Sampler plugin (VST3)
+include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/Sampler.cmake")

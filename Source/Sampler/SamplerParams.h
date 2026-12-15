@@ -1,0 +1,156 @@
+/*
+  ==============================================================================
+
+    SamplerParams.h
+    Sampler (SampleWorks' multisampler plugin)
+    Copyright (C) 2025 ZQ SFX
+
+    This program is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    The plugin's parameters (all automatable, filter types included) and how
+    each shows its value: Hz with the note, dB, ms/s, semitones, %, degrees.
+
+  ==============================================================================
+*/
+
+#pragma once
+
+#include <juce_audio_processors/juce_audio_processors.h>
+#include <array>
+#include <atomic>
+#include <memory>
+
+namespace sampler
+{
+
+//==============================================================================
+// Filters
+
+enum class FilterKind
+{
+    Off, LP12, LP24, LPLadder, LPObxd12, LPObxd24, LPK35, LPDiode,
+    HP12, HP24, HPK35, HPObxd12,
+    BP12, BP24, Notch12, Notch24,
+    Bell, LowShelf, HighShelf, Allpass,
+    Phaser, FlangerPos, FlangerNeg, Vowel,
+    Count
+};
+
+inline juce::StringArray filterKindNames()
+{
+    return { "Off", "LP 12 dB", "LP 24 dB", "LP Ladder", "LP OB-Xd 12", "LP OB-Xd 24", "LP K35", "LP Diode",
+             "HP 12 dB", "HP 24 dB", "HP K35", "HP OB-Xd 12",
+             "BP 12 dB", "BP 24 dB", "Notch 12 dB", "Notch 24 dB",
+             "Bell", "Low Shelf", "High Shelf", "Allpass",
+             "Phaser", "Flanger +", juce::String::fromUTF8("Flanger \xe2\x88\x92"), "Vowel" };
+}
+
+/** What the filter's Shape knob does for a type ("" when it does nothing). */
+inline juce::String filterShapeName(FilterKind kind)
+{
+    switch (kind)
+    {
+        case FilterKind::Bell: case FilterKind::LowShelf: case FilterKind::HighShelf: return "Gain";
+        case FilterKind::Phaser: return "Stages";
+        case FilterKind::FlangerPos: case FilterKind::FlangerNeg: return "Mix";
+        case FilterKind::Vowel: return "Vowel";
+        default: return {};
+    }
+}
+
+/** The Shape knob's value as shown for a type (0..1 in). */
+juce::String filterShapeText(FilterKind kind, float shape);
+/** Bell / shelf gain in dB for a Shape value. */
+inline float shapeToGainDb(float shape) { return (shape * 2.0f - 1.0f) * 24.0f; }
+/** Phaser stages (2..12, even) for a Shape value. */
+inline int shapeToStages(float shape) { return 2 + 2 * juce::jlimit(0, 5, (int) std::floor(shape * 5.999f)); }
+/** What the Resonance knob does for a type. */
+inline juce::String filterResonanceName(FilterKind kind)
+{
+    switch (kind)
+    {
+        case FilterKind::Phaser: case FilterKind::FlangerPos: case FilterKind::FlangerNeg: return "Feedback";
+        case FilterKind::Vowel: return "Sharpness";
+        default: return "Resonance";
+    }
+}
+/** What the Cutoff knob does for a type. */
+inline juce::String filterCutoffName(FilterKind kind)
+{
+    switch (kind)
+    {
+        case FilterKind::Bell: case FilterKind::Phaser: case FilterKind::FlangerPos: case FilterKind::FlangerNeg: return "Frequency";
+        case FilterKind::Vowel: return "Formant";
+        default: return "Cutoff";
+    }
+}
+
+//==============================================================================
+// LFOs
+
+enum class LfoShape { Sine, Triangle, SawUp, SawDown, Square, SampleHold, SmoothRandom, Count };
+inline juce::StringArray lfoShapeNames() { return { "Sine", "Triangle", "Saw Up", "Saw Down", "Square", "S&H", "Smooth Random" }; }
+
+/** The synced LFO lengths, in beats (quarter notes), with their names. */
+struct SyncDivision { const char* name; double beats; };
+inline const std::array<SyncDivision, 19>& syncDivisions()
+{
+    static const std::array<SyncDivision, 19> d { {
+        { "1/64", 1.0 / 16 }, { "1/32T", 1.0 / 12 }, { "1/32", 1.0 / 8 }, { "1/16T", 1.0 / 6 }, { "1/16", 0.25 },
+        { "1/16D", 0.375 }, { "1/8T", 1.0 / 3 }, { "1/8", 0.5 }, { "1/8D", 0.75 }, { "1/4T", 2.0 / 3 },
+        { "1/4", 1.0 }, { "1/4D", 1.5 }, { "1/2", 2.0 }, { "1 bar", 4.0 }, { "2 bars", 8.0 },
+        { "4 bars", 16.0 }, { "8 bars", 32.0 }, { "12 bars", 48.0 }, { "16 bars", 64.0 } } };
+    return d;
+}
+
+enum class ModDest { Off, Pitch, Position, Cutoff1, Cutoff2, CutoffBoth, Resonance1, Resonance2, Drive, Volume, Pan, Count };
+inline juce::StringArray modDestNames()
+{
+    return { "Off", "Pitch", "Position", "Filter 1 Cutoff", "Filter 2 Cutoff", "Both Cutoffs",
+             "Filter 1 Resonance", "Filter 2 Resonance", "Drive", "Volume", "Pan" };
+}
+
+//==============================================================================
+// IDs
+
+namespace id
+{
+    inline const juce::String volume = "volume", tune = "tune", fine = "fine", bendRange = "bendRange",
+        velocity = "velocity", glide = "glide", polyphony = "polyphony",
+        routing = "routing", balance = "balance",
+        speed = "speed", speedSync = "speedSync", drivePosition = "drivePosition";
+
+    // Filters: "f1Type", "f2Cutoff", ...
+    inline juce::String filter(int index, const char* name) { return "f" + juce::String(index + 1) + name; }
+
+    // Envelopes: "ampAttack", "filterDecay", "pitchSustain", ...
+    inline juce::String env(const char* envelope, const char* stage) { return juce::String(envelope) + stage; }
+    inline const juce::String pitchEnvPitch = "pitchEnvPitch", pitchEnvPosition = "pitchEnvPosition";
+
+    // LFOs: "lfo1Shape", ...
+    inline juce::String lfo(int index, const char* name) { return "lfo" + juce::String(index + 1) + name; }
+}
+
+/** Shared with the parameters' text functions, so the Shape knob of each
+    filter shows its value for the filter's current type. */
+struct ParamContext
+{
+    std::array<std::atomic<int>, 2> filterKinds {};
+};
+
+juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout(std::shared_ptr<ParamContext> context);
+
+//==============================================================================
+// Value text
+
+/** "440 Hz · A3", "1.20 kHz · D5" (C3 = MIDI 60). */
+juce::String hzWithNote(float hz);
+/** "12 ms", "1.25 s". */
+juce::String timeText(float seconds);
+/** Note name of a frequency (nearest), with cents when off by more than 5. */
+juce::String noteOfFrequency(float hz);
+
+} // namespace sampler

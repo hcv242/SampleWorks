@@ -1,0 +1,144 @@
+/*
+  ==============================================================================
+
+    SamplerEngine.h
+    Sampler (SampleWorks' multisampler plugin)
+    Copyright (C) 2025 ZQ SFX
+
+    This program is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    The voices: each plays a zone (sample start, loop with its crossfade,
+    ping-pong, end), through the amp, filter and pitch envelopes, two
+    filters in series or parallel (tanh drive after each), modulated by
+    two global unipolar LFOs (free, or synced and locked to the song
+    position). Zones set to Stretch or Formant play through Signalsmith
+    Stretch: time and pitch apart, the formants kept.
+
+  ==============================================================================
+*/
+
+#pragma once
+
+#include "SamplerModel.h"
+#include "SamplerFilters.h"
+#include <juce_audio_processors/juce_audio_processors.h>
+#include <array>
+#include <random>
+
+
+namespace sampler
+{
+
+/** The parameter values for a block, read from the processor's parameters. */
+struct EngineParams
+{
+    float volumeDb = -6.0f, tune = 0.0f, fine = 0.0f, bendRange = 2.0f, velocity = 0.75f, glide = 0.0f;
+    int polyphony = 32;
+    float speed = 1.0f;
+    bool speedSync = false;
+    bool parallel = false;
+    bool driveAfterAmp = false;   // tanh drive after the amp envelope (else after each filter)
+    float balance = 0.5f;
+
+    struct Filter { FilterKind kind = FilterKind::Off; float cutoff = 1000, resonance = 0, drive = 0, keyTrack = 0, envAmount = 0, shape = 0.5f; };
+    std::array<Filter, 2> filters;
+
+    struct Env { float attack = 0, decay = 0.3f, sustain = 1, release = 0.1f; };
+    Env amp, filterEnv, pitchEnv;
+    float pitchEnvPitch = 0.0f, pitchEnvPosition = 0.0f;
+
+    struct Lfo
+    {
+        LfoShape shape = LfoShape::Sine;
+        bool sync = false, songPosition = true, retrigger = false;
+        float rate = 2.0f, phase = 0.0f, amount = 0.0f;
+        int division = 10;
+        ModDest dest = ModDest::Off;
+    };
+    std::array<Lfo, 2> lfos;
+};
+
+/** The host's transport for a block. */
+struct Transport
+{
+    double bpm = 120.0;
+    bool playing = false;
+    bool hasPosition = false;
+    double ppq = 0.0;   // quarter notes at the block's start
+};
+
+class Envelope
+{
+public:
+    void setSampleRate(double sr) { m_sampleRate = sr; }
+    void set(const EngineParams::Env& e);
+    void noteOn() { m_stage = Stage::Attack; }
+    void noteOff() { if (m_stage != Stage::Idle) m_stage = Stage::Release; }
+    void kill() { m_stage = Stage::Idle; m_level = 0.0f; }
+    bool isActive() const { return m_stage != Stage::Idle; }
+    float level() const { return m_level; }
+    float next();
+
+private:
+    enum class Stage { Idle, Attack, Decay, Sustain, Release };
+    Stage m_stage = Stage::Idle;
+    double m_sampleRate = 44100.0;
+    float m_level = 0.0f, m_attackStep = 1.0f, m_decayCoef = 0.0f, m_releaseCoef = 0.0f, m_sustain = 1.0f;
+};
+
+class SamplerEngine
+{
+public:
+    SamplerEngine();
+    ~SamplerEngine();
+
+    static constexpr int kMaxVoices = 64;
+
+    void prepare(double sampleRate, int maxBlockSize);
+    /** The programs, swapped in by the processor (between blocks). */
+    void setBank(std::shared_ptr<const Bank> bank) { m_bank = std::move(bank); }
+    /** The program that notes play: set by MIDI Program Change or the UI. */
+    std::atomic<int> currentProgram { 0 };
+
+    /** Renders a block (adds to the buffer, which the caller clears). */
+    void process(juce::AudioBuffer<float>& buffer, const juce::MidiBuffer& midi,
+                 const EngineParams& params, const Transport& transport);
+
+    void allNotesOff();
+
+    /** For the UI: the LFO values (0..1) and the playheads of the sounding
+        voices (zone index, position in frames). */
+    std::array<std::atomic<float>, 2> lfoValues {};
+    struct Playhead { std::atomic<int> zone { -1 }; std::atomic<float> position { 0.0f }; };
+    std::array<Playhead, 8> playheads;
+
+private:
+    struct Voice;
+    std::vector<std::unique_ptr<Voice>> m_voices;
+    std::shared_ptr<const Bank> m_bank;
+    double m_sampleRate = 44100.0;
+    juce::uint64 m_noteCounter = 0;
+    int m_roundRobin = 0;
+    float m_bend = 0.0f;
+    bool m_sustainPedal = false;
+    float m_lastNotePitch = -1.0f;
+    std::array<bool, 128> m_keysDown {};
+
+    struct LfoState { double phase = 0.0; float value = 0.0f, held = 0.0f, from = 0.0f, to = 0.0f; };
+    std::array<LfoState, 2> m_lfos;
+    std::mt19937 m_random { 12345 };
+
+    std::vector<float> m_scratchL, m_scratchR;
+
+    void handleMidi(const juce::MidiMessage& m, const EngineParams& params);
+    void noteOn(int note, float velocity, const EngineParams& params);
+    void noteOff(int note);
+    void advanceLfos(int numSamples, const EngineParams& params, const Transport& transport, double blockPpq);
+    void renderVoices(juce::AudioBuffer<float>& buffer, int start, int numSamples,
+                      const EngineParams& params, const Transport& transport);
+};
+
+} // namespace sampler

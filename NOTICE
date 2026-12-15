@@ -41,6 +41,31 @@ libsndfile
   static library without external codecs (cmake/LibSndFile.cmake).
 
 --------------------------------------------------------------------------------
+Sampler plugin (VST3): third-party code it is built with
+(fetched at fixed commits by cmake/Sampler.cmake; header-only)
+
+sst-filters and sst-basic-blocks (Surge Synth Team)
+- Used for: the Sampler's low/high/band-pass, notch, ladder, OB-Xd, K35,
+  diode, bell/shelf, allpass and comb (flanger) filters
+- License: GPL-3.0 (the same as SampleWorks: LICENSE)
+- Copyright: © 2019-2025 various authors (the Surge Synth Team)
+- Homepage: https://github.com/surge-synthesizer/sst-filters ,
+  https://github.com/surge-synthesizer/sst-basic-blocks
+
+SIMDe (SIMD Everywhere)
+- Used for: SSE instructions of sst-filters on ARM (Apple Silicon)
+- License: MIT (full text: ThirdPartyLicenses/simde-LICENSE.txt)
+- Copyright: © 2017 Evan Nemerson and contributors
+- Homepage: https://github.com/simd-everywhere/simde
+
+Signalsmith Stretch and Signalsmith Linear (Signalsmith Audio)
+- Used for: the Sampler's time-stretch and formant-preserving transposition
+- License: MIT (full text: ThirdPartyLicenses/SignalsmithStretch-LICENSE.txt,
+  ThirdPartyLicenses/SignalsmithLinear-LICENSE.txt)
+- Copyright: © 2022-2025 Geraint Luff / Signalsmith Audio Ltd
+- Homepage: https://github.com/Signalsmith-Audio/signalsmith-stretch
+
+--------------------------------------------------------------------------------
 ConvertWithMoss (ported code)
 - Used for: opening GigaStudio, DLS, SoundFont 2, Ableton Sampler, Bitwig
   multisample, E-mu (Emulator III/IV/X), Akai S1000/S3000 and Akai

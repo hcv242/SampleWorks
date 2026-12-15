@@ -15,7 +15,7 @@
 
 #pragma once
 
-#include <juce_core/juce_core.h>
+#include <juce_audio_basics/juce_audio_basics.h>
 
 namespace sampleworks
 {
@@ -40,5 +40,11 @@ TempoInfo readTempoInfo(const juce::File& file, double lengthSeconds);
 /** The tempo in a file name: "128bpm", "128 BPM", or a lone number from 60
     to 200 between separators ("AHV_120_A#m_Vocal"). 0 when none. */
 double tempoFromFileName(const juce::String& name);
+
+/** The tempo of a phrase or loop by listening to it: the beat period from the
+    autocorrelation of its onsets (60..200 BPM, near 120 preferred), snapped
+    to a whole number of bars over the sample's length when one is close.
+    0 when the audio has no clear beat (or is shorter than 1.5 s). */
+double estimateTempo(const juce::AudioBuffer<float>& audio, double sampleRate);
 
 } // namespace sampleworks

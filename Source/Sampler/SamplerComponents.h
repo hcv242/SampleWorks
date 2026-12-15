@@ -1,0 +1,227 @@
+/*
+  ==============================================================================
+
+    SamplerComponents.h
+    Sampler (SampleWorks' multisampler plugin)
+    Copyright (C) 2025 ZQ SFX
+
+    This program is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    The panel's parts: knobs and selectors bound to parameters (each shows
+    its value in its units, and takes typed values), read-out fields for a
+    zone's settings, the sample view (start, end, loop and its crossfade),
+    the zone map over the keyboard, and the envelope and LFO displays.
+
+  ==============================================================================
+*/
+
+#pragma once
+
+#include "SamplerLook.h"
+#include "SamplerModel.h"
+#include "SamplerParams.h"
+#include <juce_audio_utils/juce_audio_utils.h>
+
+namespace sampler
+{
+
+//==============================================================================
+/** A knob bound to a parameter: name engraved above, value read-out below
+    (click it to type a value; double-click the knob for the default). */
+class ParamKnob : public juce::Component, private juce::Slider::Listener
+{
+public:
+    ParamKnob(juce::AudioProcessorValueTreeState& state, const juce::String& paramId, const juce::String& label, bool bipolar = false);
+    ~ParamKnob() override;
+
+    void setLabel(const juce::String& label) { m_label = label; repaint(); }
+    void refreshValue() { repaint(); }
+
+    void paint(juce::Graphics&) override;
+    void resized() override;
+    void mouseDown(const juce::MouseEvent&) override;
+
+private:
+    juce::RangedAudioParameter* m_param = nullptr;
+    juce::String m_label;
+    juce::Slider m_slider;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> m_attachment;
+    std::unique_ptr<juce::TextEditor> m_editor;
+    juce::Rectangle<int> m_valueArea;
+
+    void sliderValueChanged(juce::Slider*) override { repaint(m_valueArea); }
+    void showEditor();
+};
+
+/** A selector bound to a choice parameter, its name engraved above. */
+class ParamChoice : public juce::Component
+{
+public:
+    ParamChoice(juce::AudioProcessorValueTreeState& state, const juce::String& paramId, const juce::String& label);
+    void paint(juce::Graphics&) override;
+    void resized() override;
+    juce::ComboBox& box() { return m_box; }
+
+private:
+    juce::String m_label;
+    juce::ComboBox m_box;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> m_attachment;
+};
+
+/** An LED switch bound to a boolean parameter. */
+class ParamToggle : public juce::ToggleButton
+{
+public:
+    ParamToggle(juce::AudioProcessorValueTreeState& state, const juce::String& paramId, const juce::String& label);
+
+private:
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> m_attachment;
+};
+
+/** A read-out for one of a zone's settings: drag up/down to change it,
+    double-click to type. */
+class ValueField : public juce::Component
+{
+public:
+    ValueField(const juce::String& label);
+
+    std::function<juce::String()> getText;
+    std::function<void(int steps, bool fine)> onDrag;      // steps: + up, - down
+    std::function<void(const juce::String&)> onTyped;
+    std::function<void()> onClick;                        // instead of dragging (switch-like fields)
+
+    void refresh() { repaint(); }
+    void paint(juce::Graphics&) override;
+    void mouseDown(const juce::MouseEvent&) override;
+    void mouseDrag(const juce::MouseEvent&) override;
+    void mouseUp(const juce::MouseEvent&) override;
+    void mouseDoubleClick(const juce::MouseEvent&) override;
+    void mouseWheelMove(const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
+
+private:
+    juce::String m_label;
+    int m_dragSteps = 0;
+    bool m_dragged = false;
+    std::unique_ptr<juce::TextEditor> m_editor;
+};
+
+//==============================================================================
+/** The selected zone's sample: drag S/E (start/end), the loop's points, the
+    loop itself (inside it) and its crossfade (the handle left of the loop
+    end). Wheel zooms, shift+wheel scrolls. */
+class WaveView : public juce::Component, private juce::Timer
+{
+public:
+    WaveView();
+
+    void setZone(const Zone* zone, int zoneIndex);
+    std::function<void(const LoopEdit::State&)> onLoopChanged;
+    /** The playheads of the sounding voices (zone index, position). */
+    std::function<std::vector<std::pair<int, float>>()> getPlayheads;
+
+    void paint(juce::Graphics&) override;
+    void resized() override { m_peaks.clear(); }
+    void mouseMove(const juce::MouseEvent&) override;
+    void mouseDown(const juce::MouseEvent&) override;
+    void mouseDrag(const juce::MouseEvent&) override;
+    void mouseUp(const juce::MouseEvent&) override;
+    void mouseDoubleClick(const juce::MouseEvent&) override;
+    void mouseWheelMove(const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
+
+private:
+    enum class Handle { None, Start, End, LoopStart, LoopEnd, LoopBody, Crossfade };
+    std::shared_ptr<const SampleData> m_sample;
+    LoopEdit::State m_loop;
+    int m_zoneIndex = -1;
+    double m_viewStart = 0.0, m_viewLength = 1.0;   // frames shown
+    Handle m_drag = Handle::None, m_hover = Handle::None;
+    juce::int64 m_dragOrigin = 0;
+    LoopEdit::State m_dragStartLoop;
+    std::vector<std::pair<float, float>> m_peaks;    // min/max a pixel column
+    std::vector<std::pair<int, float>> m_playheads;
+
+    juce::Rectangle<float> waveArea() const;
+    float frameToX(double frame) const;
+    double xToFrame(float x) const;
+    Handle handleAt(juce::Point<float> p) const;
+    void buildPeaks();
+    void timerCallback() override;
+};
+
+//==============================================================================
+/** The zones over the keyboard: across, the keys; up, the velocities.
+    Click a zone to select it; drag it to move, its edges to resize. */
+class ZoneMap : public juce::Component, public juce::FileDragAndDropTarget
+{
+public:
+    explicit ZoneMap(juce::MidiKeyboardComponent& keyboard);
+
+    void setProgram(std::shared_ptr<const Program> program, int selected);
+    std::function<void(int)> onSelect;
+    std::function<void(int, const Zone&)> onZoneChanged;
+    std::function<void(const juce::StringArray&, int key)> onFilesDropped;
+    std::function<std::vector<int>()> getSoundingZones;
+
+    void paint(juce::Graphics&) override;
+    void mouseMove(const juce::MouseEvent&) override;
+    void mouseDown(const juce::MouseEvent&) override;
+    void mouseDrag(const juce::MouseEvent&) override;
+    void mouseUp(const juce::MouseEvent&) override;
+
+    bool isInterestedInFileDrag(const juce::StringArray& files) override;
+    void fileDragEnter(const juce::StringArray&, int, int) override { m_dropHover = true; repaint(); }
+    void fileDragExit(const juce::StringArray&) override { m_dropHover = false; repaint(); }
+    void filesDropped(const juce::StringArray& files, int x, int y) override;
+
+    float keyLeft(int key) const;
+    float keyRight(int key) const;
+    int keyAt(float x) const;
+
+private:
+    enum class Edge { None, Body, Left, Right, Top, Bottom };
+    juce::MidiKeyboardComponent& m_keyboard;
+    std::shared_ptr<const Program> m_program;
+    int m_selected = -1;
+    Edge m_edge = Edge::None;
+    Zone m_dragZone;
+    int m_dragKey = 0, m_dragVel = 0;
+    bool m_dropHover = false;
+
+    juce::Rectangle<float> zoneRect(const Zone& z) const;
+    int velocityAt(float y) const;
+    Edge edgeAt(const Zone& z, juce::Point<float> p) const;
+};
+
+//==============================================================================
+/** An envelope's shape from its four parameters (and, for the pitch
+    envelope, its amounts). */
+class EnvelopeView : public juce::Component, private juce::Timer
+{
+public:
+    EnvelopeView(juce::AudioProcessorValueTreeState& state, const juce::String& prefix);
+    void paint(juce::Graphics&) override;
+
+private:
+    std::atomic<float> *m_attack, *m_decay, *m_sustain, *m_release;
+    float m_last[4] {};
+    void timerCallback() override;
+};
+
+/** An LFO's wave, with its current value lit. */
+class LfoView : public juce::Component, private juce::Timer
+{
+public:
+    LfoView(juce::AudioProcessorValueTreeState& state, int index, std::function<float()> value);
+    void paint(juce::Graphics&) override;
+
+private:
+    std::atomic<float> *m_shape, *m_phase;
+    std::function<float()> m_value;
+    float m_current = 0.0f;
+    void timerCallback() override;
+};
+
+} // namespace sampler

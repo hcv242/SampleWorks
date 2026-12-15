@@ -1,0 +1,698 @@
+/*
+  ==============================================================================
+
+    SamplerEngine.cpp
+    Sampler (SampleWorks' multisampler plugin)
+    Copyright (C) 2025 ZQ SFX
+
+    This program is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+  ==============================================================================
+*/
+
+#include "SamplerEngine.h"
+#include <signalsmith-stretch/signalsmith-stretch.h>
+#include <cmath>
+
+namespace sampler
+{
+
+using Stretch = signalsmith::stretch::SignalsmithStretch<float>;
+
+//==============================================================================
+// Envelope: linear attack, exponential decay and release (to -60 dB in the time set)
+
+void Envelope::set(const EngineParams::Env& e)
+{
+    const double sr = m_sampleRate;
+    m_attackStep = e.attack > 0.0005f ? (float) (1.0 / (e.attack * sr)) : 1.0f;
+    m_decayCoef = e.decay > 0.0005f ? (float) std::exp(-6.907755 / (e.decay * sr)) : 0.0f;
+    m_releaseCoef = e.release > 0.0005f ? (float) std::exp(-6.907755 / (e.release * sr)) : 0.0f;
+    m_sustain = juce::jlimit(0.0f, 1.0f, e.sustain);
+}
+
+float Envelope::next()
+{
+    switch (m_stage)
+    {
+        case Stage::Idle:
+            return 0.0f;
+        case Stage::Attack:
+            m_level += m_attackStep;
+            if (m_level >= 1.0f)
+            {
+                m_level = 1.0f;
+                m_stage = Stage::Decay;
+            }
+            break;
+        case Stage::Decay:
+            m_level = m_sustain + (m_level - m_sustain) * m_decayCoef;
+            if (std::abs(m_level - m_sustain) < 1.0e-4f)
+            {
+                m_level = m_sustain;
+                m_stage = Stage::Sustain;
+            }
+            break;
+        case Stage::Sustain:
+            m_level = m_sustain;
+            break;
+        case Stage::Release:
+            m_level *= m_releaseCoef;
+            if (m_level < 1.0e-4f)
+            {
+                m_level = 0.0f;
+                m_stage = Stage::Idle;
+            }
+            break;
+    }
+    return m_level;
+}
+
+//==============================================================================
+// Reading a zone's sample
+
+namespace
+{
+    /** Frame i of a zone's sample, the forward loop wrapped and its crossfade in. */
+    inline float frameAt(const Zone& z, int ch, juce::int64 i)
+    {
+        const auto& audio = z.sample->audio;
+        ch = juce::jmin(ch, audio.getNumChannels() - 1);
+        const auto& L = z.loop;
+        const bool forwardLoop = z.hasLoop() && z.loopMode == LoopMode::Forward;
+        if (forwardLoop && i >= L.loopEnd)
+            i = L.loopStart + (i - L.loopStart) % (L.loopEnd - L.loopStart);
+        const juce::int64 total = audio.getNumSamples();
+        if (i < 0) i = 0;
+        if (i >= total) i = total - 1;
+        if (forwardLoop && z.crossfade != nullptr)
+        {
+            const juce::int64 n = z.crossfade->getNumSamples();
+            if (i >= L.loopEnd - n && i < L.loopEnd)
+                return z.crossfade->getSample(juce::jmin(ch, z.crossfade->getNumChannels() - 1), (int) (i - (L.loopEnd - n)));
+        }
+        return audio.getSample(ch, (int) i);
+    }
+
+    /** 4-point Hermite interpolation at a fractional frame. */
+    inline float interpolate(const Zone& z, int ch, double position)
+    {
+        const auto i = (juce::int64) std::floor(position);
+        const float t = (float) (position - (double) i);
+        const float y0 = frameAt(z, ch, i - 1), y1 = frameAt(z, ch, i), y2 = frameAt(z, ch, i + 1), y3 = frameAt(z, ch, i + 2);
+        const float c1 = 0.5f * (y2 - y0);
+        const float c2 = y0 - 2.5f * y1 + 2.0f * y2 - 0.5f * y3;
+        const float c3 = 0.5f * (y3 - y0) + 1.5f * (y1 - y2);
+        return ((c3 * t + c2) * t + c1) * t + y1;
+    }
+
+    float lfoShapeValue(LfoShape shape, double phase, float held, float from, float to)
+    {
+        const float p = (float) phase;
+        switch (shape)
+        {
+            case LfoShape::Sine:         return 0.5f - 0.5f * std::cos(juce::MathConstants<float>::twoPi * p);
+            case LfoShape::Triangle:     return p < 0.5f ? p * 2.0f : 2.0f - p * 2.0f;
+            case LfoShape::SawUp:        return p;
+            case LfoShape::SawDown:      return 1.0f - p;
+            case LfoShape::Square:       return p < 0.5f ? 1.0f : 0.0f;
+            case LfoShape::SampleHold:   return held;
+            case LfoShape::SmoothRandom: return from + (to - from) * (0.5f - 0.5f * std::cos(juce::MathConstants<float>::pi * p));
+            default:                     return 0.0f;
+        }
+    }
+
+    /** The modulations of a sub-block. */
+    struct Mods
+    {
+        float pitch = 0, position = 0, cutoff[2] {}, resonance[2] {}, drive = 0, volume = 1, pan = 0;
+    };
+}
+
+//==============================================================================
+// Voice
+
+struct SamplerEngine::Voice
+{
+    bool active = false;
+    int note = 60;
+    float velocity = 1.0f;
+    juce::uint64 order = 0;
+    std::shared_ptr<const Program> program;
+    const Zone* zone = nullptr;
+    int zoneIndex = -1;
+
+    double position = 0.0;      // playhead, frames of the sample
+    int direction = 1;
+    bool released = false, heldByPedal = false;
+    float pitch = 60.0f, targetPitch = 60.0f;
+    int stealSamples = 0;       // > 0: fading out to make room
+    static constexpr int kStealLength = 96;
+
+    Envelope amp, filterEnv, pitchEnv;
+    std::array<FilterSlot, 2> filters;
+
+    // Time-stretch / formant
+    bool stretched = false;
+    std::unique_ptr<Stretch> stretch;
+    std::vector<float> inL, inR, seekL, seekR;
+    double inputCarry = 0.0;
+
+    std::vector<float> left, right, scratchL, scratchR;
+
+    /** Moves the playhead; false when the sample has ended. */
+    bool advance(double increment)
+    {
+        const auto& L = zone->loop;
+        position += direction > 0 ? increment : -increment;
+        if (zone->hasLoop())
+        {
+            const double start = (double) L.loopStart, end = (double) L.loopEnd, length = end - start;
+            if (zone->loopMode == LoopMode::Forward)
+            {
+                if (position >= end)
+                    position = start + std::fmod(position - start, length);
+            }
+            else
+            {
+                const double last = end - 1.0;
+                for (int guard = 0; guard < 4 && (position > last || position < start); ++guard)
+                {
+                    if (position > last) { position = 2.0 * last - position; direction = -1; }
+                    if (position < start) { position = 2.0 * start - position; direction = 1; }
+                }
+            }
+            return true;
+        }
+        return position < (double) L.sampleEnd;
+    }
+
+    /** The frame read at the playhead plus an offset (position modulation). */
+    void read(double offset, float& l, float& r) const
+    {
+        const auto& L = zone->loop;
+        double p = position + offset;
+        if (zone->hasLoop())
+        {
+            if (zone->loopMode == LoopMode::Forward)
+            {
+                if (p >= (double) L.loopEnd)
+                    p = (double) L.loopStart + std::fmod(p - (double) L.loopStart, (double) (L.loopEnd - L.loopStart));
+            }
+            else
+                p = juce::jlimit((double) L.sampleStart, (double) L.loopEnd - 1.0, p);
+        }
+        else if (p >= (double) L.sampleEnd)
+        {
+            l = r = 0.0f;
+            return;
+        }
+        p = juce::jmax((double) L.sampleStart, p);
+        l = interpolate(*zone, 0, p);
+        r = zone->sample->audio.getNumChannels() > 1 ? interpolate(*zone, 1, p) : l;
+    }
+
+    /** Fills count frames of the sample at its own pitch (resampled to the
+        host rate) for the stretcher; false once the sample has ended. */
+    bool generate(float* l, float* r, int count, double step, double offset)
+    {
+        bool playing = true;
+        for (int i = 0; i < count; ++i)
+        {
+            if (playing)
+            {
+                read(offset, l[i], r[i]);
+                playing = advance(step);
+            }
+            else
+                l[i] = r[i] = 0.0f;
+        }
+        return playing;
+    }
+};
+
+//==============================================================================
+
+SamplerEngine::SamplerEngine()
+{
+    for (int i = 0; i < kMaxVoices; ++i)
+        m_voices.push_back(std::make_unique<Voice>());
+}
+
+SamplerEngine::~SamplerEngine() = default;
+
+void SamplerEngine::prepare(double sampleRate, int maxBlockSize)
+{
+    m_sampleRate = sampleRate;
+    m_scratchL.assign((size_t) juce::jmax(maxBlockSize, FilterSlot::kSubBlock), 0.0f);
+    m_scratchR = m_scratchL;
+    for (auto& v : m_voices)
+    {
+        v->active = false;
+        v->amp.setSampleRate(sampleRate);
+        v->filterEnv.setSampleRate(sampleRate);
+        v->pitchEnv.setSampleRate(sampleRate);
+        for (auto& f : v->filters)
+            f.prepare(sampleRate);
+        v->left.assign(FilterSlot::kSubBlock, 0.0f);
+        v->right.assign(FilterSlot::kSubBlock, 0.0f);
+        v->scratchL.assign(FilterSlot::kSubBlock, 0.0f);
+        v->scratchR.assign(FilterSlot::kSubBlock, 0.0f);
+        // The stretcher (quality preset); its buffers allocated here, not on the audio thread
+        if (v->stretch == nullptr)
+            v->stretch = std::make_unique<Stretch>(1234 + (long) m_voices.size());
+        v->stretch->presetDefault(2, (float) sampleRate);
+        const int maxInput = FilterSlot::kSubBlock * 5 + 4;
+        v->inL.assign((size_t) maxInput, 0.0f);
+        v->inR.assign((size_t) maxInput, 0.0f);
+        const int seekMax = v->stretch->outputSeekLength(4.0f) + 16;
+        v->seekL.assign((size_t) seekMax, 0.0f);
+        v->seekR.assign((size_t) seekMax, 0.0f);
+    }
+}
+
+void SamplerEngine::allNotesOff()
+{
+    for (auto& v : m_voices)
+        if (v->active)
+        {
+            v->released = true;
+            v->heldByPedal = false;
+            v->amp.noteOff();
+            v->filterEnv.noteOff();
+            v->pitchEnv.noteOff();
+        }
+    m_keysDown.fill(false);
+}
+
+void SamplerEngine::handleMidi(const juce::MidiMessage& m, const EngineParams& params)
+{
+    if (m.isNoteOn())
+        noteOn(m.getNoteNumber(), m.getFloatVelocity(), params);
+    else if (m.isNoteOff())
+        noteOff(m.getNoteNumber());
+    else if (m.isPitchWheel())
+        m_bend = juce::jlimit(-1.0f, 1.0f, (float) (m.getPitchWheelValue() - 8192) / 8192.0f);
+    else if (m.isSustainPedalOn())
+        m_sustainPedal = true;
+    else if (m.isSustainPedalOff())
+    {
+        m_sustainPedal = false;
+        for (auto& v : m_voices)
+            if (v->active && v->heldByPedal)
+            {
+                v->heldByPedal = false;
+                v->released = true;
+                v->amp.noteOff();
+                v->filterEnv.noteOff();
+                v->pitchEnv.noteOff();
+            }
+    }
+    else if (m.isProgramChange())
+        currentProgram.store(juce::jlimit(0, 127, m.getProgramChangeNumber()));
+    else if (m.isAllNotesOff() || m.isAllSoundOff())
+        allNotesOff();
+}
+
+void SamplerEngine::noteOn(int note, float velocity, const EngineParams& params)
+{
+    if (m_bank == nullptr)
+        return;
+    const auto& program = m_bank->programs[(size_t) juce::jlimit(0, 127, currentProgram.load())];
+    if (program == nullptr || program->zones.empty())
+        return;
+    m_keysDown[(size_t) note] = true;
+    const int velocity127 = juce::jlimit(1, 127, juce::roundToInt(velocity * 127.0f));
+    const int rrLength = program->roundRobinLength();
+    const int rrPosition = rrLength > 0 ? (m_roundRobin % rrLength) + 1 : 0;
+    ++m_roundRobin;
+
+    // LFOs set to restart with each note
+    for (int l = 0; l < 2; ++l)
+        if (params.lfos[(size_t) l].retrigger && ! (params.lfos[(size_t) l].sync && params.lfos[(size_t) l].songPosition))
+            m_lfos[(size_t) l].phase = params.lfos[(size_t) l].phase / 360.0f;
+
+    const float startPitch = m_lastNotePitch;
+    m_lastNotePitch = (float) note;
+
+    for (int zi = 0; zi < (int) program->zones.size(); ++zi)
+    {
+        const auto& zone = program->zones[(size_t) zi];
+        if (note < zone.keyLow || note > zone.keyHigh || velocity127 < zone.velLow || velocity127 > zone.velHigh)
+            continue;
+        if (zone.roundRobin > 0 && zone.roundRobin != rrPosition)
+            continue;
+        if (zone.sample == nullptr || zone.numFrames() < 4)
+            continue;
+
+        // Room within the polyphony: the oldest voices fade out
+        int sounding = 0;
+        for (auto& v : m_voices)
+            if (v->active && v->stealSamples == 0)
+                ++sounding;
+        while (sounding >= params.polyphony)
+        {
+            Voice* oldest = nullptr;
+            for (auto& v : m_voices)
+                if (v->active && v->stealSamples == 0 && (oldest == nullptr || v->order < oldest->order))
+                    oldest = v.get();
+            if (oldest == nullptr)
+                break;
+            oldest->stealSamples = Voice::kStealLength;
+            --sounding;
+        }
+
+        Voice* voice = nullptr;
+        for (auto& v : m_voices)
+            if (! v->active) { voice = v.get(); break; }
+        if (voice == nullptr)
+        {
+            for (auto& v : m_voices)
+                if (voice == nullptr || v->order < voice->order)
+                    voice = v.get();
+        }
+
+        auto& v = *voice;
+        v.active = true;
+        v.note = note;
+        v.velocity = velocity;
+        v.order = ++m_noteCounter;
+        v.program = program;
+        v.zone = &zone;
+        v.zoneIndex = zi;
+        v.position = (double) zone.loop.sampleStart;
+        v.direction = 1;
+        v.released = false;
+        v.heldByPedal = false;
+        v.stealSamples = 0;
+        v.targetPitch = (float) note;
+        v.pitch = params.glide > 0.0005f && startPitch >= 0.0f ? startPitch : (float) note;
+        v.amp.set(params.amp);
+        v.filterEnv.set(params.filterEnv);
+        v.pitchEnv.set(params.pitchEnv);
+        v.amp.kill();
+        v.filterEnv.kill();
+        v.pitchEnv.kill();
+        v.amp.noteOn();
+        v.filterEnv.noteOn();
+        v.pitchEnv.noteOn();
+        for (auto& f : v.filters)
+            f.reset();
+
+        // Stretched / formant zones: the stretcher primed with the sample's start,
+        // so its output starts at once (no latency)
+        v.stretched = zone.stretch || zone.formant;
+        v.inputCarry = 0.0;
+        if (v.stretched)
+        {
+            const double step = zone.sample->sampleRate / m_sampleRate;
+            const float speed = juce::jlimit(0.25f, 4.0f, zone.stretch ? params.speed : 1.0f);
+            const int seekLength = juce::jmin((int) v.seekL.size(), v.stretch->outputSeekLength(speed));
+            v.generate(v.seekL.data(), v.seekR.data(), seekLength, step, 0.0);
+            float* inputs[2] = { v.seekL.data(), v.seekR.data() };
+            v.stretch->outputSeek(inputs, seekLength);
+        }
+    }
+}
+
+void SamplerEngine::noteOff(int note)
+{
+    m_keysDown[(size_t) note] = false;
+    for (auto& v : m_voices)
+        if (v->active && v->note == note && ! v->released)
+        {
+            if (m_sustainPedal)
+            {
+                v->heldByPedal = true;
+                continue;
+            }
+            v->released = true;
+            v->amp.noteOff();
+            v->filterEnv.noteOff();
+            v->pitchEnv.noteOff();
+        }
+}
+
+void SamplerEngine::advanceLfos(int numSamples, const EngineParams& params, const Transport& transport, double blockPpq)
+{
+    std::uniform_real_distribution<float> random(0.0f, 1.0f);
+    for (int l = 0; l < 2; ++l)
+    {
+        const auto& p = params.lfos[(size_t) l];
+        auto& s = m_lfos[(size_t) l];
+        const double beats = syncDivisions()[(size_t) juce::jlimit(0, (int) syncDivisions().size() - 1, p.division)].beats;
+        const double previous = s.phase;
+        if (p.sync && p.songPosition && transport.hasPosition)
+        {
+            // Locked to the song: the phase follows the position in the song, plus the Phase knob
+            const double value = blockPpq / beats + p.phase / 360.0;
+            s.phase = value - std::floor(value);
+        }
+        else
+        {
+            const double hz = p.sync ? transport.bpm / 60.0 / beats : (double) p.rate;
+            s.phase += hz * numSamples / m_sampleRate;
+            s.phase -= std::floor(s.phase);
+        }
+        if (s.phase < previous)   // wrapped: a new random value
+        {
+            s.held = random(m_random);
+            s.from = s.to;
+            s.to = random(m_random);
+        }
+        s.value = lfoShapeValue(p.shape, s.phase, s.held, s.from, s.to);
+        lfoValues[(size_t) l].store(s.value);
+    }
+}
+
+void SamplerEngine::process(juce::AudioBuffer<float>& buffer, const juce::MidiBuffer& midi,
+                            const EngineParams& params, const Transport& transport)
+{
+    const int total = buffer.getNumSamples();
+    auto events = midi.cbegin();
+    int position = 0;
+    while (position < total)
+    {
+        // MIDI at or before this point
+        while (events != midi.cend() && (*events).samplePosition <= position)
+        {
+            handleMidi((*events).getMessage(), params);
+            ++events;
+        }
+        int next = juce::jmin(total, position + FilterSlot::kSubBlock);
+        if (events != midi.cend())
+            next = juce::jmin(next, juce::jmax(position + 1, (*events).samplePosition));
+        const int n = next - position;
+        const double ppq = transport.ppq + position / m_sampleRate * transport.bpm / 60.0;
+        advanceLfos(n, params, transport, ppq);
+        renderVoices(buffer, position, n, params, transport);
+        position = next;
+    }
+    for (; events != midi.cend(); ++events)
+        handleMidi((*events).getMessage(), params);
+
+    // Playheads for the display
+    size_t shown = 0;
+    for (auto& v : m_voices)
+        if (v->active && shown < playheads.size())
+        {
+            playheads[shown].zone.store(v->zoneIndex);
+            playheads[shown].position.store((float) v->position);
+            ++shown;
+        }
+    for (; shown < playheads.size(); ++shown)
+        playheads[shown].zone.store(-1);
+}
+
+void SamplerEngine::renderVoices(juce::AudioBuffer<float>& buffer, int start, int n,
+                                 const EngineParams& params, const Transport& transport)
+{
+    // LFO modulations
+    Mods mods;
+    for (int l = 0; l < 2; ++l)
+    {
+        const auto& p = params.lfos[(size_t) l];
+        const float value = m_lfos[(size_t) l].value * p.amount;
+        switch (p.dest)
+        {
+            case ModDest::Pitch:      mods.pitch += value * 12.0f; break;
+            case ModDest::Position:   mods.position += value; break;
+            case ModDest::Cutoff1:    mods.cutoff[0] += value * 4.0f; break;
+            case ModDest::Cutoff2:    mods.cutoff[1] += value * 4.0f; break;
+            case ModDest::CutoffBoth: mods.cutoff[0] += value * 4.0f; mods.cutoff[1] += value * 4.0f; break;
+            case ModDest::Resonance1: mods.resonance[0] += value; break;
+            case ModDest::Resonance2: mods.resonance[1] += value; break;
+            case ModDest::Drive:      mods.drive += value * 24.0f; break;
+            case ModDest::Volume:
+                mods.volume *= p.amount >= 0.0f ? 1.0f - p.amount * m_lfos[(size_t) l].value
+                                                : 1.0f + p.amount * (1.0f - m_lfos[(size_t) l].value);
+                break;
+            case ModDest::Pan:        mods.pan += p.amount * (m_lfos[(size_t) l].value * 2.0f - 1.0f); break;
+            default: break;
+        }
+    }
+
+    const float master = juce::Decibels::decibelsToGain(params.volumeDb, -60.0f);
+    const float glideCoef = params.glide > 0.0005f ? (float) std::exp(-(double) n / (params.glide * 0.25 * m_sampleRate)) : 0.0f;
+    auto* outL = buffer.getWritePointer(0, start);
+    auto* outR = buffer.getNumChannels() > 1 ? buffer.getWritePointer(1, start) : nullptr;
+
+    for (auto& voicePtr : m_voices)
+    {
+        auto& v = *voicePtr;
+        if (! v.active)
+            continue;
+        const auto& zone = *v.zone;
+        v.amp.set(params.amp);
+        v.filterEnv.set(params.filterEnv);
+        v.pitchEnv.set(params.pitchEnv);
+
+        // Pitch: glide toward the note, then the envelopes, bend, tuning and LFOs
+        v.pitch = v.targetPitch + (v.pitch - v.targetPitch) * glideCoef;
+        const float pitchEnvValue = v.pitchEnv.level();
+        const float semitones = v.pitch - (float) zone.root + (float) zone.tuneCents / 100.0f
+                              + params.tune + params.fine / 100.0f + m_bend * params.bendRange
+                              + pitchEnvValue * params.pitchEnvPitch + mods.pitch;
+        const double frames = (double) juce::jmax<juce::int64>(1, zone.loop.sampleEnd - zone.loop.sampleStart);
+        const double offset = (double) (pitchEnvValue * params.pitchEnvPosition + mods.position) * frames;
+
+        bool playing = true;
+        if (v.stretched)
+        {
+            const double step = zone.sample->sampleRate / m_sampleRate;
+            float speed = 1.0f;
+            if (zone.stretch)
+                speed = params.speedSync && zone.bpm > 0.0f && transport.bpm > 0.0 ? (float) (transport.bpm / zone.bpm) : params.speed;
+            else
+                speed = std::pow(2.0f, semitones / 12.0f);   // formant only: lasts as a plain transposition would
+            speed = juce::jlimit(0.25f, 4.0f, speed);
+            v.inputCarry += n * (double) speed;
+            const int count = juce::jmin((int) v.inL.size(), (int) v.inputCarry);
+            v.inputCarry -= count;
+            playing = v.generate(v.inL.data(), v.inR.data(), count, step, offset);
+            v.stretch->setTransposeSemitones(semitones);
+            v.stretch->setFormantFactor(1.0f, zone.formant);
+            float* inputs[2] = { v.inL.data(), v.inR.data() };
+            float* outputs[2] = { v.left.data(), v.right.data() };
+            v.stretch->process(inputs, count, outputs, n);
+        }
+        else
+        {
+            const double increment = std::pow(2.0, semitones / 12.0) * zone.sample->sampleRate / m_sampleRate;
+            for (int i = 0; i < n; ++i)
+            {
+                if (playing)
+                {
+                    v.read(offset, v.left[(size_t) i], v.right[(size_t) i]);
+                    playing = v.advance(increment);
+                    // A short fade into the sample's end, against clicks
+                    if (! zone.hasLoop())
+                    {
+                        const double left = ((double) zone.loop.sampleEnd - v.position) / increment;
+                        if (left < 64.0)
+                        {
+                            const float g = (float) juce::jmax(0.0, left / 64.0);
+                            v.left[(size_t) i] *= g;
+                            v.right[(size_t) i] *= g;
+                        }
+                    }
+                }
+                else
+                    v.left[(size_t) i] = v.right[(size_t) i] = 0.0f;
+            }
+        }
+
+        // Filters, set from the knobs, key tracking, filter envelope and LFOs
+        const float filterEnvValue = v.filterEnv.level();
+        for (int f = 0; f < 2; ++f)
+        {
+            const auto& fp = params.filters[(size_t) f];
+            const float octaves = fp.keyTrack * (float) (v.note - 60) / 12.0f + fp.envAmount * filterEnvValue + mods.cutoff[f];
+            v.filters[(size_t) f].setup(fp.kind, fp.cutoff * std::pow(2.0f, octaves),
+                                        fp.resonance + mods.resonance[f], fp.shape,
+                                        params.driveAfterAmp ? 0.0f : juce::jmax(0.0f, fp.drive + mods.drive));
+        }
+        if (! params.parallel)
+        {
+            v.filters[0].process(v.left.data(), v.right.data(), n);
+            v.filters[1].process(v.left.data(), v.right.data(), n);
+        }
+        else
+        {
+            std::copy(v.left.begin(), v.left.begin() + n, v.scratchL.begin());
+            std::copy(v.right.begin(), v.right.begin() + n, v.scratchR.begin());
+            v.filters[0].process(v.left.data(), v.right.data(), n);
+            v.filters[1].process(v.scratchL.data(), v.scratchR.data(), n);
+            const float a = 1.0f - params.balance, b = params.balance;
+            for (int i = 0; i < n; ++i)
+            {
+                v.left[(size_t) i] = v.left[(size_t) i] * a + v.scratchL[(size_t) i] * b;
+                v.right[(size_t) i] = v.right[(size_t) i] * a + v.scratchR[(size_t) i] * b;
+            }
+        }
+
+        // Amp: envelope, velocity, zone level and pan, LFO volume and pan
+        const float velocityGain = (1.0f - params.velocity) + params.velocity * v.velocity * v.velocity;
+        const float gain = (params.driveAfterAmp ? 1.0f : master) * velocityGain * juce::Decibels::decibelsToGain(zone.volumeDb) * mods.volume;
+        const float pan = juce::jlimit(-1.0f, 1.0f, zone.pan + mods.pan);
+        const float panL = std::cos((pan + 1.0f) * juce::MathConstants<float>::pi * 0.25f) * juce::MathConstants<float>::sqrt2;
+        const float panR = std::sin((pan + 1.0f) * juce::MathConstants<float>::pi * 0.25f) * juce::MathConstants<float>::sqrt2;
+        const bool driveLater = params.driveAfterAmp;
+        for (int i = 0; i < n; ++i)
+        {
+            float g = gain * v.amp.next();
+            if (driveLater)
+            {
+                // The envelope (and velocity) shape the signal before the drive
+                v.left[(size_t) i] *= g;
+                v.right[(size_t) i] *= g;
+                g = 1.0f;
+            }
+            v.filterEnv.next();
+            v.pitchEnv.next();
+            if (v.stealSamples > 0)
+            {
+                g *= (float) v.stealSamples / (float) Voice::kStealLength;
+                if (--v.stealSamples == 0)
+                {
+                    v.amp.kill();
+                    playing = false;
+                }
+            }
+            v.left[(size_t) i] *= g;
+            v.right[(size_t) i] *= g;
+        }
+        if (driveLater)
+        {
+            // After the envelope: each filter's drive in turn (with the LFO's)
+            for (int f = 0; f < 2; ++f)
+                FilterSlot::drive(v.left.data(), v.right.data(), n, juce::jmax(0.0f, params.filters[(size_t) f].drive + mods.drive));
+            // Master level after the drive, so the drive acts on the envelope's level
+        }
+        const float post = driveLater ? master : 1.0f;
+        for (int i = 0; i < n; ++i)
+        {
+            const float l = v.left[(size_t) i] * post * juce::jmin(1.0f, panL);
+            const float r = v.right[(size_t) i] * post * juce::jmin(1.0f, panR);
+            if (outR != nullptr)
+            {
+                outL[i] += l;
+                outR[i] += r;
+            }
+            else
+                outL[i] += 0.5f * (l + r);
+        }
+
+        if (! playing || ! v.amp.isActive())
+        {
+            v.active = false;
+            v.program.reset();
+            v.zone = nullptr;
+        }
+    }
+}
+
+} // namespace sampler

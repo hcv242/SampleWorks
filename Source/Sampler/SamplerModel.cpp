@@ -1,0 +1,407 @@
+/*
+  ==============================================================================
+
+    SamplerModel.cpp
+    Sampler (SampleWorks' multisampler plugin)
+    Copyright (C) 2025 ZQ SFX
+
+    This program is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+  ==============================================================================
+*/
+
+#include "SamplerModel.h"
+#include "../Utils/InstrumentReaders.h"
+#include "../Utils/TempoInfo.h"
+#include <map>
+
+namespace sampler
+{
+
+namespace ins = sampleworks::instruments;
+
+void Zone::prepare()
+{
+    const auto total = (juce::int64) numFrames();
+    if (loop.totalSamples != total)
+    {
+        // A new sample: the whole of it, the loop kept where it fits
+        const bool on = loop.loopOn;
+        const auto start = loop.loopStart, end = loop.loopEnd;
+        loop = LoopEdit::makeInitial(total, on && end > start, start, end, false, 0, 0);
+    }
+    LoopEdit::normalise(loop);
+    crossfade.reset();
+    if (sample != nullptr && loop.loopOn && loop.crossfade > 0)
+    {
+        auto fade = LoopEdit::renderCrossfade(sample->audio, loop);
+        if (fade.getNumSamples() > 0)
+            crossfade = std::make_shared<const juce::AudioBuffer<float>>(std::move(fade));
+    }
+}
+
+int Program::roundRobinLength() const
+{
+    int n = 0;
+    for (auto& z : zones)
+        n = std::max(n, z.roundRobin);
+    return n;
+}
+
+juce::StringArray loadableExtensions()
+{
+    auto extensions = ins::supportedExtensions();
+    extensions.addArray({ "wav", "wave", "bwf", "aif", "aiff", "aifc", "flac", "ogg", "mp3", "caf", "m4a", "w64", "rf64" });
+    return extensions;
+}
+
+bool canLoad(const juce::File& file)
+{
+    if (file.hasFileExtension("bin"))
+        return file.getFileName().equalsIgnoreCase("PADCONF.BIN");
+    return loadableExtensions().contains(file.getFileExtension().substring(1), true);
+}
+
+namespace
+{
+    std::shared_ptr<SampleData> toSampleData(ins::ExtractedSample& s)
+    {
+        auto data = std::make_shared<SampleData>();
+        data->name = s.name;
+        data->audio = std::move(s.audio);
+        if (data->audio.getNumChannels() > 2)
+            data->audio.setSize(2, data->audio.getNumSamples(), true);
+        data->sampleRate = s.sampleRate > 0.0 ? s.sampleRate : 44100.0;
+        data->bitsPerSample = s.bitsPerSample;
+        return data;
+    }
+
+    /** The sample's details without its audio. */
+    ins::ExtractedSample detailsOf(const ins::ExtractedSample& s)
+    {
+        ins::ExtractedSample d;
+        d.zones = s.zones;
+        d.name = s.name;
+        d.sampleRate = s.sampleRate;
+        d.bitsPerSample = s.bitsPerSample;
+        d.rootNote = s.rootNote;
+        d.fineTuneCents = s.fineTuneCents;
+        d.loopStart = s.loopStart;
+        d.loopEnd = s.loopEnd;
+        d.loopType = s.loopType;
+        return d;
+    }
+
+    Zone baseZone(const ins::ExtractedSample& s, std::shared_ptr<SampleData> data)
+    {
+        Zone z;
+        z.sample = data;
+        z.name = s.name;
+        z.root = s.rootNote >= 0 ? s.rootNote : 60;
+        z.tuneCents = -s.fineTuneCents;
+        z.loop = LoopEdit::makeInitial(data->audio.getNumSamples(), s.loopStart >= 0 && s.loopEnd > s.loopStart,
+                                       s.loopStart, s.loopEnd + 1, false, 0, 0);
+        z.loopMode = s.loopType == 1 ? LoopMode::PingPong : LoopMode::Forward;
+        z.bpm = (float) sampleworks::tempoFromFileName(s.name);
+        return z;
+    }
+}
+
+void detectTempos(Program& program)
+{
+    // Zones whose sample states no tempo (nor its name): listened to, once a sample
+    std::map<const SampleData*, float> found;
+    for (auto& z : program.zones)
+    {
+        if (z.bpm > 0.0f || z.sample == nullptr)
+            continue;
+        auto it = found.find(z.sample.get());
+        if (it == found.end())
+            it = found.emplace(z.sample.get(), (float) sampleworks::estimateTempo(z.sample->audio, z.sample->sampleRate)).first;
+        z.bpm = it->second;
+    }
+}
+
+void autoMap(std::vector<Zone*>& zones)
+{
+    std::stable_sort(zones.begin(), zones.end(), [](const Zone* a, const Zone* b) { return a->root < b->root; });
+    for (size_t i = 0; i < zones.size(); ++i)
+    {
+        auto* z = zones[i];
+        z->keyLow = i == 0 ? 0 : (zones[i - 1]->root + z->root) / 2 + 1;
+        z->keyHigh = i + 1 == zones.size() ? 127 : (z->root + zones[i + 1]->root) / 2;
+        if (z->keyHigh < z->keyLow)
+            z->keyHigh = z->keyLow;
+        z->velLow = 1;
+        z->velHigh = 127;
+    }
+}
+
+juce::Result loadProgram(const juce::File& file, Program& program, const std::function<void(double)>& progress)
+{
+    program = {};
+    program.name = file.getFileNameWithoutExtension();
+    if (! ins::supportedExtensions().contains(file.getFileExtension().substring(1), true))
+        return addAudioFiles({ file }, program);
+
+    std::vector<Zone> unmapped;
+    auto result = ins::readInstrument(file, [&](ins::ExtractedSample& s)
+    {
+        if (s.audio.getNumSamples() <= 0)
+            return true;
+        const auto info = detailsOf(s);
+        const auto& zoneMaps = info.zones;
+        auto data = toSampleData(s);
+        auto base = baseZone(info, data);
+        if (zoneMaps.empty())
+        {
+            unmapped.push_back(base);
+            return true;
+        }
+        for (const auto& m : zoneMaps)
+        {
+            auto z = base;
+            z.keyLow = juce::jlimit(0, 127, m.keyLow);
+            z.keyHigh = juce::jlimit(z.keyLow, 127, m.keyHigh);
+            z.velLow = juce::jlimit(1, 127, m.velLow);
+            z.velHigh = juce::jlimit(z.velLow, 127, m.velHigh);
+            if (m.root >= 0)
+                z.root = m.root;
+            z.tuneCents = m.tuneCents - info.fineTuneCents;
+            z.volumeDb = (float) m.volumeDb;
+            z.pan = (float) m.pan;
+            z.roundRobin = m.roundRobin;
+            z.group = m.group;
+            program.zones.push_back(std::move(z));
+        }
+        return true;
+    }, progress);
+
+    std::vector<Zone*> spread;
+    for (auto& z : unmapped)
+        spread.push_back(&z);
+    autoMap(spread);
+    for (auto& z : unmapped)
+        program.zones.push_back(std::move(z));
+    // No tempo from a sample's name: the instrument's name, else listening
+    const auto nameTempo = (float) sampleworks::tempoFromFileName(file.getFileNameWithoutExtension());
+    for (auto& z : program.zones)
+    {
+        z.prepare();
+        if (z.bpm <= 0.0f)
+            z.bpm = nameTempo;
+    }
+    detectTempos(program);
+    if (program.zones.empty())
+        return result.failed() ? result : juce::Result::fail("The file contains no samples.");
+    return juce::Result::ok();
+}
+
+juce::Result addAudioFiles(const juce::Array<juce::File>& files, Program& program)
+{
+    std::vector<Zone> added;
+    juce::StringArray failed;
+    for (auto& file : files)
+    {
+        ins::ExtractedSample s;
+        if (! ins::loadAudioFile(file, s) || s.audio.getNumSamples() <= 0)
+        {
+            failed.add(file.getFileName());
+            continue;
+        }
+        s.name = file.getFileNameWithoutExtension();
+        const auto info = detailsOf(s);
+        auto data = toSampleData(s);
+        auto z = baseZone(info, data);
+        // The tempo the file states (ACID, iXML, tags) or its name gives
+        const auto tempo = sampleworks::readTempoInfo(file, data->audio.getNumSamples() / data->sampleRate);
+        if (tempo.isValid())
+            z.bpm = (float) tempo.bpm;
+        added.push_back(std::move(z));
+    }
+    std::vector<Zone*> spread;
+    for (auto& z : added)
+        spread.push_back(&z);
+    if (program.zones.empty())
+        autoMap(spread);
+    else
+        for (auto* z : spread)
+            z->keyLow = z->keyHigh = z->root;   // added to a mapping: its root key only
+    for (auto& z : added)
+    {
+        z.prepare();
+        program.zones.push_back(std::move(z));
+    }
+    detectTempos(program);
+    if (added.empty())
+        return juce::Result::fail("Could not read " + failed.joinIntoString(", "));
+    return juce::Result::ok();
+}
+
+//==============================================================================
+// State
+
+namespace
+{
+    juce::MemoryBlock encodeAudio(const SampleData& s)
+    {
+        // FLAC (lossless; 16 or 24 bits as the source). The true sample rate is
+        // stored beside it, so the FLAC header gets a standard one.
+        juce::MemoryBlock block;
+        {
+            std::unique_ptr<juce::OutputStream> stream = std::make_unique<juce::MemoryOutputStream>(block, false);
+            juce::FlacAudioFormat flac;
+            auto writer = flac.createWriterFor(stream, juce::AudioFormatWriterOptions()
+                                                           .withSampleRate(48000.0)
+                                                           .withNumChannels(s.audio.getNumChannels())
+                                                           .withBitsPerSample(s.bitsPerSample <= 16 ? 16 : 24)
+                                                           .withQualityOptionIndex(5));
+            if (writer != nullptr)
+            {
+                writer->writeFromAudioSampleBuffer(s.audio, 0, s.audio.getNumSamples());
+                writer.reset();
+                return block;
+            }
+        }
+        // No FLAC: raw float
+        block.reset();
+        juce::MemoryOutputStream raw(block, false);
+        raw.writeString("RAWF");
+        raw.writeInt(s.audio.getNumChannels());
+        raw.writeInt(s.audio.getNumSamples());
+        for (int ch = 0; ch < s.audio.getNumChannels(); ++ch)
+            raw.write(s.audio.getReadPointer(ch), sizeof(float) * (size_t) s.audio.getNumSamples());
+        return block;
+    }
+
+    bool decodeAudio(const juce::MemoryBlock& block, SampleData& s)
+    {
+        if (block.getSize() > 12 && std::memcmp(block.getData(), "RAWF", 4) == 0)
+        {
+            juce::MemoryInputStream in(block, false);
+            in.readString();
+            const int channels = in.readInt(), frames = in.readInt();
+            if (channels < 1 || channels > 2 || frames < 0)
+                return false;
+            s.audio.setSize(channels, frames);
+            for (int ch = 0; ch < channels; ++ch)
+                in.read(s.audio.getWritePointer(ch), (int) sizeof(float) * frames);
+            return true;
+        }
+        juce::FlacAudioFormat flac;
+        std::unique_ptr<juce::AudioFormatReader> reader(flac.createReaderFor(new juce::MemoryInputStream(block, false), true));
+        if (reader == nullptr)
+            return false;
+        s.audio.setSize((int) reader->numChannels, (int) reader->lengthInSamples);
+        reader->read(&s.audio, 0, (int) reader->lengthInSamples, 0, true, true);
+        return true;
+    }
+}
+
+juce::ValueTree toValueTree(const Program& program)
+{
+    juce::ValueTree tree("Program");
+    tree.setProperty("name", program.name, nullptr);
+    std::map<const SampleData*, int> indexes;
+    juce::ValueTree samples("Samples");
+    for (auto& z : program.zones)
+    {
+        if (z.sample == nullptr || indexes.count(z.sample.get()) != 0)
+            continue;
+        const int index = (int) indexes.size();
+        indexes[z.sample.get()] = index;
+        juce::ValueTree s("Sample");
+        s.setProperty("name", z.sample->name, nullptr);
+        s.setProperty("rate", z.sample->sampleRate, nullptr);
+        s.setProperty("bits", z.sample->bitsPerSample, nullptr);
+        s.setProperty("audio", encodeAudio(*z.sample), nullptr);
+        samples.appendChild(s, nullptr);
+    }
+    tree.appendChild(samples, nullptr);
+    juce::ValueTree zones("Zones");
+    for (auto& z : program.zones)
+    {
+        if (z.sample == nullptr)
+            continue;
+        juce::ValueTree v("Zone");
+        v.setProperty("sample", indexes[z.sample.get()], nullptr);
+        v.setProperty("name", z.name, nullptr);
+        v.setProperty("keyLow", z.keyLow, nullptr);
+        v.setProperty("keyHigh", z.keyHigh, nullptr);
+        v.setProperty("velLow", z.velLow, nullptr);
+        v.setProperty("velHigh", z.velHigh, nullptr);
+        v.setProperty("root", z.root, nullptr);
+        v.setProperty("tune", z.tuneCents, nullptr);
+        v.setProperty("volume", z.volumeDb, nullptr);
+        v.setProperty("pan", z.pan, nullptr);
+        v.setProperty("rr", z.roundRobin, nullptr);
+        v.setProperty("group", z.group, nullptr);
+        v.setProperty("start", (juce::int64) z.loop.sampleStart, nullptr);
+        v.setProperty("end", (juce::int64) z.loop.sampleEnd, nullptr);
+        v.setProperty("loopOn", z.loop.loopOn, nullptr);
+        v.setProperty("loopStart", (juce::int64) z.loop.loopStart, nullptr);
+        v.setProperty("loopEnd", (juce::int64) z.loop.loopEnd, nullptr);
+        v.setProperty("crossfade", (juce::int64) z.loop.crossfade, nullptr);
+        v.setProperty("curve", (int) z.loop.curve, nullptr);
+        v.setProperty("loopMode", (int) z.loopMode, nullptr);
+        v.setProperty("formant", z.formant, nullptr);
+        v.setProperty("stretch", z.stretch, nullptr);
+        v.setProperty("bpm", z.bpm, nullptr);
+        zones.appendChild(v, nullptr);
+    }
+    tree.appendChild(zones, nullptr);
+    return tree;
+}
+
+std::shared_ptr<Program> fromValueTree(const juce::ValueTree& tree)
+{
+    if (! tree.hasType("Program"))
+        return nullptr;
+    auto program = std::make_shared<Program>();
+    program->name = tree["name"].toString();
+    std::vector<std::shared_ptr<SampleData>> samples;
+    for (auto s : tree.getChildWithName("Samples"))
+    {
+        auto data = std::make_shared<SampleData>();
+        data->name = s["name"].toString();
+        data->sampleRate = (double) s.getProperty("rate", 44100.0);
+        data->bitsPerSample = (int) s.getProperty("bits", 24);
+        if (auto* block = s["audio"].getBinaryData())
+            decodeAudio(*block, *data);
+        samples.push_back(data);
+    }
+    for (auto v : tree.getChildWithName("Zones"))
+    {
+        const int index = v["sample"];
+        if (index < 0 || index >= (int) samples.size() || samples[(size_t) index]->audio.getNumSamples() == 0)
+            continue;
+        Zone z;
+        z.sample = samples[(size_t) index];
+        z.name = v["name"].toString();
+        z.keyLow = v["keyLow"]; z.keyHigh = v["keyHigh"];
+        z.velLow = v["velLow"]; z.velHigh = v["velHigh"];
+        z.root = v["root"]; z.tuneCents = v["tune"];
+        z.volumeDb = (float) (double) v["volume"]; z.pan = (float) (double) v["pan"];
+        z.roundRobin = v["rr"]; z.group = v["group"].toString();
+        z.loop.totalSamples = z.numFrames();
+        z.loop.sampleStart = (juce::int64) v["start"];
+        z.loop.sampleEnd = (juce::int64) v["end"];
+        z.loop.loopOn = (bool) v["loopOn"];
+        z.loop.loopStart = (juce::int64) v["loopStart"];
+        z.loop.loopEnd = (juce::int64) v["loopEnd"];
+        z.loop.crossfade = (juce::int64) v["crossfade"];
+        z.loop.curve = (LoopRecipe::CrossfadeCurve) (int) v["curve"];
+        z.loopMode = (LoopMode) (int) v["loopMode"];
+        z.formant = (bool) v["formant"];
+        z.stretch = (bool) v["stretch"];
+        z.bpm = (float) (double) v["bpm"];
+        z.prepare();
+        program->zones.push_back(std::move(z));
+    }
+    return program;
+}
+
+} // namespace sampler

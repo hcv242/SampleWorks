@@ -245,6 +245,120 @@ double tempoFromFileName(const juce::String& name)
     return 0.0;
 }
 
+double estimateTempo(const juce::AudioBuffer<float>& audio, double sampleRate)
+{
+    const int total = audio.getNumSamples();
+    if (sampleRate <= 0.0 || total < (int) (1.5 * sampleRate) || audio.getNumChannels() == 0)
+        return 0.0;
+
+    // Onset strength: the rise of the (log) energy of hops of ~10 ms, on the
+    // signal and on its first difference (the highs: hats, consonants)
+    const int hop = juce::jmax(1, (int) (sampleRate * 0.01));
+    const int frames = total / hop;
+    const double frameRate = sampleRate / hop;
+    std::vector<float> energy((size_t) frames), highs((size_t) frames);
+    for (int f = 0; f < frames; ++f)
+    {
+        // Over a window of 3 hops: faster level changes (tremolo, beating) average out
+        double e = 0.0, h = 0.0;
+        const int start = juce::jmax(0, f * hop - hop);
+        const int length = juce::jmin(total - start, 3 * hop);
+        for (int ch = 0; ch < audio.getNumChannels(); ++ch)
+        {
+            const float* d = audio.getReadPointer(ch) + start;
+            float previous = start > 0 ? d[-1] : d[0];
+            for (int i = 0; i < length; ++i)
+            {
+                e += d[i] * d[i];
+                const float diff = d[i] - previous;
+                h += diff * diff;
+                previous = d[i];
+            }
+        }
+        energy[(size_t) f] = (float) std::log(1.0e-9 + e);
+        highs[(size_t) f] = (float) std::log(1.0e-9 + h);
+    }
+    std::vector<float> onset((size_t) frames, 0.0f);
+    for (int f = 1; f < frames; ++f)
+        onset[(size_t) f] = juce::jmax(0.0f, energy[(size_t) f] - energy[(size_t) f - 1])
+                          + juce::jmax(0.0f, highs[(size_t) f] - highs[(size_t) f - 1]);
+    // Steady sound (a pad, a drone): no level jumps of a few dB, no beat to find
+    {
+        auto sorted = onset;
+        const auto at = sorted.begin() + (std::ptrdiff_t) (sorted.size() * 97 / 100);
+        std::nth_element(sorted.begin(), at, sorted.end());
+        if (*at < 0.5f)
+            return 0.0;
+    }
+    float mean = 0.0f;
+    for (float v : onset) mean += v;
+    mean /= (float) frames;
+    for (auto& v : onset) v = juce::jmax(0.0f, v - mean);
+
+    // Autocorrelation over the beat periods of 60..200 BPM, weighted toward 120
+    const int minLag = juce::jmax(2, (int) std::floor(frameRate * 60.0 / 200.0));
+    const int maxLag = juce::jmin(frames / 2, (int) std::ceil(frameRate * 60.0 / 60.0));
+    if (maxLag <= minLag + 2)
+        return 0.0;
+    std::vector<double> score((size_t) maxLag + 1, 0.0), raw((size_t) maxLag + 1, 0.0);
+    double best = 0.0, sum = 0.0, zeroLag = 0.0;
+    int bestLag = 0;
+    for (float v : onset)
+        zeroLag += (double) v * v;
+    zeroLag /= (double) frames;
+    for (int lag = minLag; lag <= maxLag; ++lag)
+    {
+        double c = 0.0;
+        for (int f = lag; f < frames; ++f)
+            c += (double) onset[(size_t) f] * onset[(size_t) f - lag];
+        c /= (double) (frames - lag);
+        raw[(size_t) lag] = c;
+        const double bpm = 60.0 * frameRate / lag;
+        const double prior = std::exp(-0.5 * std::pow(std::log2(bpm / 120.0) / 0.9, 2.0));
+        score[(size_t) lag] = c * prior;
+        sum += score[(size_t) lag];
+        if (score[(size_t) lag] > best)
+        {
+            best = score[(size_t) lag];
+            bestLag = lag;
+        }
+    }
+    const double average = sum / (maxLag - minLag + 1);
+    // No clear beat: the onsets barely repeat at the beat (a pad, a drone)
+    if (bestLag == 0 || best < average * 1.6 || zeroLag <= 0.0 || raw[(size_t) bestLag] < zeroLag * 0.2)
+        return 0.0;
+
+    // The peak, between frames (parabolic)
+    double lag = bestLag;
+    if (bestLag > minLag && bestLag < maxLag)
+    {
+        const double a = score[(size_t) bestLag - 1], b = score[(size_t) bestLag], c = score[(size_t) bestLag + 1];
+        const double denominator = a - 2.0 * b + c;
+        if (std::abs(denominator) > 1.0e-12)
+            lag += juce::jlimit(-0.5, 0.5, 0.5 * (a - c) / denominator);
+    }
+    double bpm = 60.0 * frameRate / lag;
+
+    // A loop is usually a whole number of bars (or beats): snap to the
+    // nearest such tempo when it is within 4 %
+    const double seconds = total / sampleRate;
+    double snapped = 0.0, closest = 1.0;
+    for (int beats = 1; beats <= 256; ++beats)
+    {
+        const double candidate = beats * 60.0 / seconds;
+        const double error = std::abs(candidate / bpm - 1.0);
+        const bool wholeBars = beats % 4 == 0;
+        if (error < (wholeBars ? 0.04 : 0.015) && error < closest)
+        {
+            closest = error;
+            snapped = candidate;
+        }
+    }
+    if (snapped > 0.0)
+        bpm = snapped;
+    return std::round(bpm * 100.0) / 100.0;
+}
+
 TempoInfo readTempoInfo(const juce::File& file, double lengthSeconds)
 {
     TempoInfo info;

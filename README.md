@@ -236,6 +236,35 @@ window in place of the wave editor; **Wave Editor** (or **Tools > Instrument Edi
 GIG dimensions, E-mu presets and Akai S1000/S3000 programs are not read as mappings: their
 samples are spread by their root notes.
 
+## Sampler (VST3 plugin)
+
+SampleWorks also builds **Sampler**, a multisampler plugin (VST3). Everything is on one panel:
+
+- **Programs:** 128 slots, chosen with MIDI Program Change (or the arrows and the program
+  menu). Each holds one multisample, loaded from any instrument format SampleWorks opens, or
+  from audio files. The samples are saved inside the plugin's state (FLAC, lossless), so a
+  project needs no sample files.
+- **Sample view:** drag S/E (sample start/end), the loop's L/R points, the loop itself
+  (inside it) and its crossfade (the diamond). Double-click switches the loop on or off.
+  Loops play forward or ping-pong, with SampleWorks' Loop Editor crossfade; Find Loop uses
+  its loop finder.
+- **Zones:** key and velocity ranges drawn over the keyboard (drag a zone or its edges);
+  root, tune, volume, pan, round robin. Drop audio files on a key to add them there.
+- **Time Stretch and Formants** (per zone, Signalsmith Stretch): a stretched zone plays at
+  the Speed knob (or at the host tempo, from the zone's tempo); Formants: Keep keeps the
+  formants when the note is transposed. A zone's tempo comes from the file (ACID, iXML,
+  tags), else its name ("120bpm", "Loop_120_Am"), else by listening to the phrase.
+- **Filters:** two, in series or parallel, from the Surge synthesizer's filters (sst-filters:
+  LP/HP/BP/notch at 12/24 dB, ladder, OB-Xd, K35, diode, bell, shelves, allpass, flanger)
+  plus a phaser and a vowel filter. Each has tanh drive, before or after the amp envelope.
+- **Modulation (tabbed):** amp, filter and pitch envelopes (the pitch envelope can also move
+  the playback position, scanning the sample), and two unipolar LFOs, free or synced
+  (1/64 to 16 bars), whose phase can lock to the song position.
+
+Every knob shows its value in its units (Hz with the note for frequencies) and takes typed
+values; every parameter, the filter types included, can be automated. On a Mac a build
+installs it in ~/Library/Audio/Plug-Ins/VST3.
+
 ## Keyboard shortcuts
 
 Every shortcut is remappable. The defaults come from `Templates/Keymaps/Default.json`,

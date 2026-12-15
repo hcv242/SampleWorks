@@ -1,0 +1,330 @@
+/*
+  ==============================================================================
+
+    SamplerProcessor.cpp
+    Sampler (SampleWorks' multisampler plugin)
+    Copyright (C) 2025 ZQ SFX
+
+    This program is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+  ==============================================================================
+*/
+
+#include "SamplerProcessor.h"
+#include "SamplerEditor.h"
+
+namespace sampler
+{
+
+struct SamplerProcessor::Raw
+{
+    std::atomic<float> *drivePosition, *volume, *tune, *fine, *bendRange, *velocity, *glide, *polyphony, *speed, *speedSync, *routing, *balance;
+    struct F { std::atomic<float> *type, *cutoff, *resonance, *drive, *keyTrack, *envAmount, *shape; };
+    std::array<F, 2> filters;
+    struct E { std::atomic<float> *attack, *decay, *sustain, *release; };
+    E amp, filterEnv, pitchEnv;
+    std::atomic<float> *pitchEnvPitch, *pitchEnvPosition;
+    struct L { std::atomic<float> *shape, *sync, *rate, *division, *phase, *songPos, *retrigger, *dest, *amount; };
+    std::array<L, 2> lfos;
+};
+
+SamplerProcessor::SamplerProcessor()
+    : AudioProcessor(BusesProperties().withOutput("Output", juce::AudioChannelSet::stereo(), true)),
+      m_context(std::make_shared<ParamContext>()),
+      m_parameters(*this, nullptr, "Parameters", createParameterLayout(m_context)),
+      m_raw(std::make_unique<Raw>())
+{
+    auto get = [this](const juce::String& paramId)
+    {
+        auto* p = m_parameters.getRawParameterValue(paramId);
+        jassert(p != nullptr);
+        return p;
+    };
+    auto& r = *m_raw;
+    r.volume = get(id::volume); r.tune = get(id::tune); r.fine = get(id::fine); r.bendRange = get(id::bendRange);
+    r.velocity = get(id::velocity); r.glide = get(id::glide); r.polyphony = get(id::polyphony);
+    r.speed = get(id::speed); r.speedSync = get(id::speedSync);
+    r.drivePosition = get(id::drivePosition);
+    r.routing = get(id::routing); r.balance = get(id::balance);
+    for (int f = 0; f < 2; ++f)
+        r.filters[(size_t) f] = { get(id::filter(f, "Type")), get(id::filter(f, "Cutoff")), get(id::filter(f, "Resonance")),
+                                  get(id::filter(f, "Drive")), get(id::filter(f, "KeyTrack")), get(id::filter(f, "EnvAmount")),
+                                  get(id::filter(f, "Shape")) };
+    auto env = [&](const char* key) { return Raw::E { get(id::env(key, "Attack")), get(id::env(key, "Decay")),
+                                                      get(id::env(key, "Sustain")), get(id::env(key, "Release")) }; };
+    r.amp = env("amp");
+    r.filterEnv = env("filter");
+    r.pitchEnv = env("pitch");
+    r.pitchEnvPitch = get(id::pitchEnvPitch);
+    r.pitchEnvPosition = get(id::pitchEnvPosition);
+    for (int l = 0; l < 2; ++l)
+        r.lfos[(size_t) l] = { get(id::lfo(l, "Shape")), get(id::lfo(l, "Sync")), get(id::lfo(l, "Rate")), get(id::lfo(l, "Division")),
+                               get(id::lfo(l, "Phase")), get(id::lfo(l, "SongPos")), get(id::lfo(l, "Retrigger")),
+                               get(id::lfo(l, "Dest")), get(id::lfo(l, "Amount")) };
+    for (int f = 0; f < 2; ++f)
+        m_context->filterKinds[(size_t) f].store((int) r.filters[(size_t) f].type->load());
+
+    publishBank(std::make_shared<Bank>());
+    startTimerHz(10);
+}
+
+SamplerProcessor::~SamplerProcessor()
+{
+    stopTimer();
+    *m_alive = false;
+    m_loader.removeAllJobs(true, 10000);
+}
+
+bool SamplerProcessor::isBusesLayoutSupported(const BusesLayout& layouts) const
+{
+    const auto out = layouts.getMainOutputChannelSet();
+    return out == juce::AudioChannelSet::stereo() || out == juce::AudioChannelSet::mono();
+}
+
+void SamplerProcessor::prepareToPlay(double sampleRate, int samplesPerBlock)
+{
+    m_engine.prepare(sampleRate, samplesPerBlock);
+}
+
+void SamplerProcessor::readParameters(EngineParams& p) const
+{
+    const auto& r = *m_raw;
+    p.volumeDb = r.volume->load(); p.tune = r.tune->load(); p.fine = r.fine->load();
+    p.bendRange = r.bendRange->load(); p.velocity = r.velocity->load(); p.glide = r.glide->load();
+    p.polyphony = juce::jlimit(1, SamplerEngine::kMaxVoices, (int) r.polyphony->load());
+    p.speed = r.speed->load(); p.speedSync = r.speedSync->load() > 0.5f;
+    p.parallel = r.routing->load() > 0.5f;
+    p.driveAfterAmp = r.drivePosition->load() > 0.5f; p.balance = r.balance->load();
+    for (size_t f = 0; f < 2; ++f)
+    {
+        auto& d = p.filters[f];
+        const auto& s = r.filters[f];
+        d.kind = (FilterKind) juce::jlimit(0, (int) FilterKind::Count - 1, (int) s.type->load());
+        d.cutoff = s.cutoff->load(); d.resonance = s.resonance->load(); d.drive = s.drive->load();
+        d.keyTrack = s.keyTrack->load(); d.envAmount = s.envAmount->load(); d.shape = s.shape->load();
+    }
+    auto env = [](const Raw::E& e) { return EngineParams::Env { e.attack->load(), e.decay->load(), e.sustain->load(), e.release->load() }; };
+    p.amp = env(r.amp);
+    p.filterEnv = env(r.filterEnv);
+    p.pitchEnv = env(r.pitchEnv);
+    p.pitchEnvPitch = r.pitchEnvPitch->load();
+    p.pitchEnvPosition = r.pitchEnvPosition->load();
+    for (size_t l = 0; l < 2; ++l)
+    {
+        auto& d = p.lfos[l];
+        const auto& s = r.lfos[l];
+        d.shape = (LfoShape) juce::jlimit(0, (int) LfoShape::Count - 1, (int) s.shape->load());
+        d.sync = s.sync->load() > 0.5f; d.rate = s.rate->load(); d.division = (int) s.division->load();
+        d.phase = s.phase->load(); d.songPosition = s.songPos->load() > 0.5f; d.retrigger = s.retrigger->load() > 0.5f;
+        d.dest = (ModDest) juce::jlimit(0, (int) ModDest::Count - 1, (int) s.dest->load());
+        d.amount = s.amount->load();
+    }
+}
+
+void SamplerProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
+{
+    juce::ScopedNoDenormals noDenormals;
+    buffer.clear();
+    keyboardState.processNextMidiBuffer(midi, 0, buffer.getNumSamples(), true);
+
+    {
+        const juce::SpinLock::ScopedTryLockType lock(m_bankLock);
+        if (lock.isLocked() && m_pendingBank != nullptr)
+            m_engine.setBank(std::exchange(m_pendingBank, nullptr));
+    }
+
+    EngineParams params;
+    readParameters(params);
+    for (int f = 0; f < 2; ++f)
+        m_context->filterKinds[(size_t) f].store((int) params.filters[(size_t) f].kind);
+
+    Transport transport;
+    if (auto* head = getPlayHead())
+        if (auto position = head->getPosition())
+        {
+            if (auto bpm = position->getBpm())
+                transport.bpm = *bpm;
+            transport.playing = position->getIsPlaying();
+            if (auto ppq = position->getPpqPosition())
+            {
+                transport.ppq = *ppq;
+                transport.hasPosition = true;
+            }
+        }
+
+    m_engine.process(buffer, midi, params, transport);
+}
+
+//==============================================================================
+// Programs
+
+std::shared_ptr<const Program> SamplerProcessor::getProgram(int slot) const
+{
+    return m_bank != nullptr ? m_bank->programs[(size_t) juce::jlimit(0, 127, slot)] : nullptr;
+}
+
+void SamplerProcessor::publishBank(std::shared_ptr<const Bank> bank)
+{
+    if (m_bank != nullptr)
+    {
+        m_retired.push_back(m_bank);
+        for (auto& p : m_bank->programs)
+            if (p != nullptr)
+                m_retired.push_back(p);
+    }
+    m_bank = bank;
+    const juce::SpinLock::ScopedLockType lock(m_bankLock);
+    m_pendingBank = std::move(bank);
+}
+
+void SamplerProcessor::setProgram(int slot, std::shared_ptr<const Program> program)
+{
+    auto bank = std::make_shared<Bank>(*m_bank);
+    bank->programs[(size_t) juce::jlimit(0, 127, slot)] = std::move(program);
+    publishBank(bank);
+    updateHostDisplay(ChangeDetails().withProgramChanged(true));
+    sendChangeMessage();
+}
+
+void SamplerProcessor::setCurrentProgram(int index)
+{
+    m_engine.currentProgram.store(juce::jlimit(0, 127, index));
+    sendChangeMessage();
+}
+
+const juce::String SamplerProcessor::getProgramName(int index)
+{
+    auto program = getProgram(index);
+    return program != nullptr ? program->name : juce::String();
+}
+
+void SamplerProcessor::changeProgramName(int index, const juce::String& newName)
+{
+    if (auto program = getProgram(index))
+    {
+        auto renamed = std::make_shared<Program>(*program);
+        renamed->name = newName;
+        setProgram(index, renamed);
+    }
+}
+
+void SamplerProcessor::loadFile(const juce::File& file, int slot, std::function<void(juce::Result)> done)
+{
+    m_loading = true;
+    m_loadProgress = 0.0f;
+    m_loader.addJob([this, file, slot, done]
+    {
+        auto program = std::make_shared<Program>();
+        auto result = loadProgram(file, *program, [this](double p) { m_loadProgress = (float) p; });
+        juce::MessageManager::callAsync([this, alive = m_alive, program, slot, result, done]
+        {
+            if (! *alive)
+                return;
+            m_loading = false;
+            if (result.wasOk())
+                setProgram(slot, program);
+            if (done)
+                done(result);
+        });
+    });
+}
+
+void SamplerProcessor::addFiles(const juce::Array<juce::File>& files, int slot, std::function<void(juce::Result)> done)
+{
+    m_loading = true;
+    auto existing = getProgram(slot);
+    m_loader.addJob([this, files, slot, done, existing]
+    {
+        auto program = existing != nullptr ? std::make_shared<Program>(*existing) : std::make_shared<Program>();
+        if (program->name.isEmpty() && ! files.isEmpty())
+            program->name = files[0].getFileNameWithoutExtension();
+        auto result = addAudioFiles(files, *program);
+        juce::MessageManager::callAsync([this, alive = m_alive, program, slot, result, done]
+        {
+            if (! *alive)
+                return;
+            m_loading = false;
+            if (result.wasOk())
+                setProgram(slot, program);
+            if (done)
+                done(result);
+        });
+    });
+}
+
+void SamplerProcessor::timerCallback()
+{
+    // Programs and banks the audio thread no longer holds are freed here
+    m_retired.erase(std::remove_if(m_retired.begin(), m_retired.end(),
+                                   [](const std::shared_ptr<const void>& p) { return p.use_count() == 1; }),
+                    m_retired.end());
+
+    // A Program Change from MIDI: the editor follows
+    const int current = m_engine.currentProgram.load();
+    if (current != m_lastReportedProgram)
+    {
+        m_lastReportedProgram = current;
+        sendChangeMessage();
+    }
+}
+
+//==============================================================================
+// State: the parameters, the current program and the 128 programs with their audio
+
+void SamplerProcessor::getStateInformation(juce::MemoryBlock& destData)
+{
+    juce::ValueTree state("SamplerState");
+    state.setProperty("version", 1, nullptr);
+    state.setProperty("program", m_engine.currentProgram.load(), nullptr);
+    state.appendChild(m_parameters.copyState(), nullptr);
+    juce::ValueTree bank("Bank");
+    for (int slot = 0; slot < 128; ++slot)
+        if (auto program = getProgram(slot))
+        {
+            auto tree = toValueTree(*program);
+            tree.setProperty("slot", slot, nullptr);
+            bank.appendChild(tree, nullptr);
+        }
+    state.appendChild(bank, nullptr);
+    juce::MemoryOutputStream out(destData, false);
+    out.writeString("SWSampler1");
+    state.writeToStream(out);
+}
+
+void SamplerProcessor::setStateInformation(const void* data, int sizeInBytes)
+{
+    juce::MemoryInputStream in(data, (size_t) sizeInBytes, false);
+    if (in.readString() != "SWSampler1")
+        return;
+    auto state = juce::ValueTree::readFromStream(in);
+    if (! state.hasType("SamplerState"))
+        return;
+    auto parameters = state.getChildWithName(m_parameters.state.getType());
+    if (parameters.isValid())
+        m_parameters.replaceState(parameters);
+    auto bank = std::make_shared<Bank>();
+    for (auto tree : state.getChildWithName("Bank"))
+    {
+        const int slot = tree["slot"];
+        if (slot >= 0 && slot < 128)
+            bank->programs[(size_t) slot] = fromValueTree(tree);
+    }
+    publishBank(bank);
+    m_engine.currentProgram.store(juce::jlimit(0, 127, (int) state["program"]));
+    sendChangeMessage();
+}
+
+juce::AudioProcessorEditor* SamplerProcessor::createEditor()
+{
+    return new SamplerEditor(*this);
+}
+
+} // namespace sampler
+
+juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()
+{
+    return new sampler::SamplerProcessor();
+}

@@ -1,0 +1,109 @@
+/*
+  ==============================================================================
+
+    SamplerModel.h
+    Sampler (SampleWorks' multisampler plugin)
+    Copyright (C) 2025 ZQ SFX
+
+    This program is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    The instrument the plugin plays: samples (audio held in memory, saved in
+    the plugin's state) and the zones that map them onto keys and velocities,
+    each with its sample start/end and loop as SampleWorks' Loop Editor keeps
+    them (LoopEdit::State: crossfade included).
+
+    A Program is never changed once the audio thread may see it: an edit
+    makes a new one (sharing the samples) and swaps it in.
+
+  ==============================================================================
+*/
+
+#pragma once
+
+#include <juce_audio_formats/juce_audio_formats.h>
+#include <juce_data_structures/juce_data_structures.h>
+#include "../DSP/LoopEditModel.h"
+#include <array>
+#include <memory>
+#include <vector>
+
+namespace sampler
+{
+
+struct SampleData
+{
+    juce::String name;
+    juce::AudioBuffer<float> audio;   // 1 or 2 channels
+    double sampleRate = 44100.0;
+    int bitsPerSample = 24;
+};
+
+enum class LoopMode { Forward, PingPong };
+
+struct Zone
+{
+    std::shared_ptr<const SampleData> sample;
+    juce::String name;
+    int keyLow = 0, keyHigh = 127;
+    int velLow = 1, velHigh = 127;
+    int root = 60;                  // key at which the sample plays at its recorded pitch
+    int tuneCents = 0;
+    float volumeDb = 0.0f;
+    float pan = 0.0f;               // -1..1
+    int roundRobin = 0;             // 0 = always, 1..n = position in the cycle
+    juce::String group;
+    LoopEdit::State loop;           // start/end, loop points (end exclusive) and crossfade
+    LoopMode loopMode = LoopMode::Forward;
+    bool stretch = false;           // time-stretch: plays at the Speed (or host tempo), pitch kept apart
+    bool formant = false;           // keep the formants when transposed (played through the stretcher)
+    float bpm = 0.0f;               // the sample's tempo (for syncing to the host), 0: unknown
+
+    // Derived (prepare()): the crossfaded samples that replace
+    // [loop.loopEnd - n, loop.loopEnd) when the loop is played forwards
+    std::shared_ptr<const juce::AudioBuffer<float>> crossfade;
+
+    int numFrames() const { return sample ? sample->audio.getNumSamples() : 0; }
+    bool hasLoop() const { return loop.loopOn && loop.loopEnd > loop.loopStart; }
+    /** Makes the loop state valid for the sample and renders the crossfade. */
+    void prepare();
+};
+
+struct Program
+{
+    juce::String name;
+    std::vector<Zone> zones;
+    int roundRobinLength() const;
+};
+
+/** The 128 programs MIDI Program Change chooses from (empty slots: nullptr). */
+struct Bank
+{
+    std::array<std::shared_ptr<const Program>, 128> programs {};
+};
+
+/** Every file the sampler opens: SampleWorks' instrument formats and audio files. */
+juce::StringArray loadableExtensions();
+bool canLoad(const juce::File& file);
+
+/** Reads an instrument (any format SampleWorks reads) or an audio file. */
+juce::Result loadProgram(const juce::File& file, Program& program,
+                         const std::function<void(double)>& progress = nullptr);
+
+/** Adds audio files as zones, each spread around its root note. */
+juce::Result addAudioFiles(const juce::Array<juce::File>& files, Program& program);
+
+/** Finds the tempo of the zones' samples that have none from their file or
+    name, by listening to them (phrases and loops). */
+void detectTempos(Program& program);
+
+/** Spreads zones that only know their root over the keys around it. */
+void autoMap(std::vector<Zone*>& zones);
+
+/** The program as a ValueTree, samples embedded (FLAC, lossless). */
+juce::ValueTree toValueTree(const Program& program);
+std::shared_ptr<Program> fromValueTree(const juce::ValueTree& tree);
+
+} // namespace sampler

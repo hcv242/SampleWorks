@@ -1,0 +1,784 @@
+/*
+  ==============================================================================
+
+    SamplerEditor.cpp
+    Sampler (SampleWorks' multisampler plugin)
+    Copyright (C) 2025 ZQ SFX
+
+    This program is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+  ==============================================================================
+*/
+
+#include "SamplerEditor.h"
+#include "../DSP/LoopFinder.h"
+#include "../Utils/NoteNames.h"
+
+namespace sampler
+{
+
+using namespace palette;
+
+namespace
+{
+    constexpr int kWidth = 1180, kHeight = 800;
+    const juce::String minus = juce::String::fromUTF8("\xe2\x88\x92");
+
+    juce::String signedNumber(double v, int decimals, const juce::String& unit)
+    {
+        const auto text = juce::String(std::abs(v), decimals);
+        return (text.getDoubleValue() == 0.0 ? juce::String() : v < 0 ? minus : juce::String("+")) + text + unit;
+    }
+
+    double typedNumber(const juce::String& t) { return t.replace(minus, "-").retainCharacters("0123456789.-+").getDoubleValue(); }
+}
+
+SamplerEditor::SamplerEditor(SamplerProcessor& p)
+    : juce::AudioProcessorEditor(p), m_processor(p),
+      m_keyboard(p.keyboardState, juce::MidiKeyboardComponent::horizontalKeyboard),
+      m_zoneMap(m_keyboard),
+      m_routing(p.getParameters(), id::routing, "Routing"),
+      m_drivePosition(p.getParameters(), id::drivePosition, "Drive"),
+      m_balance(p.getParameters(), id::balance, "Balance", true),
+      m_pitchAmount(p.getParameters(), id::pitchEnvPitch, "To Pitch", true),
+      m_positionAmount(p.getParameters(), id::pitchEnvPosition, "To Position", true),
+      m_speedSync(p.getParameters(), id::speedSync, "Sync to Tempo")
+{
+    setLookAndFeel(&m_look);
+    auto& state = p.getParameters();
+
+    // Program bar
+    for (auto* b : { &m_prevProgram, &m_nextProgram, &m_programButton, &m_load, &m_addSamples, &m_clear })
+        addAndMakeVisible(*b);
+    m_prevProgram.onClick = [this] { selectProgram((currentSlot() + 127) % 128); };
+    m_nextProgram.onClick = [this] { selectProgram((currentSlot() + 1) % 128); };
+    m_programButton.onClick = [this] { showProgramMenu(); };
+    m_load.onClick = [this] { chooseFiles(false); };
+    m_addSamples.onClick = [this] { chooseFiles(true); };
+    m_clear.onClick = [this]
+    {
+        m_processor.setProgram(currentSlot(), nullptr);
+        m_selectedZone = 0;
+    };
+
+    // Sample and zone
+    addAndMakeVisible(m_wave);
+    m_wave.onLoopChanged = [this](const LoopEdit::State& s) { editZone([&s](Zone& z) { z.loop = s; }); };
+    m_wave.getPlayheads = [this]
+    {
+        std::vector<std::pair<int, float>> heads;
+        for (auto& h : m_processor.getEngine().playheads)
+            if (const int zone = h.zone.load(); zone >= 0)
+                heads.emplace_back(zone, h.position.load());
+        return heads;
+    };
+    for (auto* b : { &m_prevZone, &m_nextZone, &m_findLoop, &m_deleteZone })
+        addAndMakeVisible(*b);
+    m_prevZone.onClick = [this] { if (m_program && ! m_program->zones.empty()) { m_selectedZone = (m_selectedZone + (int) m_program->zones.size() - 1) % (int) m_program->zones.size(); refresh(); } };
+    m_nextZone.onClick = [this] { if (m_program && ! m_program->zones.empty()) { m_selectedZone = (m_selectedZone + 1) % (int) m_program->zones.size(); refresh(); } };
+    m_findLoop.onClick = [this] { findLoop(); };
+    m_deleteZone.onClick = [this]
+    {
+        if (m_program == nullptr || selectedZone() == nullptr)
+            return;
+        auto program = std::make_shared<Program>(*m_program);
+        program->zones.erase(program->zones.begin() + m_selectedZone);
+        m_selectedZone = juce::jmax(0, m_selectedZone - 1);
+        m_processor.setProgram(currentSlot(), program);
+    };
+
+    auto keyField = [this](ValueField* f, int Zone::* member, int lo, int hi)
+    {
+        f->getText = [this, member] { auto* z = selectedZone(); return z ? sampleworks::noteName(z->*member) : juce::String(); };
+        f->onDrag = [this, member, lo, hi](int steps, bool fine) { editZone([=](Zone& z) { z.*member = juce::jlimit(lo, hi, z.*member + steps * (fine ? 1 : 1)); }); };
+        f->onTyped = [this, member](const juce::String& t)
+        {
+            const int note = sampleworks::parseNoteName(t);
+            if (note >= 0)
+                editZone([=](Zone& z) { z.*member = note; });
+        };
+    };
+    auto intField = [this](ValueField* f, int Zone::* member, int lo, int hi, std::function<juce::String(int)> text)
+    {
+        f->getText = [this, member, text] { auto* z = selectedZone(); return z ? text(z->*member) : juce::String(); };
+        f->onDrag = [this, member, lo, hi](int steps, bool fine) { editZone([=](Zone& z) { z.*member = juce::jlimit(lo, hi, z.*member + steps * (fine ? 1 : (hi - lo > 300 ? 5 : 1))); }); };
+        f->onTyped = [this, member, lo, hi](const juce::String& t) { editZone([=](Zone& z) { z.*member = juce::jlimit(lo, hi, (int) std::round(typedNumber(t))); }); };
+    };
+
+    m_root = addField("Root");
+    keyField(m_root, &Zone::root, 0, 127);
+    m_tune = addField("Tune");
+    intField(m_tune, &Zone::tuneCents, -2400, 2400, [](int v) { return signedNumber(v, 0, " ct"); });
+    m_keyLow = addField("Key Low");
+    keyField(m_keyLow, &Zone::keyLow, 0, 127);
+    m_keyHigh = addField("Key High");
+    keyField(m_keyHigh, &Zone::keyHigh, 0, 127);
+    m_velLow = addField("Vel Low");
+    intField(m_velLow, &Zone::velLow, 1, 127, [](int v) { return juce::String(v); });
+    m_velHigh = addField("Vel High");
+    intField(m_velHigh, &Zone::velHigh, 1, 127, [](int v) { return juce::String(v); });
+
+    m_volume = addField("Volume");
+    m_volume->getText = [this] { auto* z = selectedZone(); return z ? signedNumber(z->volumeDb, 1, " dB") : juce::String(); };
+    m_volume->onDrag = [this](int steps, bool fine) { editZone([=](Zone& z) { z.volumeDb = juce::jlimit(-60.0f, 24.0f, z.volumeDb + (float) steps * (fine ? 0.1f : 0.5f)); }); };
+    m_volume->onTyped = [this](const juce::String& t) { editZone([v = (float) typedNumber(t)](Zone& z) { z.volumeDb = juce::jlimit(-60.0f, 24.0f, v); }); };
+
+    m_pan = addField("Pan");
+    m_pan->getText = [this]
+    {
+        auto* z = selectedZone();
+        if (z == nullptr) return juce::String();
+        const int v = juce::roundToInt(z->pan * 100.0f);
+        return v == 0 ? juce::String("C") : v < 0 ? "L" + juce::String(-v) : "R" + juce::String(v);
+    };
+    m_pan->onDrag = [this](int steps, bool) { editZone([=](Zone& z) { z.pan = juce::jlimit(-1.0f, 1.0f, z.pan + (float) steps * 0.02f); }); };
+    m_pan->onTyped = [this](const juce::String& t)
+    {
+        float v = (float) typedNumber(t) / 100.0f;
+        if (t.trim().startsWithIgnoreCase("l")) v = -std::abs(v);
+        editZone([=](Zone& z) { z.pan = juce::jlimit(-1.0f, 1.0f, v); });
+    };
+
+    m_rr = addField("Round Robin");
+    intField(m_rr, &Zone::roundRobin, 0, 16, [](int v) { return v == 0 ? juce::String("Always") : "#" + juce::String(v); });
+
+    m_loopOn = addField("Loop");
+    m_loopOn->getText = [this] { auto* z = selectedZone(); return z ? juce::String(z->loop.loopOn ? "On" : "Off") : juce::String(); };
+    m_loopOn->onClick = [this] { editZone([](Zone& z)
+    {
+        z.loop.loopOn = ! z.loop.loopOn;
+        if (z.loop.loopOn && z.loop.loopLength() < LoopEdit::kMinLoopLength)
+        {
+            z.loop.loopStart = z.loop.sampleStart;
+            z.loop.loopEnd = z.loop.sampleEnd;
+        }
+    }); };
+
+    m_loopMode = addField("Loop Mode");
+    m_loopMode->getText = [this] { auto* z = selectedZone(); return z ? juce::String(z->loopMode == LoopMode::Forward ? "Forward" : "Ping-Pong") : juce::String(); };
+    m_loopMode->onClick = [this] { editZone([](Zone& z) { z.loopMode = z.loopMode == LoopMode::Forward ? LoopMode::PingPong : LoopMode::Forward; }); };
+
+    m_crossfade = addField("Crossfade");
+    m_crossfade->getText = [this]
+    {
+        auto* z = selectedZone();
+        if (z == nullptr || z->sample == nullptr) return juce::String();
+        const double ms = (double) z->loop.crossfade / z->sample->sampleRate * 1000.0;
+        return z->loop.crossfade == 0 ? juce::String("Off") : ms < 1000.0 ? juce::String(ms, 1) + " ms" : juce::String(ms / 1000.0, 2) + " s";
+    };
+    m_crossfade->onDrag = [this](int steps, bool fine)
+    {
+        editZone([=](Zone& z)
+        {
+            const auto unit = (juce::int64) juce::jmax(1.0, z.sample->sampleRate * (fine ? 0.001 : 0.005));
+            LoopEdit::setCrossfade(z.loop, juce::jmax<juce::int64>(0, z.loop.crossfade + steps * unit));
+        });
+    };
+    m_crossfade->onTyped = [this](const juce::String& t)
+    {
+        const double ms = typedNumber(t) * (t.containsIgnoreCase("ms") || ! t.containsIgnoreCase("s") ? 1.0 : 1000.0);
+        editZone([=](Zone& z) { LoopEdit::setCrossfade(z.loop, (juce::int64) (ms / 1000.0 * z.sample->sampleRate)); });
+    };
+
+    m_stretch = addField("Time Stretch");
+    m_stretch->getText = [this] { auto* z = selectedZone(); return z ? juce::String(z->stretch ? "On" : "Off") : juce::String(); };
+    m_stretch->onClick = [this] { editZone([](Zone& z) { z.stretch = ! z.stretch; }); };
+
+    m_formant = addField("Formants");
+    m_formant->getText = [this] { auto* z = selectedZone(); return z ? juce::String(z->formant ? "Keep" : "Shift") : juce::String(); };
+    m_formant->onClick = [this] { editZone([](Zone& z) { z.formant = ! z.formant; }); };
+
+    m_bpm = addField("Sample BPM");
+    m_bpm->getText = [this] { auto* z = selectedZone(); return z ? (z->bpm > 0.0f ? juce::String(z->bpm, 2).trimCharactersAtEnd("0").trimCharactersAtEnd(".") : juce::String::fromUTF8("\xe2\x80\x94")) : juce::String(); };
+    m_bpm->onDrag = [this](int steps, bool fine) { editZone([=](Zone& z) { z.bpm = juce::jlimit(0.0f, 400.0f, (z.bpm > 0.0f ? z.bpm : 120.0f) + (float) steps * (fine ? 0.1f : 1.0f)); }); };
+    m_bpm->onTyped = [this](const juce::String& t) { editZone([v = (float) typedNumber(t)](Zone& z) { z.bpm = juce::jlimit(0.0f, 400.0f, v); }); };
+
+    // Keys
+    m_keyboard.setAvailableRange(0, 127);
+    m_keyboard.setScrollButtonsVisible(false);
+    m_keyboard.setOctaveForMiddleC(3);   // C3 = 60, as SampleWorks names notes
+    m_keyboard.setKeyPressBaseOctave(4);
+    addAndMakeVisible(m_keyboard);
+    addAndMakeVisible(m_zoneMap);
+    m_zoneMap.onSelect = [this](int index) { m_selectedZone = index; refresh(); };
+    m_zoneMap.onZoneChanged = [this](int index, const Zone& changed)
+    {
+        m_selectedZone = index;
+        editZone([&changed](Zone& z)
+        {
+            z.keyLow = changed.keyLow; z.keyHigh = changed.keyHigh;
+            z.velLow = changed.velLow; z.velHigh = changed.velHigh;
+            z.root = changed.root;
+        });
+    };
+    m_zoneMap.onFilesDropped = [this](const juce::StringArray& files, int key) { loadFiles(files, key); };
+    m_zoneMap.getSoundingZones = [this]
+    {
+        std::vector<int> zones;
+        for (auto& h : m_processor.getEngine().playheads)
+            if (const int z = h.zone.load(); z >= 0)
+                zones.push_back(z);
+        return zones;
+    };
+
+    // Filters
+    const char* filterParams[6][2] = { { "Cutoff", "Cutoff" }, { "Resonance", "Resonance" }, { "Drive", "Drive" },
+                                       { "KeyTrack", "Key Track" }, { "EnvAmount", "Env" }, { "Shape", "Shape" } };
+    for (int f = 0; f < 2; ++f)
+    {
+        m_filterType[(size_t) f] = std::make_unique<ParamChoice>(state, id::filter(f, "Type"), "Filter " + juce::String(f + 1));
+        addAndMakeVisible(*m_filterType[(size_t) f]);
+        for (int k = 0; k < 6; ++k)
+        {
+            m_filterKnobs[(size_t) f][(size_t) k] = std::make_unique<ParamKnob>(state, id::filter(f, filterParams[k][0]), filterParams[k][1], k == 4);
+            addAndMakeVisible(*m_filterKnobs[(size_t) f][(size_t) k]);
+        }
+    }
+    addAndMakeVisible(m_routing);
+    addAndMakeVisible(m_drivePosition);
+    addAndMakeVisible(m_balance);
+
+    // Modulation
+    const char* tabNames[] = { "Amp Env", "Filter Env", "Pitch Env", "LFO 1", "LFO 2" };
+    for (int t = 0; t < 5; ++t)
+    {
+        m_tabs[(size_t) t].setButtonText(tabNames[t]);
+        m_tabs[(size_t) t].setClickingTogglesState(false);
+        m_tabs[(size_t) t].onClick = [this, t] { showTab(t); };
+        addAndMakeVisible(m_tabs[(size_t) t]);
+    }
+    const char* envKeys[] = { "amp", "filter", "pitch" };
+    const char* stages[4][2] = { { "Attack", "Attack" }, { "Decay", "Decay" }, { "Sustain", "Sustain" }, { "Release", "Release" } };
+    for (int e = 0; e < 3; ++e)
+    {
+        m_envViews[(size_t) e] = std::make_unique<EnvelopeView>(state, envKeys[e]);
+        addChildComponent(*m_envViews[(size_t) e]);
+        for (int k = 0; k < 4; ++k)
+        {
+            m_envKnobs[(size_t) e][(size_t) k] = std::make_unique<ParamKnob>(state, id::env(envKeys[e], stages[k][0]), stages[k][1]);
+            addChildComponent(*m_envKnobs[(size_t) e][(size_t) k]);
+        }
+    }
+    addChildComponent(m_pitchAmount);
+    addChildComponent(m_positionAmount);
+    for (int l = 0; l < 2; ++l)
+    {
+        auto& c = m_lfos[(size_t) l];
+        c.view = std::make_unique<LfoView>(state, l, [this, l] { return m_processor.getEngine().lfoValues[(size_t) l].load(); });
+        c.shape = std::make_unique<ParamChoice>(state, id::lfo(l, "Shape"), "Shape");
+        c.dest = std::make_unique<ParamChoice>(state, id::lfo(l, "Dest"), "Destination");
+        c.division = std::make_unique<ParamChoice>(state, id::lfo(l, "Division"), "Length");
+        c.rate = std::make_unique<ParamKnob>(state, id::lfo(l, "Rate"), "Rate");
+        c.phase = std::make_unique<ParamKnob>(state, id::lfo(l, "Phase"), "Phase");
+        c.amount = std::make_unique<ParamKnob>(state, id::lfo(l, "Amount"), "Amount", true);
+        c.sync = std::make_unique<ParamToggle>(state, id::lfo(l, "Sync"), "Tempo Sync");
+        c.songPos = std::make_unique<ParamToggle>(state, id::lfo(l, "SongPos"), "Song Position");
+        c.retrigger = std::make_unique<ParamToggle>(state, id::lfo(l, "Retrigger"), "Retrigger");
+        for (juce::Component* comp : std::initializer_list<juce::Component*> { c.view.get(), c.shape.get(), c.dest.get(), c.division.get(), c.rate.get(),
+                                                                              c.phase.get(), c.amount.get(), c.sync.get(), c.songPos.get(), c.retrigger.get() })
+            addChildComponent(comp);
+    }
+
+    // Master
+    struct M { const juce::String& paramId; const char* label; bool bipolar; };
+    for (auto m : { M { id::volume, "Volume", false }, M { id::tune, "Tune", true }, M { id::fine, "Fine", true },
+                    M { id::bendRange, "Bend", false }, M { id::velocity, "Velocity", false }, M { id::glide, "Glide", false },
+                    M { id::polyphony, "Voices", false }, M { id::speed, "Speed", false } })
+    {
+        m_master.push_back(std::make_unique<ParamKnob>(state, m.paramId, m.label, m.bipolar));
+        addAndMakeVisible(*m_master.back());
+    }
+    addAndMakeVisible(m_speedSync);
+
+    m_processor.addChangeListener(this);
+    setSize(kWidth, kHeight);
+    setResizable(true, true);
+    setResizeLimits(980, 700, 1800, 1200);
+    getConstrainer()->setFixedAspectRatio(0.0);
+    showTab(AmpTab);
+    refresh();
+    startTimerHz(15);
+}
+
+SamplerEditor::~SamplerEditor()
+{
+    m_processor.removeChangeListener(this);
+    setLookAndFeel(nullptr);
+}
+
+ValueField* SamplerEditor::addField(const juce::String& label)
+{
+    m_fields.push_back(std::make_unique<ValueField>(label));
+    addAndMakeVisible(*m_fields.back());
+    return m_fields.back().get();
+}
+
+//==============================================================================
+
+void SamplerEditor::paint(juce::Graphics& g)
+{
+    g.fillAll(chassis);
+
+    // Program bar: the wordmark, cut into the panel
+    g.setColour(juce::Colour(0xff141311));
+    g.fillRect(m_barArea);
+    g.setColour(juce::Colours::black.withAlpha(0.6f));
+    g.drawHorizontalLine(m_barArea.getBottom() - 1, 0.0f, (float) getWidth());
+    const auto mark = m_barArea.withWidth(150).reduced(14, 0).toFloat();
+    g.setFont(SamplerLook::labelFont(17.0f).withExtraKerningFactor(0.3f));
+    g.setColour(silk);
+    g.drawText("SAMPLER", mark, juce::Justification::centredLeft);
+    g.setColour(amber);
+    g.fillRect(mark.getX(), mark.getCentreY() + 10.0f, 22.0f, 2.0f);
+
+    SamplerLook::drawSection(g, m_sampleArea.toFloat(), "Sample");
+    SamplerLook::drawSection(g, m_zoneArea.toFloat(), "Zone");
+    SamplerLook::drawSection(g, m_keysArea.toFloat(), "Keyzones");
+    SamplerLook::drawSection(g, m_filterArea.toFloat(), "Filters");
+    SamplerLook::drawSection(g, m_modArea.toFloat(), "Modulation");
+    SamplerLook::drawSection(g, m_masterArea.toFloat(), "Master");
+
+    // Status: loading, messages
+    const auto status = m_barArea.withTrimmedLeft(m_barArea.getWidth() - 330).reduced(10, 9).toFloat();
+    SamplerLook::drawLcd(g, status);
+    g.setFont(SamplerLook::valueFont(11.5f));
+    g.setColour(amber);
+    juce::String text = m_processor.isLoading()
+        ? "LOADING " + juce::String(juce::roundToInt(m_processor.getLoadProgress() * 100.0f)) + " %"
+        : m_message;
+    if (text.isEmpty() && m_program != nullptr)
+        text = juce::String((int) m_program->zones.size()) + " ZONES";
+    g.drawFittedText(text, status.reduced(6.0f, 0.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.8f);
+}
+
+void SamplerEditor::resized()
+{
+    auto r = getLocalBounds();
+    m_barArea = r.removeFromTop(46);
+    {
+        auto bar = m_barArea.reduced(10, 9);
+        bar.removeFromLeft(140);
+        m_prevProgram.setBounds(bar.removeFromLeft(28));
+        bar.removeFromLeft(2);
+        m_programButton.setBounds(bar.removeFromLeft(260));
+        bar.removeFromLeft(2);
+        m_nextProgram.setBounds(bar.removeFromLeft(28));
+        bar.removeFromLeft(14);
+        m_load.setBounds(bar.removeFromLeft(72));
+        bar.removeFromLeft(6);
+        m_addSamples.setBounds(bar.removeFromLeft(110));
+        bar.removeFromLeft(6);
+        m_clear.setBounds(bar.removeFromLeft(64));
+    }
+
+    // As on a hardware-style sampler: the sample on top, the synth sections
+    // across the middle, the keyzones over the keyboard at the bottom
+    r.reduce(6, 4);
+    m_keysArea = r.removeFromBottom(juce::jmax(140, (int) ((float) r.getHeight() * 0.2f)));
+    r.removeFromBottom(4);
+    auto bottom = r.removeFromBottom(juce::jmax(300, (int) ((float) r.getHeight() * 0.53f)));
+    r.removeFromBottom(4);
+    m_zoneArea = r.removeFromRight(330);
+    r.removeFromRight(4);
+    m_sampleArea = r;
+
+    // Sample
+    m_wave.setBounds(m_sampleArea.withTrimmedTop(20).reduced(8, 6));
+
+    // Zone fields: a grid of read-outs, the zone and loop buttons below
+    {
+        auto z = m_zoneArea.withTrimmedTop(20).reduced(8, 4);
+        auto buttons = z.removeFromBottom(24);
+        m_prevZone.setBounds(buttons.removeFromLeft(28));
+        buttons.removeFromLeft(2);
+        m_nextZone.setBounds(buttons.removeFromLeft(28));
+        buttons.removeFromLeft(8);
+        m_findLoop.setBounds(buttons.removeFromLeft(90));
+        buttons.removeFromLeft(6);
+        m_deleteZone.setBounds(buttons.removeFromLeft(70));
+        z.removeFromBottom(6);
+        const int columns = 3;
+        const int rows = ((int) m_fields.size() + columns - 1) / columns;
+        const int cellW = z.getWidth() / columns;
+        const int cellH = juce::jmin(36, z.getHeight() / rows);
+        for (size_t i = 0; i < m_fields.size(); ++i)
+        {
+            const int col = (int) i % columns, row = (int) i / columns;
+            m_fields[i]->setBounds(z.getX() + col * cellW + 2, z.getY() + row * cellH, cellW - 6, cellH - 4);
+        }
+    }
+
+    // Keys: the zone map over a keyboard of all 128 keys
+    {
+        auto k = m_keysArea.withTrimmedTop(20).reduced(8, 4);
+        auto keys = k.removeFromBottom(juce::jmax(44, (int) ((float) k.getHeight() * 0.36f)));
+        const float whiteKeys = 75.0f;   // of 0..127
+        m_keyboard.setKeyWidth((float) keys.getWidth() / whiteKeys);
+        m_keyboard.setBounds(keys);
+        m_keyboard.setLowestVisibleKey(0);
+        k.removeFromBottom(2);
+        m_zoneMap.setBounds(k.withX(keys.getX()).withWidth(keys.getWidth()));
+    }
+
+    // Bottom: filters | modulation | master
+    m_filterArea = bottom.removeFromLeft((int) ((float) bottom.getWidth() * 0.47f));
+    bottom.removeFromLeft(4);
+    m_masterArea = bottom.removeFromRight(232);
+    bottom.removeFromRight(4);
+    m_modArea = bottom;
+
+    {
+        auto f = m_filterArea.withTrimmedTop(20).reduced(8, 2);
+        auto routing = f.removeFromBottom(60);
+        m_routing.setBounds(routing.removeFromLeft(120).withTrimmedTop(8).withHeight(38));
+        routing.removeFromLeft(8);
+        m_balance.setBounds(routing.removeFromLeft(90));
+        routing.removeFromLeft(8);
+        m_drivePosition.setBounds(routing.removeFromLeft(150).withTrimmedTop(8).withHeight(38));
+        // Each filter: its type at the left, its six knobs beside it
+        const int rowH = f.getHeight() / 2;
+        for (int i = 0; i < 2; ++i)
+        {
+            auto row = f.removeFromTop(rowH).reduced(0, 3);
+            auto typeColumn = row.removeFromLeft(130);
+            m_filterType[(size_t) i]->setBounds(typeColumn.withSizeKeepingCentre(typeColumn.getWidth(), 38).translated(0, -8));
+            row.removeFromLeft(8);
+            const int knobW = row.getWidth() / 6;
+            for (int k = 0; k < 6; ++k)
+                m_filterKnobs[(size_t) i][(size_t) k]->setBounds(row.removeFromLeft(knobW).reduced(1, 0));
+        }
+    }
+
+    {
+        auto m = m_modArea.withTrimmedTop(20).reduced(8, 2);
+        auto tabs = m.removeFromTop(24);
+        const int tabW = tabs.getWidth() / 5;
+        for (auto& t : m_tabs)
+            t.setBounds(tabs.removeFromLeft(tabW).reduced(1, 0));
+        m.removeFromTop(6);
+        auto display = m.removeFromTop(juce::jmax(70, m.getHeight() - 110));
+        auto controls = m.reduced(0, 2);
+        for (int e = 0; e < 3; ++e)
+        {
+            m_envViews[(size_t) e]->setBounds(display);
+            auto row = controls;
+            const int knobs = e == 2 ? 6 : 4;
+            const int knobW = row.getWidth() / knobs;
+            for (int k = 0; k < 4; ++k)
+                m_envKnobs[(size_t) e][(size_t) k]->setBounds(row.removeFromLeft(knobW).reduced(1, 0));
+            if (e == 2)
+            {
+                m_pitchAmount.setBounds(row.removeFromLeft(knobW).reduced(1, 0));
+                m_positionAmount.setBounds(row.removeFromLeft(knobW).reduced(1, 0));
+            }
+        }
+        for (auto& c : m_lfos)
+        {
+            auto d = display;
+            auto side = d.removeFromRight(150);
+            c.view->setBounds(d.withTrimmedRight(6));
+            c.shape->setBounds(side.removeFromTop(38));
+            side.removeFromTop(4);
+            c.dest->setBounds(side.removeFromTop(38));
+            auto row = controls;
+            const int w = row.getWidth() / 5;
+            auto rateArea = row.removeFromLeft(w).reduced(1, 0);
+            c.rate->setBounds(rateArea);
+            c.division->setBounds(rateArea.withTrimmedTop(20).withHeight(38));
+            c.phase->setBounds(row.removeFromLeft(w).reduced(1, 0));
+            c.amount->setBounds(row.removeFromLeft(w).reduced(1, 0));
+            auto toggles = row.reduced(6, 10);
+            const int th = toggles.getHeight() / 3;
+            c.sync->setBounds(toggles.removeFromTop(th));
+            c.songPos->setBounds(toggles.removeFromTop(th));
+            c.retrigger->setBounds(toggles.removeFromTop(th));
+        }
+    }
+
+    {
+        auto m = m_masterArea.withTrimmedTop(20).reduced(8, 2);
+        m_speedSync.setBounds(m.removeFromBottom(22).withTrimmedLeft(4));
+        const int rowH = m.getHeight() / 2, w = m.getWidth() / 4;
+        for (size_t i = 0; i < m_master.size(); ++i)
+            m_master[i]->setBounds(m.getX() + (int) (i % 4) * w, m.getY() + (int) (i / 4) * rowH, w - 2, rowH - 2);
+    }
+    showTab(m_tab);
+}
+
+//==============================================================================
+
+void SamplerEditor::showTab(int tab)
+{
+    m_tab = tab;
+    for (int t = 0; t < 5; ++t)
+        m_tabs[(size_t) t].setToggleState(t == tab, juce::dontSendNotification);
+    for (int e = 0; e < 3; ++e)
+    {
+        m_envViews[(size_t) e]->setVisible(tab == e);
+        for (auto& k : m_envKnobs[(size_t) e])
+            k->setVisible(tab == e);
+    }
+    m_pitchAmount.setVisible(tab == PitchTab);
+    m_positionAmount.setVisible(tab == PitchTab);
+    for (int l = 0; l < 2; ++l)
+    {
+        auto& c = m_lfos[(size_t) l];
+        const bool shown = tab == Lfo1Tab + l;
+        const bool synced = c.sync->getToggleState();
+        for (juce::Component* comp : std::initializer_list<juce::Component*> { c.view.get(), c.shape.get(), c.dest.get(), c.phase.get(),
+                                                                              c.amount.get(), c.sync.get(), c.songPos.get(), c.retrigger.get() })
+            comp->setVisible(shown);
+        c.rate->setVisible(shown && ! synced);
+        c.division->setVisible(shown && synced);
+        c.songPos->setEnabled(synced);
+    }
+}
+
+void SamplerEditor::timerCallback()
+{
+    // Filter knobs named for the type (Shape: Gain, Stages, Mix, Vowel)
+    auto& state = m_processor.getParameters();
+    for (int f = 0; f < 2; ++f)
+    {
+        const auto kind = (FilterKind) (int) state.getRawParameterValue(id::filter(f, "Type"))->load();
+        auto& knobs = m_filterKnobs[(size_t) f];
+        knobs[0]->setLabel(filterCutoffName(kind));
+        knobs[1]->setLabel(filterResonanceName(kind));
+        const auto shapeName = filterShapeName(kind);
+        knobs[5]->setLabel(shapeName.isNotEmpty() ? shapeName : "Shape");
+        knobs[5]->setEnabled(shapeName.isNotEmpty());
+        for (size_t k = 0; k < 5; ++k)
+            if (k != 2)   // the drive works with the filter off too
+                knobs[k]->setEnabled(kind != FilterKind::Off);
+        knobs[5]->refreshValue();
+    }
+    m_balance.setEnabled(state.getRawParameterValue(id::routing)->load() > 0.5f);
+    m_master[7]->setEnabled(state.getRawParameterValue(id::speedSync)->load() < 0.5f);
+
+    // LFO rate or length, as synced
+    if (m_tab >= Lfo1Tab)
+    {
+        auto& c = m_lfos[(size_t) (m_tab - Lfo1Tab)];
+        const bool synced = c.sync->getToggleState();
+        if (c.rate->isVisible() == synced)
+            showTab(m_tab);
+    }
+
+    m_zoneMap.repaint();
+    if (m_processor.isLoading())
+        repaint(m_barArea);
+}
+
+void SamplerEditor::refresh()
+{
+    m_program = m_processor.getProgram(currentSlot());
+    if (m_program == nullptr || m_selectedZone >= (int) m_program->zones.size())
+        m_selectedZone = 0;
+    const auto name = m_program != nullptr && m_program->name.isNotEmpty() ? m_program->name : juce::String("Empty");
+    m_programButton.setButtonText(juce::String(currentSlot() + 1).paddedLeft('0', 3) + juce::String::fromUTF8("  \xc2\xb7  ") + name);
+    m_zoneMap.setProgram(m_program, m_selectedZone);
+    m_wave.setZone(selectedZone(), m_selectedZone);
+    refreshZoneFields();
+    repaint();
+}
+
+void SamplerEditor::refreshZoneFields()
+{
+    const bool has = selectedZone() != nullptr;
+    for (auto& f : m_fields)
+    {
+        f->setEnabled(has);
+        f->refresh();
+    }
+    const bool looped = has && selectedZone()->loop.loopOn;
+    m_loopMode->setEnabled(looped);
+    m_crossfade->setEnabled(looped);
+    for (auto* b : { &m_prevZone, &m_nextZone, &m_findLoop, &m_deleteZone })
+        b->setEnabled(has);
+}
+
+const Zone* SamplerEditor::selectedZone() const
+{
+    if (m_program == nullptr || m_selectedZone < 0 || m_selectedZone >= (int) m_program->zones.size())
+        return nullptr;
+    return &m_program->zones[(size_t) m_selectedZone];
+}
+
+void SamplerEditor::editZone(const std::function<void(Zone&)>& change)
+{
+    if (selectedZone() == nullptr)
+        return;
+    auto program = std::make_shared<Program>(*m_program);
+    auto& zone = program->zones[(size_t) m_selectedZone];
+    change(zone);
+    zone.keyLow = juce::jlimit(0, 127, zone.keyLow);
+    zone.keyHigh = juce::jlimit(zone.keyLow, 127, zone.keyHigh);
+    zone.velLow = juce::jlimit(1, 127, zone.velLow);
+    zone.velHigh = juce::jlimit(zone.velLow, 127, zone.velHigh);
+    zone.prepare();
+    m_processor.setProgram(currentSlot(), program);
+}
+
+void SamplerEditor::findLoop()
+{
+    auto* zone = selectedZone();
+    if (zone == nullptr || zone->sample == nullptr)
+        return;
+    LoopRecipe recipe;
+    recipe.autoFindEnabled = true;
+    const auto candidates = LoopFinder::findCandidates(zone->sample->audio, zone->sample->sampleRate,
+                                                       zone->loop.sampleStart, zone->loop.sampleEnd, recipe);
+    if (candidates.empty())
+    {
+        setMessage("NO LOOP FOUND");
+        return;
+    }
+    const auto best = candidates.front();
+    editZone([&best](Zone& z)
+    {
+        z.loop.loopOn = true;
+        z.loop.loopStart = best.startSample;
+        z.loop.loopEnd = best.endSample;
+        // A crossfade only when the seam is not clean already
+        if (best.seamErrorDb > -30.0f && z.loop.crossfade == 0)
+            LoopEdit::setCrossfade(z.loop, (juce::int64) (0.02 * z.sample->sampleRate));
+    });
+    setMessage("LOOP FOUND: MATCH " + juce::String(juce::roundToInt(best.matchScore * 100.0f)) + " %");
+}
+
+void SamplerEditor::setMessage(const juce::String& message)
+{
+    m_message = message;
+    repaint(m_barArea);
+}
+
+//==============================================================================
+// Programs and files
+
+void SamplerEditor::selectProgram(int slot)
+{
+    m_processor.setCurrentProgram(slot);
+    m_selectedZone = 0;
+    refresh();
+}
+
+void SamplerEditor::showProgramMenu()
+{
+    juce::PopupMenu menu;
+    for (int bankStart = 0; bankStart < 128; bankStart += 16)
+    {
+        juce::PopupMenu sub;
+        bool any = false;
+        for (int slot = bankStart; slot < bankStart + 16; ++slot)
+        {
+            const auto name = m_processor.getProgramName(slot);
+            any = any || name.isNotEmpty();
+            sub.addItem(slot + 1, juce::String(slot + 1).paddedLeft('0', 3) + "  " + (name.isNotEmpty() ? name : juce::String::fromUTF8("\xe2\x80\x94")),
+                        true, slot == currentSlot());
+        }
+        menu.addSubMenu(juce::String(bankStart + 1).paddedLeft('0', 3) + "-" + juce::String(bankStart + 16).paddedLeft('0', 3)
+                        + (any ? juce::String::fromUTF8("  \xe2\x80\xa2") : juce::String()), sub, true, nullptr,
+                        currentSlot() >= bankStart && currentSlot() < bankStart + 16);
+    }
+    menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&m_programButton),
+                       [safe = juce::Component::SafePointer<SamplerEditor>(this)](int result)
+                       {
+                           if (safe != nullptr && result > 0)
+                               safe->selectProgram(result - 1);
+                       });
+}
+
+void SamplerEditor::chooseFiles(bool add)
+{
+    juce::StringArray patterns;
+    for (auto& e : loadableExtensions())
+        patterns.add("*." + e);
+    m_chooser = std::make_unique<juce::FileChooser>(add ? "Add samples" : "Load an instrument or samples", juce::File(),
+                                                    patterns.joinIntoString(";"));
+    const int flags = juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles
+                    | (add ? juce::FileBrowserComponent::canSelectMultipleItems : 0);
+    m_chooser->launchAsync(flags, [this, add](const juce::FileChooser& chooser)
+    {
+        juce::StringArray files;
+        for (auto& f : chooser.getResults())
+            files.add(f.getFullPathName());
+        if (files.isEmpty())
+            return;
+        if (add)
+        {
+            juce::Array<juce::File> list;
+            for (auto& f : files)
+                list.add(juce::File(f));
+            m_processor.addFiles(list, currentSlot(), [this](juce::Result r) { setMessage(r.wasOk() ? "SAMPLES ADDED" : r.getErrorMessage()); });
+        }
+        else
+            loadFiles(files, -1);
+    });
+}
+
+void SamplerEditor::loadFiles(const juce::StringArray& files, int key)
+{
+    // An instrument replaces the program; audio files are added as zones
+    // (dropped on a key: rooted there)
+    juce::Array<juce::File> audio;
+    for (auto& path : files)
+    {
+        const juce::File file(path);
+        if (! canLoad(file))
+            continue;
+        const auto ext = file.getFileExtension().substring(1).toLowerCase();
+        const bool isAudio = juce::StringArray { "wav", "wave", "bwf", "aif", "aiff", "aifc", "flac", "ogg", "mp3", "caf", "m4a", "w64", "rf64" }.contains(ext);
+        if (! isAudio)
+        {
+            m_selectedZone = 0;
+            m_processor.loadFile(file, currentSlot(), [this, name = file.getFileName()](juce::Result r)
+            {
+                setMessage(r.wasOk() ? "LOADED " + name.toUpperCase() : r.getErrorMessage());
+                refresh();
+            });
+            return;
+        }
+        audio.add(file);
+    }
+    if (audio.isEmpty())
+        return;
+    const int before = m_program != nullptr ? (int) m_program->zones.size() : 0;
+    m_processor.addFiles(audio, currentSlot(), [this, key, before](juce::Result r)
+    {
+        setMessage(r.wasOk() ? "SAMPLES ADDED" : r.getErrorMessage());
+        auto program = m_processor.getProgram(currentSlot());
+        if (r.wasOk() && key >= 0 && program != nullptr && before > 0 && (int) program->zones.size() > before)
+        {
+            // Dropped on a key: the new zones start there
+            auto moved = std::make_shared<Program>(*program);
+            for (int i = before; i < (int) moved->zones.size(); ++i)
+            {
+                auto& z = moved->zones[(size_t) i];
+                const int k = juce::jlimit(0, 127, key + (i - before));
+                z.keyLow = z.keyHigh = k;
+                z.root = k;
+            }
+            m_processor.setProgram(currentSlot(), moved);
+        }
+        m_selectedZone = juce::jmax(0, before);
+        refresh();
+    });
+}
+
+bool SamplerEditor::isInterestedInFileDrag(const juce::StringArray& files)
+{
+    for (auto& f : files)
+        if (canLoad(juce::File(f)))
+            return true;
+    return false;
+}
+
+void SamplerEditor::filesDropped(const juce::StringArray& files, int, int)
+{
+    loadFiles(files, -1);
+}
+
+} // namespace sampler

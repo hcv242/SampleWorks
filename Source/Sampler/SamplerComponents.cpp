@@ -1,0 +1,871 @@
+/*
+  ==============================================================================
+
+    SamplerComponents.cpp
+    Sampler (SampleWorks' multisampler plugin)
+    Copyright (C) 2025 ZQ SFX
+
+    This program is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+  ==============================================================================
+*/
+
+#include "SamplerComponents.h"
+#include "../Utils/NoteNames.h"
+
+namespace sampler
+{
+
+using namespace palette;
+
+namespace
+{
+    std::unique_ptr<juce::TextEditor> makeInlineEditor(juce::Component& parent, juce::Rectangle<int> area, const juce::String& text)
+    {
+        auto editor = std::make_unique<juce::TextEditor>();
+        editor->setFont(SamplerLook::valueFont(12.0f));
+        editor->setJustification(juce::Justification::centred);
+        editor->setText(text, false);
+        editor->selectAll();
+        editor->setBounds(area);
+        parent.addAndMakeVisible(*editor);
+        editor->grabKeyboardFocus();
+        return editor;
+    }
+}
+
+//==============================================================================
+// ParamKnob
+
+ParamKnob::ParamKnob(juce::AudioProcessorValueTreeState& state, const juce::String& paramId, const juce::String& label, bool bipolar)
+    : m_param(state.getParameter(paramId)), m_label(label)
+{
+    m_slider.setSliderStyle(juce::Slider::RotaryHorizontalVerticalDrag);
+    m_slider.setTextBoxStyle(juce::Slider::NoTextBox, false, 0, 0);
+    m_slider.setRotaryParameters(juce::MathConstants<float>::pi * 1.25f, juce::MathConstants<float>::pi * 2.75f, true);
+    m_slider.getProperties().set("bipolar", bipolar);
+    m_slider.setMouseDragSensitivity(220);
+    m_slider.setVelocityBasedMode(false);
+    addAndMakeVisible(m_slider);
+    m_attachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(state, paramId, m_slider);
+    if (m_param != nullptr)
+        m_slider.setDoubleClickReturnValue(true, m_param->convertFrom0to1(m_param->getDefaultValue()));
+    m_slider.addListener(this);
+    setTitle(label);
+}
+
+ParamKnob::~ParamKnob() { m_slider.removeListener(this); }
+
+void ParamKnob::resized()
+{
+    auto r = getLocalBounds();
+    r.removeFromTop(14);
+    m_valueArea = r.removeFromBottom(16);
+    r.removeFromBottom(2);
+    const int size = juce::jmin(r.getWidth(), r.getHeight());
+    m_slider.setBounds(r.withSizeKeepingCentre(size, size));
+}
+
+void ParamKnob::paint(juce::Graphics& g)
+{
+    auto r = getLocalBounds().toFloat();
+    SamplerLook::drawEngraved(g, m_label, r.removeFromTop(14.0f), juce::Justification::centred,
+                              isEnabled() ? engraved : engraved.withAlpha(0.4f), 9.5f);
+    const auto window = m_valueArea.toFloat().reduced(2.0f, 0.0f);
+    SamplerLook::drawLcd(g, window);
+    if (m_param != nullptr && m_editor == nullptr)
+    {
+        g.setColour(isEnabled() ? amber : amberDim);
+        g.setFont(SamplerLook::valueFont(window.getWidth() < 64.0f ? 10.5f : 11.0f));
+        g.drawFittedText(m_param->getCurrentValueAsText(), window.reduced(3.0f, 0.0f).toNearestInt(), juce::Justification::centred, 1, 0.7f);
+    }
+}
+
+void ParamKnob::mouseDown(const juce::MouseEvent& e)
+{
+    if (m_valueArea.contains(e.getPosition()))
+        showEditor();
+}
+
+void ParamKnob::showEditor()
+{
+    if (m_param == nullptr)
+        return;
+    m_editor = makeInlineEditor(*this, m_valueArea.reduced(2, 0), m_param->getCurrentValueAsText());
+    auto finish = [this](bool apply)
+    {
+        if (m_editor == nullptr)
+            return;
+        if (apply)
+        {
+            const auto value = m_param->getValueForText(m_editor->getText());
+            m_param->beginChangeGesture();
+            m_param->setValueNotifyingHost(juce::jlimit(0.0f, 1.0f, value));
+            m_param->endChangeGesture();
+        }
+        juce::MessageManager::callAsync([safe = juce::Component::SafePointer<ParamKnob>(this)]
+        {
+            if (safe != nullptr) { safe->m_editor.reset(); safe->repaint(); }
+        });
+    };
+    m_editor->onReturnKey = [finish] { finish(true); };
+    m_editor->onEscapeKey = [finish] { finish(false); };
+    m_editor->onFocusLost = [finish] { finish(true); };
+}
+
+//==============================================================================
+// ParamChoice
+
+ParamChoice::ParamChoice(juce::AudioProcessorValueTreeState& state, const juce::String& paramId, const juce::String& label)
+    : m_label(label)
+{
+    if (auto* choice = dynamic_cast<juce::AudioParameterChoice*>(state.getParameter(paramId)))
+        m_box.addItemList(choice->choices, 1);
+    addAndMakeVisible(m_box);
+    m_attachment = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>(state, paramId, m_box);
+    setTitle(label);
+}
+
+void ParamChoice::paint(juce::Graphics& g)
+{
+    if (m_label.isNotEmpty())
+        SamplerLook::drawEngraved(g, m_label, getLocalBounds().toFloat().removeFromTop(14.0f), juce::Justification::centredLeft, engraved, 9.5f);
+}
+
+void ParamChoice::resized()
+{
+    auto r = getLocalBounds();
+    if (m_label.isNotEmpty())
+        r.removeFromTop(14);
+    m_box.setBounds(r.removeFromTop(22));
+}
+
+//==============================================================================
+// ParamToggle
+
+ParamToggle::ParamToggle(juce::AudioProcessorValueTreeState& state, const juce::String& paramId, const juce::String& label)
+    : juce::ToggleButton(label)
+{
+    m_attachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(state, paramId, *this);
+}
+
+//==============================================================================
+// ValueField
+
+ValueField::ValueField(const juce::String& label) : m_label(label)
+{
+    setMouseCursor(juce::MouseCursor::UpDownResizeCursor);
+    setTitle(label);
+}
+
+void ValueField::paint(juce::Graphics& g)
+{
+    auto r = getLocalBounds().toFloat();
+    SamplerLook::drawEngraved(g, m_label, r.removeFromTop(13.0f), juce::Justification::centredLeft,
+                              isEnabled() ? engraved : engraved.withAlpha(0.4f), 9.0f);
+    SamplerLook::drawLcd(g, r);
+    if (m_editor == nullptr && getText)
+    {
+        g.setColour(isEnabled() ? amber : amberDim);
+        g.setFont(SamplerLook::valueFont(12.0f));
+        g.drawFittedText(getText(), r.reduced(4.0f, 0.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.7f);
+    }
+}
+
+void ValueField::mouseDown(const juce::MouseEvent&)
+{
+    m_dragSteps = 0;
+    m_dragged = false;
+}
+
+void ValueField::mouseDrag(const juce::MouseEvent& e)
+{
+    if (! isEnabled() || onDrag == nullptr)
+        return;
+    const int steps = -e.getDistanceFromDragStartY() / 6;
+    if (steps != m_dragSteps)
+    {
+        onDrag(steps - m_dragSteps, e.mods.isShiftDown());
+        m_dragSteps = steps;
+        m_dragged = true;
+        repaint();
+    }
+}
+
+void ValueField::mouseUp(const juce::MouseEvent&)
+{
+    if (! m_dragged && onClick && isEnabled())
+    {
+        onClick();
+        repaint();
+    }
+}
+
+void ValueField::mouseWheelMove(const juce::MouseEvent& e, const juce::MouseWheelDetails& w)
+{
+    if (onDrag && isEnabled() && w.deltaY != 0.0f)
+    {
+        onDrag(w.deltaY > 0 ? 1 : -1, e.mods.isShiftDown());
+        repaint();
+    }
+}
+
+void ValueField::mouseDoubleClick(const juce::MouseEvent&)
+{
+    if (! isEnabled() || onTyped == nullptr || ! getText)
+        return;
+    m_editor = makeInlineEditor(*this, getLocalBounds().withTrimmedTop(13), getText());
+    auto finish = [this](bool apply)
+    {
+        if (m_editor == nullptr)
+            return;
+        if (apply)
+            onTyped(m_editor->getText());
+        juce::MessageManager::callAsync([safe = juce::Component::SafePointer<ValueField>(this)]
+        {
+            if (safe != nullptr) { safe->m_editor.reset(); safe->repaint(); }
+        });
+    };
+    m_editor->onReturnKey = [finish] { finish(true); };
+    m_editor->onEscapeKey = [finish] { finish(false); };
+    m_editor->onFocusLost = [finish] { finish(true); };
+}
+
+//==============================================================================
+// WaveView
+
+WaveView::WaveView()
+{
+    startTimerHz(30);
+}
+
+void WaveView::setZone(const Zone* zone, int zoneIndex)
+{
+    const auto sample = zone != nullptr ? zone->sample : nullptr;
+    const bool newSample = sample != m_sample;
+    m_sample = sample;
+    m_zoneIndex = zoneIndex;
+    m_loop = zone != nullptr ? zone->loop : LoopEdit::State {};
+    if (newSample)
+    {
+        m_viewStart = 0.0;
+        m_viewLength = juce::jmax(1.0, (double) (m_sample ? m_sample->audio.getNumSamples() : 1));
+        m_peaks.clear();
+    }
+    repaint();
+}
+
+juce::Rectangle<float> WaveView::waveArea() const
+{
+    return getLocalBounds().toFloat().withTrimmedTop(16.0f).reduced(1.0f, 1.0f);
+}
+
+float WaveView::frameToX(double frame) const
+{
+    const auto a = waveArea();
+    return a.getX() + (float) ((frame - m_viewStart) / m_viewLength) * a.getWidth();
+}
+
+double WaveView::xToFrame(float x) const
+{
+    const auto a = waveArea();
+    return m_viewStart + (double) ((x - a.getX()) / a.getWidth()) * m_viewLength;
+}
+
+void WaveView::buildPeaks()
+{
+    m_peaks.clear();
+    if (m_sample == nullptr)
+        return;
+    const auto a = waveArea();
+    const int columns = juce::jmax(1, (int) a.getWidth());
+    const auto& audio = m_sample->audio;
+    const int total = audio.getNumSamples();
+    m_peaks.resize((size_t) columns, { 0.0f, 0.0f });
+    for (int c = 0; c < columns; ++c)
+    {
+        const int from = juce::jlimit(0, total, (int) std::floor(m_viewStart + m_viewLength * c / columns));
+        const int to = juce::jlimit(from, total, (int) std::ceil(m_viewStart + m_viewLength * (c + 1) / columns));
+        float lo = 0.0f, hi = 0.0f;
+        const int stride = juce::jmax(1, (to - from) / 256);   // long columns: sampled
+        for (int ch = 0; ch < audio.getNumChannels(); ++ch)
+        {
+            const float* d = audio.getReadPointer(ch);
+            for (int i = from; i < juce::jmax(to, from + 1) && i < total; i += stride)
+            {
+                lo = juce::jmin(lo, d[i]);
+                hi = juce::jmax(hi, d[i]);
+            }
+        }
+        m_peaks[(size_t) c] = { lo, hi };
+    }
+}
+
+void WaveView::paint(juce::Graphics& g)
+{
+    const auto bounds = getLocalBounds().toFloat();
+    const auto a = waveArea();
+    SamplerLook::drawLcd(g, a.expanded(1.0f));
+
+    if (m_sample == nullptr)
+    {
+        g.setColour(amberDim);
+        g.setFont(SamplerLook::valueFont(13.0f));
+        g.drawText("DROP AN INSTRUMENT OR SAMPLES HERE, OR PRESS LOAD", a, juce::Justification::centred);
+        return;
+    }
+    if ((int) m_peaks.size() != juce::jmax(1, (int) a.getWidth()))
+        buildPeaks();
+
+    // Graticule
+    g.setColour(amber.withAlpha(0.06f));
+    for (int i = 1; i < 8; ++i)
+        g.drawVerticalLine((int) (a.getX() + a.getWidth() * (float) i / 8.0f), a.getY(), a.getBottom());
+    g.drawHorizontalLine((int) a.getCentreY(), a.getX(), a.getRight());
+
+    // Loop region and its crossfade
+    if (m_loop.loopOn)
+    {
+        const float lx = frameToX((double) m_loop.loopStart), rx = frameToX((double) m_loop.loopEnd);
+        g.setColour(loop.withAlpha(0.10f));
+        g.fillRect(juce::Rectangle<float>(lx, a.getY(), rx - lx, a.getHeight()).getIntersection(a));
+        if (m_loop.crossfade > 0)
+        {
+            const float cx = frameToX((double) (m_loop.loopEnd - m_loop.crossfade));
+            juce::Path ramp;
+            ramp.startNewSubPath(cx, a.getBottom());
+            ramp.lineTo(rx, a.getY());
+            ramp.lineTo(rx, a.getBottom());
+            ramp.closeSubPath();
+            g.setColour(loop.withAlpha(0.16f));
+            g.fillPath(ramp);
+        }
+    }
+
+    // The waveform: phosphor lines, brighter inside start..end
+    const float mid = a.getCentreY(), half = a.getHeight() * 0.48f;
+    const float sx = frameToX((double) m_loop.sampleStart), ex = frameToX((double) m_loop.sampleEnd);
+    for (size_t c = 0; c < m_peaks.size(); ++c)
+    {
+        const float x = a.getX() + (float) c + 0.5f;
+        const bool inside = x >= sx && x <= ex;
+        g.setColour(inside ? amber.withAlpha(0.85f) : amber.withAlpha(0.25f));
+        g.drawVerticalLine((int) x, mid - m_peaks[c].second * half, mid - m_peaks[c].first * half + 1.0f);
+    }
+
+    // Outside start..end: shaded
+    g.setColour(juce::Colours::black.withAlpha(0.45f));
+    if (sx > a.getX()) g.fillRect(juce::Rectangle<float>(a.getX(), a.getY(), sx - a.getX(), a.getHeight()));
+    if (ex < a.getRight()) g.fillRect(juce::Rectangle<float>(ex, a.getY(), a.getRight() - ex, a.getHeight()));
+
+    // Markers, flagged above the waveform
+    auto drawMarker = [&](double frame, juce::Colour colour, const juce::String& flag, bool hot)
+    {
+        const float x = frameToX(frame);
+        if (x < a.getX() - 1.0f || x > a.getRight() + 1.0f)
+            return;
+        g.setColour(colour.withAlpha(hot ? 1.0f : 0.85f));
+        g.fillRect(x - (hot ? 1.0f : 0.5f), a.getY(), hot ? 2.0f : 1.0f, a.getHeight());
+        const auto tag = juce::Rectangle<float>(juce::jlimit(bounds.getX(), bounds.getRight() - 18.0f, x - 9.0f), bounds.getY(), 18.0f, 14.0f);
+        g.fillRect(tag);
+        g.setColour(lcd);
+        g.setFont(SamplerLook::labelFont(9.5f));
+        g.drawText(flag, tag, juce::Justification::centred);
+    };
+    drawMarker((double) m_loop.sampleStart, palette::marker, "S", m_hover == Handle::Start || m_drag == Handle::Start);
+    drawMarker((double) m_loop.sampleEnd, palette::marker, "E", m_hover == Handle::End || m_drag == Handle::End);
+    if (m_loop.loopOn)
+    {
+        drawMarker((double) m_loop.loopStart, loop, "L", m_hover == Handle::LoopStart || m_drag == Handle::LoopStart);
+        drawMarker((double) m_loop.loopEnd, loop, "R", m_hover == Handle::LoopEnd || m_drag == Handle::LoopEnd);
+        // The crossfade handle
+        const float cx = frameToX((double) (m_loop.loopEnd - m_loop.crossfade));
+        const bool hot = m_hover == Handle::Crossfade || m_drag == Handle::Crossfade;
+        juce::Path diamond;
+        diamond.addTriangle(cx - 5.0f, a.getBottom() - 6.0f, cx, a.getBottom() - 11.0f, cx + 5.0f, a.getBottom() - 6.0f);
+        diamond.addTriangle(cx - 5.0f, a.getBottom() - 6.0f, cx, a.getBottom() - 1.0f, cx + 5.0f, a.getBottom() - 6.0f);
+        g.setColour(hot ? silk : loop);
+        g.fillPath(diamond);
+    }
+
+    // Playheads
+    g.setColour(silk.withAlpha(0.9f));
+    for (auto& [zone, position] : m_playheads)
+        if (zone == m_zoneIndex)
+            g.fillRect(frameToX((double) position) - 0.5f, a.getY(), 1.0f, a.getHeight());
+
+    // Read-outs: the sample and the loop
+    g.setFont(SamplerLook::valueFont(10.5f));
+    g.setColour(amber.withAlpha(0.75f));
+    const double sr = m_sample->sampleRate;
+    juce::String info = m_sample->name + "  " + juce::String(sr / 1000.0, 1) + " kHz  "
+                      + LoopEdit::formatTime(m_loop.sampleEnd - m_loop.sampleStart, sr);
+    if (m_loop.loopOn)
+        info << "   LOOP " << LoopEdit::formatTime(m_loop.loopLength(), sr)
+             << (m_loop.crossfade > 0 ? "  XF " + LoopEdit::formatTime(m_loop.crossfade, sr) : juce::String());
+    g.drawText(info, a.reduced(6.0f, 3.0f), juce::Justification::topLeft, true);
+}
+
+WaveView::Handle WaveView::handleAt(juce::Point<float> p) const
+{
+    if (m_sample == nullptr)
+        return Handle::None;
+    const auto a = waveArea();
+    auto near = [&](double frame) { return std::abs(frameToX(frame) - p.x) <= 6.0f; };
+    if (m_loop.loopOn)
+    {
+        const float cx = frameToX((double) (m_loop.loopEnd - m_loop.crossfade));
+        if (p.y > a.getBottom() - 14.0f && std::abs(cx - p.x) <= 7.0f)
+            return Handle::Crossfade;
+        if (near((double) m_loop.loopStart)) return Handle::LoopStart;
+        if (near((double) m_loop.loopEnd)) return Handle::LoopEnd;
+    }
+    if (near((double) m_loop.sampleStart)) return Handle::Start;
+    if (near((double) m_loop.sampleEnd)) return Handle::End;
+    if (m_loop.loopOn && p.x > frameToX((double) m_loop.loopStart) && p.x < frameToX((double) m_loop.loopEnd) && p.y > a.getY())
+        return Handle::LoopBody;
+    return Handle::None;
+}
+
+void WaveView::mouseMove(const juce::MouseEvent& e)
+{
+    const auto h = handleAt(e.position);
+    if (h != m_hover)
+    {
+        m_hover = h;
+        setMouseCursor(h == Handle::None ? juce::MouseCursor::NormalCursor
+                       : h == Handle::LoopBody ? juce::MouseCursor::DraggingHandCursor
+                                               : juce::MouseCursor::LeftRightResizeCursor);
+        repaint();
+    }
+}
+
+void WaveView::mouseDown(const juce::MouseEvent& e)
+{
+    m_drag = handleAt(e.position);
+    m_dragOrigin = (juce::int64) std::llround(xToFrame(e.position.x));
+    m_dragStartLoop = m_loop;
+}
+
+void WaveView::mouseDrag(const juce::MouseEvent& e)
+{
+    if (m_drag == Handle::None || m_sample == nullptr)
+        return;
+    const auto frame = juce::jlimit<juce::int64>(0, m_loop.totalSamples, (juce::int64) std::llround(xToFrame(e.position.x)));
+    auto s = m_dragStartLoop;
+    switch (m_drag)
+    {
+        case Handle::Start:     LoopEdit::setSampleStart(s, frame); break;
+        case Handle::End:       LoopEdit::setSampleEnd(s, frame); break;
+        case Handle::LoopStart: LoopEdit::setLoopStart(s, frame, e.mods.isShiftDown()); break;
+        case Handle::LoopEnd:   LoopEdit::setLoopEnd(s, frame, e.mods.isShiftDown()); break;
+        case Handle::LoopBody:  LoopEdit::moveLoop(s, frame - m_dragOrigin); break;
+        case Handle::Crossfade: LoopEdit::setCrossfade(s, s.loopEnd - frame); break;
+        default: break;
+    }
+    if (s != m_loop)
+    {
+        m_loop = s;
+        repaint();
+        if (onLoopChanged)
+            onLoopChanged(m_loop);
+    }
+}
+
+void WaveView::mouseUp(const juce::MouseEvent&) { m_drag = Handle::None; }
+
+void WaveView::mouseDoubleClick(const juce::MouseEvent& e)
+{
+    // Double-click: loop on (over the sample's start..end) or off
+    if (m_sample == nullptr || (handleAt(e.position) != Handle::None && handleAt(e.position) != Handle::LoopBody))
+        return;
+    auto s = m_loop;
+    s.loopOn = ! s.loopOn;
+    if (s.loopOn && s.loopLength() < LoopEdit::kMinLoopLength)
+    {
+        s.loopStart = s.sampleStart;
+        s.loopEnd = s.sampleEnd;
+    }
+    LoopEdit::normalise(s);
+    m_loop = s;
+    repaint();
+    if (onLoopChanged)
+        onLoopChanged(m_loop);
+}
+
+void WaveView::mouseWheelMove(const juce::MouseEvent& e, const juce::MouseWheelDetails& w)
+{
+    if (m_sample == nullptr)
+        return;
+    const double total = (double) m_sample->audio.getNumSamples();
+    if (e.mods.isShiftDown() || std::abs(w.deltaX) > std::abs(w.deltaY))
+    {
+        const float delta = std::abs(w.deltaX) > std::abs(w.deltaY) ? w.deltaX : w.deltaY;
+        m_viewStart -= (double) delta * m_viewLength * 0.5;
+    }
+    else
+    {
+        const double anchor = xToFrame(e.position.x);
+        const double factor = w.deltaY > 0 ? 0.8 : 1.25;
+        m_viewLength = juce::jlimit(32.0, total, m_viewLength * factor);
+        m_viewStart = anchor - (anchor - m_viewStart) * factor;
+    }
+    m_viewStart = juce::jlimit(0.0, juce::jmax(0.0, total - m_viewLength), m_viewStart);
+    m_peaks.clear();
+    repaint();
+}
+
+void WaveView::timerCallback()
+{
+    if (! getPlayheads)
+        return;
+    auto heads = getPlayheads();
+    if (heads != m_playheads)
+    {
+        m_playheads = std::move(heads);
+        repaint();
+    }
+}
+
+//==============================================================================
+// ZoneMap
+
+ZoneMap::ZoneMap(juce::MidiKeyboardComponent& keyboard) : m_keyboard(keyboard) {}
+
+void ZoneMap::setProgram(std::shared_ptr<const Program> program, int selected)
+{
+    m_program = std::move(program);
+    m_selected = selected;
+    repaint();
+}
+
+float ZoneMap::keyLeft(int key) const
+{
+    return m_keyboard.getKeyStartPosition(key) + (float) (m_keyboard.getX() - getX());
+}
+
+float ZoneMap::keyRight(int key) const
+{
+    const bool black = juce::MidiMessage::isMidiNoteBlack(key);
+    const float width = m_keyboard.getKeyWidth() * (black ? m_keyboard.getBlackNoteWidthProportion() : 1.0f);
+    return keyLeft(key) + width;
+}
+
+int ZoneMap::keyAt(float x) const
+{
+    // Black keys first (they sit over the white ones)
+    for (int pass = 0; pass < 2; ++pass)
+        for (int key = 0; key < 128; ++key)
+            if (juce::MidiMessage::isMidiNoteBlack(key) == (pass == 0) && x >= keyLeft(key) && x < keyRight(key))
+                return key;
+    return x < keyLeft(0) ? 0 : 127;
+}
+
+int ZoneMap::velocityAt(float y) const
+{
+    const auto r = getLocalBounds().toFloat().reduced(0.0f, 2.0f);
+    return juce::jlimit(1, 127, 127 - (int) std::floor((y - r.getY()) / r.getHeight() * 127.0f));
+}
+
+juce::Rectangle<float> ZoneMap::zoneRect(const Zone& z) const
+{
+    const auto r = getLocalBounds().toFloat().reduced(0.0f, 2.0f);
+    const float top = r.getY() + r.getHeight() * (127.0f - (float) z.velHigh) / 127.0f;
+    const float bottom = r.getY() + r.getHeight() * (128.0f - (float) z.velLow) / 127.0f;
+    return { keyLeft(z.keyLow), top, keyRight(z.keyHigh) - keyLeft(z.keyLow), bottom - top };
+}
+
+void ZoneMap::paint(juce::Graphics& g)
+{
+    const auto bounds = getLocalBounds().toFloat();
+    SamplerLook::drawLcd(g, bounds);
+
+    // Octave lines at each C, named
+    g.setFont(SamplerLook::valueFont(9.0f));
+    for (int key = 0; key < 128; key += 12)
+    {
+        const float x = keyLeft(key);
+        g.setColour(amber.withAlpha(0.08f));
+        g.drawVerticalLine((int) x, bounds.getY() + 2.0f, bounds.getBottom() - 2.0f);
+        g.setColour(amberDim.withAlpha(0.7f));
+        g.drawText(sampleworks::noteName(key), juce::Rectangle<float>(x + 2.0f, bounds.getBottom() - 12.0f, 30.0f, 10.0f), juce::Justification::left);
+    }
+
+    if (m_program != nullptr)
+    {
+        std::vector<int> sounding;
+        if (getSoundingZones)
+            sounding = getSoundingZones();
+        for (int pass = 0; pass < 2; ++pass)   // the selected zone on top
+            for (int i = 0; i < (int) m_program->zones.size(); ++i)
+            {
+                if ((i == m_selected) != (pass == 1))
+                    continue;
+                const auto& z = m_program->zones[(size_t) i];
+                const auto r = zoneRect(z).reduced(0.5f, 0.5f);
+                const bool selected = i == m_selected;
+                const bool playing = std::find(sounding.begin(), sounding.end(), i) != sounding.end();
+                g.setColour((selected ? amber : loop).withAlpha(playing ? 0.45f : selected ? 0.16f : 0.08f));
+                g.fillRect(r);
+                g.setColour((selected ? amber : loop).withAlpha(selected ? 1.0f : 0.55f));
+                g.drawRect(r, selected ? 1.5f : 1.0f);
+                // The root key
+                if (z.root >= z.keyLow && z.root <= z.keyHigh)
+                {
+                    const float x = (keyLeft(z.root) + keyRight(z.root)) * 0.5f;
+                    g.fillEllipse(x - 2.0f, r.getBottom() - 6.0f, 4.0f, 4.0f);
+                }
+                if (selected && r.getWidth() > 40.0f)
+                {
+                    g.setColour(silk);
+                    g.setFont(SamplerLook::valueFont(10.0f));
+                    g.drawText(z.name, r.reduced(4.0f, 2.0f), juce::Justification::topLeft, true);
+                }
+            }
+    }
+    if (m_dropHover)
+    {
+        g.setColour(amber);
+        g.drawRect(bounds, 2.0f);
+    }
+}
+
+ZoneMap::Edge ZoneMap::edgeAt(const Zone& z, juce::Point<float> p) const
+{
+    const auto r = zoneRect(z);
+    if (! r.expanded(4.0f).contains(p))
+        return Edge::None;
+    if (std::abs(p.x - r.getX()) <= 4.0f) return Edge::Left;
+    if (std::abs(p.x - r.getRight()) <= 4.0f) return Edge::Right;
+    if (std::abs(p.y - r.getY()) <= 3.0f) return Edge::Top;
+    if (std::abs(p.y - r.getBottom()) <= 3.0f) return Edge::Bottom;
+    return r.contains(p) ? Edge::Body : Edge::None;
+}
+
+void ZoneMap::mouseMove(const juce::MouseEvent& e)
+{
+    Edge edge = Edge::None;
+    if (m_program != nullptr && m_selected >= 0 && m_selected < (int) m_program->zones.size())
+        edge = edgeAt(m_program->zones[(size_t) m_selected], e.position);
+    setMouseCursor(edge == Edge::Left || edge == Edge::Right ? juce::MouseCursor::LeftRightResizeCursor
+                   : edge == Edge::Top || edge == Edge::Bottom ? juce::MouseCursor::UpDownResizeCursor
+                   : edge == Edge::Body ? juce::MouseCursor::DraggingHandCursor
+                                        : juce::MouseCursor::NormalCursor);
+}
+
+void ZoneMap::mouseDown(const juce::MouseEvent& e)
+{
+    m_edge = Edge::None;
+    if (m_program == nullptr)
+        return;
+    // The selected zone's edges first, then the smallest zone under the mouse
+    if (m_selected >= 0 && m_selected < (int) m_program->zones.size())
+        m_edge = edgeAt(m_program->zones[(size_t) m_selected], e.position);
+    if (m_edge == Edge::None)
+    {
+        int best = -1;
+        float bestArea = 0.0f;
+        for (int i = 0; i < (int) m_program->zones.size(); ++i)
+        {
+            const auto r = zoneRect(m_program->zones[(size_t) i]);
+            if (r.contains(e.position) && (best < 0 || r.getWidth() * r.getHeight() < bestArea))
+            {
+                best = i;
+                bestArea = r.getWidth() * r.getHeight();
+            }
+        }
+        if (best < 0)
+            return;
+        m_selected = best;
+        if (onSelect)
+            onSelect(best);
+        m_edge = Edge::Body;
+    }
+    m_dragZone = m_program->zones[(size_t) m_selected];
+    m_dragKey = keyAt(e.position.x);
+    m_dragVel = velocityAt(e.position.y);
+    repaint();
+}
+
+void ZoneMap::mouseDrag(const juce::MouseEvent& e)
+{
+    if (m_edge == Edge::None || m_program == nullptr || m_selected < 0)
+        return;
+    auto z = m_dragZone;
+    const int key = keyAt(e.position.x), vel = velocityAt(e.position.y);
+    switch (m_edge)
+    {
+        case Edge::Left:   z.keyLow = juce::jlimit(0, z.keyHigh, key); break;
+        case Edge::Right:  z.keyHigh = juce::jlimit(z.keyLow, 127, key); break;
+        case Edge::Top:    z.velHigh = juce::jlimit(z.velLow, 127, vel); break;
+        case Edge::Bottom: z.velLow = juce::jlimit(1, z.velHigh, vel); break;
+        case Edge::Body:
+        {
+            // Moves the keys (and the root with them)
+            const int delta = juce::jlimit(-z.keyLow, 127 - z.keyHigh, key - m_dragKey);
+            z.keyLow += delta;
+            z.keyHigh += delta;
+            z.root = juce::jlimit(0, 127, z.root + delta);
+            break;
+        }
+        default: break;
+    }
+    const auto& current = m_program->zones[(size_t) m_selected];
+    if (z.keyLow != current.keyLow || z.keyHigh != current.keyHigh || z.velLow != current.velLow
+        || z.velHigh != current.velHigh || z.root != current.root)
+        if (onZoneChanged)
+            onZoneChanged(m_selected, z);
+}
+
+void ZoneMap::mouseUp(const juce::MouseEvent&) { m_edge = Edge::None; }
+
+bool ZoneMap::isInterestedInFileDrag(const juce::StringArray& files)
+{
+    for (auto& f : files)
+        if (canLoad(juce::File(f)))
+            return true;
+    return false;
+}
+
+void ZoneMap::filesDropped(const juce::StringArray& files, int x, int)
+{
+    m_dropHover = false;
+    repaint();
+    if (onFilesDropped)
+        onFilesDropped(files, keyAt((float) x));
+}
+
+//==============================================================================
+// EnvelopeView
+
+EnvelopeView::EnvelopeView(juce::AudioProcessorValueTreeState& state, const juce::String& prefix)
+    : m_attack(state.getRawParameterValue(prefix + "Attack")), m_decay(state.getRawParameterValue(prefix + "Decay")),
+      m_sustain(state.getRawParameterValue(prefix + "Sustain")), m_release(state.getRawParameterValue(prefix + "Release"))
+{
+    timerCallback();
+    startTimerHz(15);
+}
+
+void EnvelopeView::timerCallback()
+{
+    const float now[4] = { m_attack->load(), m_decay->load(), m_sustain->load(), m_release->load() };
+    if (std::memcmp(now, m_last, sizeof(now)) != 0)
+    {
+        std::memcpy(m_last, now, sizeof(now));
+        repaint();
+    }
+}
+
+void EnvelopeView::paint(juce::Graphics& g)
+{
+    const auto bounds = getLocalBounds().toFloat();
+    SamplerLook::drawLcd(g, bounds);
+    const auto r = bounds.reduced(8.0f, 8.0f);
+    // Segment widths grow with the square root of their times (readable from 1 ms to 20 s)
+    auto width = [](float seconds) { return std::sqrt(juce::jmax(0.0f, seconds)) + 0.04f; };
+    const float a = width(m_last[0]), d = width(m_last[1]), hold = 0.6f, rel = width(m_last[3]);
+    const float scale = r.getWidth() / (a + d + hold + rel);
+    const float s = m_last[2];
+    const float x0 = r.getX(), x1 = x0 + a * scale, x2 = x1 + d * scale, x3 = x2 + hold * scale, x4 = r.getRight();
+    auto y = [&](float level) { return r.getBottom() - level * r.getHeight(); };
+
+    juce::Path p;
+    p.startNewSubPath(x0, y(0.0f));
+    p.lineTo(x1, y(1.0f));
+    // Exponential decay and release, drawn as curves
+    for (int i = 1; i <= 16; ++i)
+    {
+        const float t = (float) i / 16.0f;
+        p.lineTo(x1 + (x2 - x1) * t, y(s + (1.0f - s) * std::exp(-5.0f * t)));
+    }
+    p.lineTo(x3, y(s));
+    for (int i = 1; i <= 16; ++i)
+    {
+        const float t = (float) i / 16.0f;
+        p.lineTo(x3 + (x4 - x3) * t, y(s * std::exp(-5.0f * t)));
+    }
+    juce::Path fill(p);
+    fill.lineTo(x4, y(0.0f));
+    fill.closeSubPath();
+    g.setColour(amber.withAlpha(0.10f));
+    g.fillPath(fill);
+    g.setColour(amber);
+    g.strokePath(p, juce::PathStrokeType(1.6f));
+    g.setColour(amber.withAlpha(0.25f));
+    for (float x : { x1, x2, x3 })
+        g.drawVerticalLine((int) x, r.getY(), r.getBottom());
+}
+
+//==============================================================================
+// LfoView
+
+LfoView::LfoView(juce::AudioProcessorValueTreeState& state, int index, std::function<float()> value)
+    : m_shape(state.getRawParameterValue(id::lfo(index, "Shape"))), m_phase(state.getRawParameterValue(id::lfo(index, "Phase"))),
+      m_value(std::move(value))
+{
+    startTimerHz(30);
+}
+
+void LfoView::timerCallback()
+{
+    m_current = m_value ? m_value() : 0.0f;
+    repaint();
+}
+
+void LfoView::paint(juce::Graphics& g)
+{
+    const auto bounds = getLocalBounds().toFloat();
+    SamplerLook::drawLcd(g, bounds);
+    auto r = bounds.reduced(8.0f, 8.0f);
+    const auto meter = r.removeFromRight(10.0f);
+    r.removeFromRight(8.0f);
+    const auto shape = (LfoShape) (int) m_shape->load();
+    const float phase = m_phase->load() / 360.0f;
+
+    // Two cycles of the wave (random shapes: a fixed pattern)
+    static const float pattern[] = { 0.2f, 0.85f, 0.45f, 0.65f, 0.1f, 0.95f, 0.35f, 0.7f };
+    juce::Path p;
+    const int points = 160;
+    for (int i = 0; i <= points; ++i)
+    {
+        const float t = (float) i / points * 2.0f + phase;
+        const float cyclePos = t - std::floor(t);
+        const int cycle = (int) std::floor(t * 4.0f) & 7;
+        float v = 0.0f;
+        switch (shape)
+        {
+            case LfoShape::Sine:     v = 0.5f - 0.5f * std::cos(juce::MathConstants<float>::twoPi * cyclePos); break;
+            case LfoShape::Triangle: v = cyclePos < 0.5f ? cyclePos * 2.0f : 2.0f - cyclePos * 2.0f; break;
+            case LfoShape::SawUp:    v = cyclePos; break;
+            case LfoShape::SawDown:  v = 1.0f - cyclePos; break;
+            case LfoShape::Square:   v = cyclePos < 0.5f ? 1.0f : 0.0f; break;
+            case LfoShape::SampleHold: v = pattern[cycle]; break;
+            case LfoShape::SmoothRandom:
+            {
+                const float u = t * 4.0f - std::floor(t * 4.0f);
+                const float from = pattern[cycle], to = pattern[(cycle + 1) & 7];
+                v = from + (to - from) * (0.5f - 0.5f * std::cos(juce::MathConstants<float>::pi * u));
+                break;
+            }
+            default: break;
+        }
+        const float x = r.getX() + r.getWidth() * (float) i / points;
+        const float y = r.getBottom() - v * r.getHeight();
+        if (i == 0) p.startNewSubPath(x, y); else p.lineTo(x, y);
+    }
+    g.setColour(amber.withAlpha(0.25f));
+    g.drawHorizontalLine((int) r.getBottom(), r.getX(), r.getRight());
+    g.setColour(amber);
+    g.strokePath(p, juce::PathStrokeType(1.5f));
+
+    // The live value
+    SamplerLook::drawLcd(g, meter.expanded(1.0f));
+    const float h = meter.getHeight() * juce::jlimit(0.0f, 1.0f, m_current);
+    g.setColour(amber);
+    g.fillRect(meter.withTop(meter.getBottom() - h).reduced(2.0f, 0.0f));
+}
+
+} // namespace sampler
