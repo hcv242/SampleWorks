@@ -323,6 +323,8 @@ SamplerEditor::SamplerEditor(SamplerProcessor& p)
         addAndMakeVisible(*m_master.back());
     }
     addAndMakeVisible(m_speedSync);
+    for (auto& c : m_lfos)
+        c.phase->setFullCircle();
     for (juce::Component* c : std::initializer_list<juce::Component*> { &m_stretchMode, &m_unisonVoices, &m_unisonDetune, &m_unisonSpread })
         addAndMakeVisible(c);
 

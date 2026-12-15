@@ -42,6 +42,8 @@ public:
     static constexpr int dial = 44, cellWidth = 78, cellHeight = 72;
 
     void setLabel(const juce::String& label) { m_label = label; repaint(); }
+    /** For angles (phase): one full turn, 0 at the top, so the pointer shows the angle itself. */
+    void setFullCircle() { m_slider.setRotaryParameters(0.0f, juce::MathConstants<float>::twoPi, true); }
     void refreshValue() { repaint(); }
 
     void paint(juce::Graphics&) override;
