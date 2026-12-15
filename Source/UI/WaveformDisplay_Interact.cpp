@@ -942,35 +942,58 @@ void WaveformDisplay::mouseWheelMove(const juce::MouseEvent& event, const juce::
         return;
     }
 
-    // Zoom with mouse wheel (works without modifiers for easier UX)
-    // Zoom centered on mouse position
-    double mouseTime = xToTime(event.x);
-    double visibleDuration = m_visibleEnd - m_visibleStart;
-
-    DBG(juce::String::formatted(
-        "Mouse wheel: deltaY=%.3f, current view: %.2f-%.2f",
-        wheel.deltaY, m_visibleStart, m_visibleEnd));
-
-    if (wheel.deltaY > 0.0f)
+    // Horizontal swipes (two fingers sideways on a trackpad, or a tilt wheel)
+    // pan the view; so does Shift + vertical scroll. Only the dominant axis
+    // counts, so a sideways swipe with a little vertical drift doesn't zoom.
+    // macOS has already applied the natural-scrolling setting to the deltas,
+    // so the waveform moves with the fingers whichever way that is set.
+    const bool horizontal = std::abs(wheel.deltaX) > std::abs(wheel.deltaY);
+    if (horizontal || event.mods.isShiftDown())
     {
-        // Zoom in
-        visibleDuration *= 0.8;
-        DBG("Zooming IN");
-    }
-    else if (wheel.deltaY < 0.0f)
-    {
-        // Zoom out
-        visibleDuration *= 1.25;
-        DBG("Zooming OUT");
-        if (visibleDuration >= m_totalDuration)
-        {
-            zoomToFit();
+        const float delta = horizontal ? wheel.deltaX : wheel.deltaY;
+        if (delta == 0.0f)
             return;
-        }
+
+        const double visibleDuration = m_visibleEnd - m_visibleStart;
+        if (visibleDuration >= m_totalDuration)
+            return;   // Nothing to pan to when the whole file is in view
+
+        // Positive delta reveals earlier audio, as in a JUCE Viewport.
+        // The scrollbar's listener handles follow-playback and listeners.
+        m_scrollbar.setCurrentRangeStart(m_visibleStart - (double) delta * visibleDuration * 0.5,
+                                         juce::sendNotificationSync);
+        return;
+    }
+
+    // Vertical scroll zooms, centred on the mouse
+    if (wheel.deltaY > 0.0f)
+        zoomAroundX(event.position.x, 0.8);
+    else if (wheel.deltaY < 0.0f)
+        zoomAroundX(event.position.x, 1.25);
+}
+
+void WaveformDisplay::mouseMagnify(const juce::MouseEvent& event, float scaleFactor)
+{
+    // Trackpad pinch: spreading the fingers zooms in, centred on the pointer
+    if (!m_fileLoaded || scaleFactor <= 0.0f)
+        return;
+
+    zoomAroundX(event.position.x, 1.0 / (double) scaleFactor);
+}
+
+void WaveformDisplay::zoomAroundX(float x, double durationFactor)
+{
+    const double mouseTime = xToTime((int) x);
+    double visibleDuration = (m_visibleEnd - m_visibleStart) * durationFactor;
+
+    if (durationFactor > 1.0 && visibleDuration >= m_totalDuration)
+    {
+        zoomToFit();
+        return;
     }
 
     // Calculate new visible range centered on mouse
-    double mouseRatio = (mouseTime - m_visibleStart) / (m_visibleEnd - m_visibleStart);
+    const double mouseRatio = (mouseTime - m_visibleStart) / (m_visibleEnd - m_visibleStart);
     m_visibleStart = mouseTime - visibleDuration * mouseRatio;
     m_visibleEnd = m_visibleStart + visibleDuration;
 
@@ -981,10 +1004,6 @@ void WaveformDisplay::mouseWheelMove(const juce::MouseEvent& event, const juce::
     // Notify listeners of visible range change (e.g., RegionDisplay needs to update)
     if (onVisibleRangeChanged)
         onVisibleRangeChanged(m_visibleStart, m_visibleEnd);
-
-    DBG(juce::String::formatted(
-        "After zoom: view: %.2f-%.2f",
-        m_visibleStart, m_visibleEnd));
 }
 
 //==============================================================================

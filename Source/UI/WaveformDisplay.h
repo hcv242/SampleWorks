@@ -595,6 +595,7 @@ public:
     /** The resize pointer over (or while dragging) a selection edge, else the normal one. */
     void updateEdgeCursor(int x, int y);
     void mouseWheelMove(const juce::MouseEvent& event, const juce::MouseWheelDetails& wheel) override;
+    void mouseMagnify(const juce::MouseEvent& event, float scaleFactor) override;
 
     //==============================================================================
     // ChangeListener override
@@ -625,6 +626,12 @@ private:
      * @param sendNotification If false, doesn't trigger scrollBarMoved callback
      */
     void updateScrollbar(bool sendNotification = true);
+
+    /**
+     * Zooms by scaling the visible duration, keeping the time under x in place.
+     * A factor above 1 zooms out (back to fit once the whole file shows).
+     */
+    void zoomAroundX(float x, double durationFactor);
 
     /**
      * Draws the time ruler at the top of the display.

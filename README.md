@@ -353,6 +353,7 @@ Linux, read `Cmd` as `Ctrl`. Inside the app, `Cmd+/` opens the shortcut referenc
 | Page left/right | `PageUp/PageDown` |
 | Center view on cursor | `.` |
 | Go to Position | `Cmd+Shift+G` |
+| Scroll left/right | Two-finger swipe left/right on a trackpad, or `Shift`+scroll |
 
 ### Zoom
 | Action | Shortcut |
@@ -363,6 +364,7 @@ Linux, read `Cmd` as `Ctrl`. Inside the app, `Cmd+/` opens the shortcut referenc
 | Zoom to Region | `Cmd+Alt+Z` |
 | Zoom to Fit | `Cmd+Shift+0` |
 | Zoom 1:1 | `Cmd+0` |
+| Zoom in/out at the pointer | Scroll up/down, or pinch on a trackpad |
 
 ### Snap & Time
 | Action | Shortcut |
