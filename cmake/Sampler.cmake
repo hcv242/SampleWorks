@@ -74,6 +74,12 @@ target_sources(Sampler PRIVATE
     Source/Sampler/SamplerEditor.cpp
     Source/Sampler/SamplerEditor.h
     # SampleWorks' readers of every instrument format and its loop model
+    Source/Sampler/SamplerExport.cpp
+    Source/Sampler/SamplerExport.h
+    Source/Instrument/InstrumentModel.cpp
+    Source/Instrument/InstrumentWriters.cpp
+    Source/Instrument/InstrumentWritersMore.cpp
+    Source/Instrument/InstrumentWritersBinary.cpp
     Source/Utils/InstrumentReaders.cpp
     Source/Utils/InstrumentReadersMore.cpp
     Source/Utils/InstrumentReadersBinary.cpp

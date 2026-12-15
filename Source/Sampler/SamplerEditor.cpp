@@ -14,6 +14,7 @@
 */
 
 #include "SamplerEditor.h"
+#include "SamplerExport.h"
 #include "../DSP/LoopFinder.h"
 #include "../Utils/NoteNames.h"
 
@@ -56,12 +57,14 @@ SamplerEditor::SamplerEditor(SamplerProcessor& p)
     auto& state = p.getParameters();
 
     // Program bar
-    for (auto* b : { &m_prevProgram, &m_nextProgram, &m_programButton, &m_load, &m_addSamples, &m_clear })
+    for (auto* b : { &m_prevProgram, &m_nextProgram, &m_programButton, &m_load, &m_addSamples, &m_clear, &m_export })
         addAndMakeVisible(*b);
     m_prevProgram.onClick = [this] { selectProgram((currentSlot() + 127) % 128); };
     m_nextProgram.onClick = [this] { selectProgram((currentSlot() + 1) % 128); };
     m_programButton.onClick = [this] { showProgramMenu(); };
     m_load.onClick = [this] { chooseFiles(false); };
+    m_export.onClick = [this] { exportProgram(); };
+    m_export.setTooltip("Export this program as an instrument (SFZ, SoundFont, Ableton, Bitwig, DecentSampler, ...)");
     m_addSamples.onClick = [this] { chooseFiles(true); };
     m_clear.onClick = [this]
     {
@@ -394,7 +397,7 @@ void SamplerEditor::paint(juce::Graphics& g)
             text = juce::String((int) m_program->zones.size()) + ((int) m_program->zones.size() == 1 ? " zone" : " zones");
         g.setFont(SamplerLook::valueFont(12.0f));
         g.setColour(engraved);
-        g.drawFittedText(text, m_barArea.withLeft(m_clear.getRight() + 16).withRight(m_meter.getX() - 16), juce::Justification::centredRight, 1, 0.8f);
+        g.drawFittedText(text, m_barArea.withLeft(m_export.getRight() + 16).withRight(m_meter.getX() - 16), juce::Justification::centredRight, 1, 0.8f);
     }
 
     SamplerLook::drawSection(g, m_sampleArea.toFloat(), "Sample");
@@ -478,6 +481,8 @@ void SamplerEditor::resized()
         m_addSamples.setBounds(bar.removeFromLeft(colW + 30));
         bar.removeFromLeft(6);
         m_clear.setBounds(bar.removeFromLeft(colW - 10));
+        bar.removeFromLeft(6);
+        m_export.setBounds(bar.removeFromLeft(colW - 4));
     }
 
     // A: the sample (10 columns) | the zone (6)
@@ -934,6 +939,44 @@ bool SamplerEditor::isInterestedInFileDrag(const juce::StringArray& files)
 void SamplerEditor::filesDropped(const juce::StringArray& files, int, int)
 {
     loadFiles(files, -1);
+}
+
+void SamplerEditor::exportProgram()
+{
+    // Choose a format, then where; the program as it is (zones, loops, samples as they play)
+    auto program = m_program;
+    if (program == nullptr || program->zones.empty())
+    {
+        setMessage("Nothing to export: this program is empty");
+        return;
+    }
+    juce::PopupMenu menu;
+    const auto formats = exportFormats();
+    for (int i = 0; i < formats.size(); ++i)
+        menu.addItem(i + 1, exportFormatDescription(formats[i]) + " (." + exportFormatExtension(formats[i]) + ")");
+    menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&m_export), [this, formats, program](int result)
+    {
+        if (result <= 0)
+            return;
+        const auto format = formats[result - 1];
+        const auto ext = exportFormatExtension(format);
+        const auto name = program->name.isNotEmpty() ? program->name : juce::String("Sampler Program");
+        const auto start = juce::File::getSpecialLocation(juce::File::userDocumentsDirectory).getChildFile(name + "." + ext);
+        m_chooser = std::make_unique<juce::FileChooser>("Export as " + exportFormatDescription(format), start, "*." + ext);
+        m_chooser->launchAsync(juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting,
+                               [this, ext, format, program](const juce::FileChooser& fc)
+        {
+            auto file = fc.getResult();
+            if (file == juce::File())
+                return;
+            if (! file.hasFileExtension(ext))
+                file = file.withFileExtension(ext);
+            const auto written = sampler::exportProgram(*program, file, format);
+            setMessage(written.wasOk() ? "Exported " + file.getFileName() : written.getErrorMessage());
+            if (written.failed())
+                juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::WarningIcon, "Could not export", written.getErrorMessage());
+        });
+    });
 }
 
 } // namespace sampler

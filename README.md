@@ -244,6 +244,11 @@ SampleWorks also builds **Sampler**, a multisampler plugin (VST3). Everything is
   menu). Each holds one multisample, loaded from any instrument format SampleWorks opens, or
   from audio files. The samples are saved inside the plugin's state (FLAC, lossless), so a
   project needs no sample files.
+- **Export:** the program as an instrument in any format SampleWorks writes (SFZ, SoundFont 2,
+  DLS, Akai, Ableton, Bitwig, DecentSampler, TAL-Sampler, Bliss, Deluge, blackbox, Renoise,
+  DirectWave, Omnisphere, NN-XT, Polyend, ZEN-Core, SP-404MK2, MC-707): each zone's sample as
+  it plays (start to end, the loop crossfade written in, the loop in the WAV), with its keys,
+  velocities, root, tuning, level, pan, round robin and loop.
 - **Sample view:** drag S/E (sample start/end), the loop's L/R points, the loop itself
   (inside it) and its crossfade (the diamond). Double-click switches the loop on or off.
   Loops play forward or ping-pong, with SampleWorks' Loop Editor crossfade (linear, equal

@@ -50,7 +50,7 @@ private:
 
     // Program bar
     juce::TextButton m_prevProgram { juce::String::fromUTF8("\xe2\x97\x80") }, m_nextProgram { juce::String::fromUTF8("\xe2\x96\xb6") };
-    juce::TextButton m_programButton, m_load { "Load" }, m_addSamples { "Add Samples" }, m_clear { "Clear" };
+    juce::TextButton m_programButton, m_load { "Load" }, m_addSamples { "Add Samples" }, m_clear { "Clear" }, m_export { "Export" };
 
     // Sample and zone
     WaveView m_wave;
@@ -128,6 +128,7 @@ private:
     int currentSlot() const { return m_processor.getCurrentProgram(); }
 
     std::unique_ptr<juce::FileChooser> m_chooser;
+    void exportProgram();
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(SamplerEditor)
 };
