@@ -933,7 +933,7 @@ void EnvelopeView::paint(juce::Graphics& g)
     juce::Path fill(p);
     fill.lineTo(l.x4, y(0.0f));
     fill.closeSubPath();
-    g.setGradientFill(juce::ColourGradient(accent.withAlpha(0.55f), 0.0f, r.getY(), accent.withAlpha(0.1f), 0.0f, r.getBottom(), false));
+    g.setColour(accent.withAlpha(0.3f));   // one flat fill, no gradient
     g.fillPath(fill);
     g.setColour(accent.darker(0.2f));
     g.strokePath(p, juce::PathStrokeType(2.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
