@@ -257,6 +257,10 @@ SampleWorks also builds **Sampler**, a multisampler plugin (VST3). Everything is
   the Speed knob (or at the host tempo, from the zone's tempo); Formants: Keep keeps the
   formants when the note is transposed. A zone's tempo comes from the file (ACID, iXML,
   tags), else its name ("120bpm", "Loop_120_Am"), else by listening to the phrase.
+- **Time Stretch section:** Per Zone (the zones set to Time Stretch) or All Zones; Speed
+  (25 to 400 %) or Sync, which plays each zone at the host's tempo.
+- **Unison:** up to 8 voices per note, detuned (up to 100 cents) and spread across the stereo
+  field; the polyphony counts notes, not voices.
 - **Filters:** two, in series or parallel, from the Surge synthesizer's filters (sst-filters:
   LP/HP/BP/notch at 12/24 dB, ladder, OB-Xd, K35, diode, bell, shelves, allpass, flanger)
   plus a phaser and a vowel filter. Each has tanh drive, before or after the amp envelope.

@@ -171,6 +171,15 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout(std::s
     speedRange.setSkewForCentre(1.0f);
     layout.add(floatParam(id::speed, "Speed", speedRange, 1.0f, [](float v) { return juce::String(juce::roundToInt(v * 100.0f)) + " %"; }, parsePercent()));
     layout.add(std::make_unique<juce::AudioParameterBool>(juce::ParameterID { id::speedSync, 1 }, "Sync Speed to Tempo", false));
+    layout.add(std::make_unique<juce::AudioParameterChoice>(juce::ParameterID { id::stretchMode, 1 }, "Time Stretch",
+                                                            juce::StringArray { "Per Zone", "All Zones" }, 0));
+
+    // Unison: each note played by several voices, detuned and spread across the stereo field
+    layout.add(std::make_unique<juce::AudioParameterInt>(juce::ParameterID { id::unisonVoices, 1 }, "Unison Voices", 1, 8, 1,
+                                                         juce::AudioParameterIntAttributes().withStringFromValueFunction(
+                                                             [](int v, int) { return v == 1 ? juce::String("Off") : juce::String(v) + " voices"; })));
+    layout.add(floatParam(id::unisonDetune, "Unison Detune", { 0.0f, 100.0f, 0.1f }, 15.0f, [](float v) { return juce::String(v, 1) + " ct"; }));
+    layout.add(floatParam(id::unisonSpread, "Unison Spread", { 0.0f, 1.0f }, 0.6f, percent(), parsePercent()));
 
     // Filters
     layout.add(std::make_unique<juce::AudioParameterChoice>(juce::ParameterID { id::routing, 1 }, "Filter Routing",

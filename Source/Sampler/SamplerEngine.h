@@ -39,6 +39,10 @@ struct EngineParams
     int polyphony = 32;
     float speed = 1.0f;
     bool speedSync = false;
+    bool stretchAll = false;        // every zone stretched (else the zones set to Stretch)
+    int unisonVoices = 1;
+    float unisonDetune = 15.0f;     // cents, between the outermost voices and the centre
+    float unisonSpread = 0.6f;      // 0..1 of the stereo field
     bool parallel = false;
     bool driveAfterAmp = false;   // tanh drive after the amp envelope (else after each filter)
     float balance = 0.5f;

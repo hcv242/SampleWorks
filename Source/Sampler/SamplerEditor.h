@@ -98,12 +98,14 @@ private:
     // Master
     std::vector<std::unique_ptr<ParamKnob>> m_master;
     ParamToggle m_speedSync;
+    ParamChoice m_stretchMode;
+    ParamKnob m_unisonVoices, m_unisonDetune, m_unisonSpread;
 
     // Output and theme
     LevelMeter m_meter;
 
     // Layout areas (for painting the cards)
-    juce::Rectangle<int> m_barArea, m_programPill, m_sampleArea, m_zoneArea, m_keysArea, m_routingArea, m_masterArea, m_outputArea;
+    juce::Rectangle<int> m_barArea, m_programPill, m_sampleArea, m_zoneArea, m_keysArea, m_routingArea, m_masterArea, m_outputArea, m_unisonArea, m_stretchArea;
     std::array<juce::Rectangle<int>, 2> m_filterAreas;
     juce::Rectangle<int> m_envArea, m_lfoArea;
     void applyAccents();

@@ -46,6 +46,10 @@ SamplerEditor::SamplerEditor(SamplerProcessor& p)
       m_pitchAmount(p.getParameters(), id::pitchEnvPitch, "To Pitch", true),
       m_positionAmount(p.getParameters(), id::pitchEnvPosition, "To Position", true),
       m_speedSync(p.getParameters(), id::speedSync, "Sync to Tempo"),
+      m_stretchMode(p.getParameters(), id::stretchMode, "Stretch"),
+      m_unisonVoices(p.getParameters(), id::unisonVoices, "Voices"),
+      m_unisonDetune(p.getParameters(), id::unisonDetune, "Detune"),
+      m_unisonSpread(p.getParameters(), id::unisonSpread, "Spread"),
       m_meter(p.outputPeak)
 {
     setLookAndFeel(&m_look);
@@ -313,12 +317,14 @@ SamplerEditor::SamplerEditor(SamplerProcessor& p)
     struct M { const juce::String& paramId; const char* label; bool bipolar; };
     for (auto m : { M { id::volume, "Volume", false }, M { id::tune, "Tune", true }, M { id::fine, "Fine", true },
                     M { id::bendRange, "Bend", false }, M { id::velocity, "Velocity", false }, M { id::glide, "Glide", false },
-                    M { id::polyphony, "Voices", false }, M { id::speed, "Speed", false } })
+                    M { id::polyphony, "Polyphony", false }, M { id::speed, "Speed", false } })
     {
         m_master.push_back(std::make_unique<ParamKnob>(state, m.paramId, m.label, m.bipolar));
         addAndMakeVisible(*m_master.back());
     }
     addAndMakeVisible(m_speedSync);
+    for (juce::Component* c : std::initializer_list<juce::Component*> { &m_stretchMode, &m_unisonVoices, &m_unisonDetune, &m_unisonSpread })
+        addAndMakeVisible(c);
 
     addAndMakeVisible(m_meter);
     m_meter.setTooltip("Output level (click to clear the peaks)");
@@ -386,7 +392,7 @@ void SamplerEditor::paint(juce::Graphics& g)
             text = juce::String((int) m_program->zones.size()) + ((int) m_program->zones.size() == 1 ? " zone" : " zones");
         g.setFont(SamplerLook::valueFont(12.0f));
         g.setColour(engraved);
-        g.drawFittedText(text, m_barArea.withLeft(m_clear.getRight() + 16), juce::Justification::centredRight, 1, 0.8f);
+        g.drawFittedText(text, m_barArea.withLeft(m_clear.getRight() + 16).withRight(m_meter.getX() - 16), juce::Justification::centredRight, 1, 0.8f);
     }
 
     SamplerLook::drawSection(g, m_sampleArea.toFloat(), "Sample");
@@ -397,7 +403,8 @@ void SamplerEditor::paint(juce::Graphics& g)
     SamplerLook::drawSection(g, m_lfoArea.toFloat(), "LFO");
     SamplerLook::drawSection(g, m_routingArea.toFloat(), "Routing");
     SamplerLook::drawSection(g, m_masterArea.toFloat(), "Play");
-    SamplerLook::drawSection(g, m_outputArea.toFloat(), "Output");
+    SamplerLook::drawSection(g, m_unisonArea.toFloat(), "Unison");
+    SamplerLook::drawSection(g, m_stretchArea.toFloat(), "Time Stretch");
     SamplerLook::drawSection(g, m_keysArea.toFloat(), "Keyzones");
 }
 
@@ -573,13 +580,24 @@ void SamplerEditor::resized()
         m_drivePosition.setBounds(sel.removeFromTop(choiceH));
         m_balance.setBounds(cell(rowD, 2));
     }
-    m_masterArea = span(rowD, 3, 9);
-    for (size_t i = 0; i < m_master.size(); ++i)   // volume, tune, fine, bend, velocity, glide, voices, speed
+    // Play: volume, tune, fine, bend, velocity, glide, voices
+    m_masterArea = span(rowD, 3, 7);
+    for (size_t i = 0; i < 7; ++i)
         m_master[i]->setBounds(cell(rowD, 3 + (int) i));
+    // Unison: voices, detune, spread
+    m_unisonArea = span(rowD, 10, 3);
+    m_unisonVoices.setBounds(cell(rowD, 10));
+    m_unisonDetune.setBounds(cell(rowD, 11));
+    m_unisonSpread.setBounds(cell(rowD, 12));
+    // Time stretch: which zones, speed, sync to the host's tempo
+    m_stretchArea = span(rowD, 13, 3);
+    m_stretchMode.setBounds(cell(rowD, 13).withSizeKeepingCentre(colW - 8, choiceH));
+    m_master[7]->setBounds(cell(rowD, 14));
     m_speedSync.setButtonText("Sync");
-    m_speedSync.setBounds(cell(rowD, 11).withSizeKeepingCentre(colW - 8, 20));
-    m_outputArea = span(rowD, 12, 4);
-    m_meter.setBounds(m_outputArea.withTrimmedTop(header).reduced(12, 10));
+    m_speedSync.setBounds(cell(rowD, 15).withSizeKeepingCentre(colW - 12, 20));
+    // The output meter: at the right of the top bar
+    m_outputArea = {};
+    m_meter.setBounds(m_barArea.withX(colX(13)).withRight(colX(16)).reduced(0, 2));
 
     // Keyzones: the zone map (key across, velocity up) over all 128 keys
     {
@@ -644,6 +662,9 @@ void SamplerEditor::timerCallback()
     }
     m_balance.setEnabled(state.getRawParameterValue(id::routing)->load() > 0.5f);
     m_master[7]->setEnabled(state.getRawParameterValue(id::speedSync)->load() < 0.5f);
+    const bool unison = state.getRawParameterValue(id::unisonVoices)->load() > 1.5f;
+    m_unisonDetune.setEnabled(unison);
+    m_unisonSpread.setEnabled(unison);
 
     // LFO rate or length, as synced
     {

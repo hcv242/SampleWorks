@@ -161,6 +161,8 @@ struct SamplerEngine::Voice
     int direction = 1;
     bool released = false, heldByPedal = false;
     float pitch = 60.0f, targetPitch = 60.0f;
+    float unisonDetune = 0.0f, unisonPan = 0.0f, unisonGain = 1.0f;   // this voice's place in a unison stack
+    bool stretchesTime = false;
     int stealSamples = 0;       // > 0: fading out to make room
     static constexpr int kStealLength = 96;
 
@@ -172,6 +174,7 @@ struct SamplerEngine::Voice
     std::unique_ptr<Stretch> stretch;
     std::vector<float> inL, inR, seekL, seekR;
     double inputCarry = 0.0;
+    int tailFrames = -1;        // once the sample has ended: what the stretcher still holds, to play out
 
     std::vector<float> left, right, scratchL, scratchR;
 
@@ -350,7 +353,12 @@ void SamplerEngine::noteOn(int note, float velocity, const EngineParams& params)
     const float startPitch = m_lastNotePitch;
     m_lastNotePitch = (float) note;
 
+    // Unison: the polyphony counts notes, so each note may take that many voices
+    const int unison = juce::jlimit(1, 8, params.unisonVoices);
+    const int voiceLimit = juce::jmin(kMaxVoices, params.polyphony * unison);
+
     for (int zi = 0; zi < (int) program->zones.size(); ++zi)
+    for (int u = 0; u < unison; ++u)
     {
         const auto& zone = program->zones[(size_t) zi];
         if (note < zone.keyLow || note > zone.keyHigh || velocity127 < zone.velLow || velocity127 > zone.velHigh)
@@ -365,7 +373,7 @@ void SamplerEngine::noteOn(int note, float velocity, const EngineParams& params)
         for (auto& v : m_voices)
             if (v->active && v->stealSamples == 0)
                 ++sounding;
-        while (sounding >= params.polyphony)
+        while (sounding >= voiceLimit)
         {
             Voice* oldest = nullptr;
             for (auto& v : m_voices)
@@ -402,6 +410,13 @@ void SamplerEngine::noteOn(int note, float velocity, const EngineParams& params)
         v.stealSamples = 0;
         v.targetPitch = (float) note;
         v.pitch = params.glide > 0.0005f && startPitch >= 0.0f ? startPitch : (float) note;
+        {
+            // Spread evenly from -1 to +1 across the stack; louder stacks turned down
+            const float t = unison > 1 ? (float) u / (float) (unison - 1) * 2.0f - 1.0f : 0.0f;
+            v.unisonDetune = t * params.unisonDetune / 100.0f;
+            v.unisonPan = t * params.unisonSpread;
+            v.unisonGain = 1.0f / std::sqrt((float) unison);
+        }
         v.amp.set(params.amp);
         v.filterEnv.set(params.filterEnv);
         v.pitchEnv.set(params.pitchEnv);
@@ -416,12 +431,14 @@ void SamplerEngine::noteOn(int note, float velocity, const EngineParams& params)
 
         // Stretched / formant zones: the stretcher primed with the sample's start,
         // so its output starts at once (no latency)
-        v.stretched = zone.stretch || zone.formant;
+        v.stretchesTime = zone.stretch || params.stretchAll;
+        v.stretched = v.stretchesTime || zone.formant;
         v.inputCarry = 0.0;
+        v.tailFrames = -1;
         if (v.stretched)
         {
             const double step = zone.sample->sampleRate / m_sampleRate;
-            const float speed = juce::jlimit(0.25f, 4.0f, zone.stretch ? params.speed : 1.0f);
+            const float speed = juce::jlimit(0.25f, 4.0f, v.stretchesTime ? params.speed : 1.0f);
             const int seekLength = juce::jmin((int) v.seekL.size(), v.stretch->outputSeekLength(speed));
             v.generate(v.seekL.data(), v.seekR.data(), seekLength, step, 0.0);
             float* inputs[2] = { v.seekL.data(), v.seekR.data() };
@@ -567,7 +584,7 @@ void SamplerEngine::renderVoices(juce::AudioBuffer<float>& buffer, int start, in
         const float pitchEnvValue = v.pitchEnv.level();
         const float semitones = v.pitch - (float) zone.root + (float) zone.tuneCents / 100.0f
                               + params.tune + params.fine / 100.0f + m_bend * params.bendRange
-                              + pitchEnvValue * params.pitchEnvPitch + mods.pitch;
+                              + pitchEnvValue * params.pitchEnvPitch + mods.pitch + v.unisonDetune;
         const double frames = (double) juce::jmax<juce::int64>(1, zone.loop.sampleEnd - zone.loop.sampleStart);
         const double offset = (double) (pitchEnvValue * params.pitchEnvPosition + mods.position) * frames;
 
@@ -576,7 +593,7 @@ void SamplerEngine::renderVoices(juce::AudioBuffer<float>& buffer, int start, in
         {
             const double step = zone.sample->sampleRate / m_sampleRate;
             float speed = 1.0f;
-            if (zone.stretch)
+            if (v.stretchesTime)
                 speed = params.speedSync && zone.bpm > 0.0f && transport.bpm > 0.0 ? (float) (transport.bpm / zone.bpm) : params.speed;
             else
                 speed = std::pow(2.0f, semitones / 12.0f);   // formant only: lasts as a plain transposition would
@@ -584,7 +601,21 @@ void SamplerEngine::renderVoices(juce::AudioBuffer<float>& buffer, int start, in
             v.inputCarry += n * (double) speed;
             const int count = juce::jmin((int) v.inL.size(), (int) v.inputCarry);
             v.inputCarry -= count;
-            playing = v.generate(v.inL.data(), v.inR.data(), count, step, offset);
+            if (v.tailFrames < 0)
+            {
+                if (! v.generate(v.inL.data(), v.inR.data(), count, step, offset))
+                    v.tailFrames = v.stretch->inputLatency() + v.stretch->outputLatency();   // the sample ended: play out what is held
+            }
+            else
+            {
+                std::fill(v.inL.begin(), v.inL.begin() + count, 0.0f);
+                std::fill(v.inR.begin(), v.inR.begin() + count, 0.0f);
+            }
+            if (v.tailFrames >= 0)
+            {
+                playing = v.tailFrames > 0;
+                v.tailFrames = juce::jmax(0, v.tailFrames - n);
+            }
             v.stretch->setTransposeSemitones(semitones);
             v.stretch->setFormantFactor(1.0f, zone.formant);
             float* inputs[2] = { v.inL.data(), v.inR.data() };
@@ -648,8 +679,9 @@ void SamplerEngine::renderVoices(juce::AudioBuffer<float>& buffer, int start, in
 
         // Amp: envelope, velocity, zone level and pan, LFO volume and pan
         const float velocityGain = (1.0f - params.velocity) + params.velocity * v.velocity * v.velocity;
-        const float gain = (params.driveAfterAmp ? 1.0f : master) * velocityGain * juce::Decibels::decibelsToGain(zone.volumeDb) * mods.volume;
-        const float pan = juce::jlimit(-1.0f, 1.0f, zone.pan + mods.pan);
+        const float gain = (params.driveAfterAmp ? 1.0f : master) * velocityGain * juce::Decibels::decibelsToGain(zone.volumeDb) * mods.volume
+                         * v.unisonGain;
+        const float pan = juce::jlimit(-1.0f, 1.0f, zone.pan + mods.pan + v.unisonPan);
         const float panL = std::cos((pan + 1.0f) * juce::MathConstants<float>::pi * 0.25f) * juce::MathConstants<float>::sqrt2;
         const float panR = std::sin((pan + 1.0f) * juce::MathConstants<float>::pi * 0.25f) * juce::MathConstants<float>::sqrt2;
         const bool driveLater = params.driveAfterAmp;

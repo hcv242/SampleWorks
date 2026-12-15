@@ -145,7 +145,8 @@ namespace id
     inline const juce::String volume = "volume", tune = "tune", fine = "fine", bendRange = "bendRange",
         velocity = "velocity", glide = "glide", polyphony = "polyphony",
         routing = "routing", balance = "balance",
-        speed = "speed", speedSync = "speedSync", drivePosition = "drivePosition";
+        speed = "speed", speedSync = "speedSync", drivePosition = "drivePosition",
+        stretchMode = "stretchMode", unisonVoices = "unisonVoices", unisonDetune = "unisonDetune", unisonSpread = "unisonSpread";
 
     // Filters: "f1Type", "f2Cutoff", ...
     inline juce::String filter(int index, const char* name) { return "f" + juce::String(index + 1) + name; }
