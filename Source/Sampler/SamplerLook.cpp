@@ -154,7 +154,7 @@ void SamplerLook::drawRotarySlider(juce::Graphics& g, int x, int y, int width, i
     const bool enabled = slider.isEnabled();
     const float valueAngle = startAngle + pos * (endAngle - startAngle);
 
-    // The cap: lit from above, no shadow
+    // The cap: flat, no shadow
     const float cap = ring * 0.88f;   // no ring around it: the cap and its pointer show the value
     const auto capArea = juce::Rectangle<float>(cap * 2.0f, cap * 2.0f).withCentre(centre);
     juce::Colour top, bottom;
@@ -173,7 +173,7 @@ void SamplerLook::drawRotarySlider(juce::Graphics& g, int x, int y, int width, i
         top = top.interpolatedWith(panel, 0.5f);
         bottom = bottom.interpolatedWith(panel, 0.5f);
     }
-    g.setGradientFill(juce::ColourGradient(top, centre.x, capArea.getY(), bottom, centre.x, capArea.getBottom(), false));
+    g.setColour(top.interpolatedWith(bottom, 0.5f));   // one flat colour, no gradient
     g.fillEllipse(capArea);
     g.setColour(heavy || dark ? juce::Colours::white.withAlpha(0.08f) : juce::Colours::white);
     g.drawEllipse(capArea.reduced(0.7f), 1.0f);
