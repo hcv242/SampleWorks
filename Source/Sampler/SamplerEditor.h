@@ -42,7 +42,16 @@ public:
     void filesDropped(const juce::StringArray& files, int x, int y) override;
 
 private:
+    // Every control sits on one canvas laid out at a fixed width (kWidth) and
+    // drawn scaled to the window: resizing the window scales the whole panel
+    struct Canvas : juce::Component
+    {
+        std::function<void(juce::Graphics&)> onPaint;
+        void paint(juce::Graphics& g) override { if (onPaint) onPaint(g); }
+    };
+
     SamplerProcessor& m_processor;
+    Canvas m_canvas;
     SamplerLook m_look;
     int m_selectedZone = 0;
     std::shared_ptr<const Program> m_program;
@@ -51,6 +60,7 @@ private:
     // Program bar
     juce::TextButton m_prevProgram { juce::String::fromUTF8("\xe2\x97\x80") }, m_nextProgram { juce::String::fromUTF8("\xe2\x96\xb6") };
     juce::TextButton m_programButton, m_load { "Load" }, m_addSamples { "Add Samples" }, m_clear { "Clear" }, m_export { "Export" };
+    juce::TextButton m_keysButton { "Keyzones" };   // shows or hides the keyzones (zone map and keyboard)
 
     // Sample and zone
     WaveView m_wave;
@@ -111,6 +121,12 @@ private:
     std::array<juce::Rectangle<int>, 2> m_filterAreas;
     juce::Rectangle<int> m_envArea, m_lfoArea;
     void applyAccents();
+    void paintCanvas(juce::Graphics&);
+    void layout(juce::Rectangle<int> bounds);
+    void setKeysShown(bool shown);
+    void applySizeLimits();
+    int logicalHeight() const;
+    float m_scale = 1.0f;
 
     void changeListenerCallback(juce::ChangeBroadcaster*) override { refresh(); }
     void timerCallback() override;

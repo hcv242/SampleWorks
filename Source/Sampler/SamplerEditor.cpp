@@ -25,7 +25,9 @@ using namespace palette;
 
 namespace
 {
-    constexpr int kWidth = 1240, kHeight = 860;
+    // The panel's size at scale 1: with the keyzones shown, and without them
+    constexpr int kWidth = 1240, kHeight = 860, kKeysHeight = 280;
+    constexpr float kMinScale = 0.65f, kMaxScale = 1.6f;
     const juce::String minus = juce::String::fromUTF8("\xe2\x88\x92");
 
     juce::String signedNumber(double v, int decimals, const juce::String& unit)
@@ -70,6 +72,10 @@ SamplerEditor::SamplerEditor(SamplerProcessor& p)
     m_export.onClick = [this] { exportProgram(); };
     m_export.setTooltip("Export this program as an instrument (SFZ, SoundFont, Ableton, Bitwig, DecentSampler, ...)");
     m_addSamples.onClick = [this] { chooseFiles(true); };
+    m_keysButton.setClickingTogglesState(true);
+    m_keysButton.setTooltip("Show or hide the keyzones: the zone map and the keyboard");
+    m_keysButton.onClick = [this] { setKeysShown(m_keysButton.getToggleState()); };
+    addAndMakeVisible(m_keysButton);
     m_clear.onClick = [this]
     {
         m_processor.setProgram(currentSlot(), nullptr);
@@ -367,11 +373,21 @@ SamplerEditor::SamplerEditor(SamplerProcessor& p)
         t.setClickingTogglesState(false);
     applyAccents();
 
+    // Move every control onto the canvas, which is drawn scaled to the window
+    m_canvas.onPaint = [this](juce::Graphics& g) { paintCanvas(g); };
+    for (auto* child : juce::Array<juce::Component*>(getChildren()))
+        m_canvas.addChildComponent(child);   // keeps whether it is visible
+    addAndMakeVisible(m_canvas);
+
     m_processor.addChangeListener(this);
-    setSize(kWidth, kHeight);
+    const bool keys = m_processor.showKeyzones.load();
+    m_keysButton.setToggleState(keys, juce::dontSendNotification);
+    m_keyboard.setVisible(keys);
+    m_zoneMap.setVisible(keys);
+    const float scale = juce::jlimit(kMinScale, kMaxScale, m_processor.editorScale.load());
+    setSize(juce::roundToInt((float) kWidth * scale), juce::roundToInt((float) logicalHeight() * scale));
     setResizable(true, true);
-    setResizeLimits(1240, 860, 2000, 1400);
-    getConstrainer()->setFixedAspectRatio(0.0);
+    applySizeLimits();
     showTab(AmpTab);
     showTab(Lfo1Tab);
     refresh();
@@ -393,7 +409,40 @@ ValueField* SamplerEditor::addField(const juce::String& label)
 
 //==============================================================================
 
+int SamplerEditor::logicalHeight() const
+{
+    return m_keysButton.getToggleState() ? kHeight : kHeight - kKeysHeight;
+}
+
+void SamplerEditor::applySizeLimits()
+{
+    // Any size between the smallest and the largest scale, the panel's shape kept
+    const double aspect = (double) kWidth / (double) logicalHeight();
+    getConstrainer()->setFixedAspectRatio(aspect);
+    setResizeLimits(juce::roundToInt(kWidth * kMinScale), juce::roundToInt(logicalHeight() * kMinScale),
+                    juce::roundToInt(kWidth * kMaxScale), juce::roundToInt(logicalHeight() * kMaxScale));
+}
+
+void SamplerEditor::setKeysShown(bool shown)
+{
+    m_processor.showKeyzones.store(shown);
+    m_keysButton.setToggleState(shown, juce::dontSendNotification);
+    m_keyboard.setVisible(shown);
+    m_zoneMap.setVisible(shown);
+    // The window grows or shrinks by the keyzones, at the same scale
+    const float scale = m_scale;
+    setSize(juce::roundToInt((float) kWidth * scale), juce::roundToInt((float) logicalHeight() * scale));
+    applySizeLimits();
+    resized();
+    repaint();
+}
+
 void SamplerEditor::paint(juce::Graphics& g)
+{
+    g.fillAll(chassis);
+}
+
+void SamplerEditor::paintCanvas(juce::Graphics& g)
 {
     g.fillAll(chassis);
 
@@ -440,7 +489,8 @@ void SamplerEditor::paint(juce::Graphics& g)
     g.drawFittedText("Bend", m_bendLabel, juce::Justification::centred, 1, 0.7f);
     SamplerLook::drawSection(g, m_unisonArea.toFloat(), "Unison");
     SamplerLook::drawSection(g, m_stretchArea.toFloat(), "Time Stretch");
-    SamplerLook::drawSection(g, m_keysArea.toFloat(), "Keyzones");
+    if (m_keysButton.getToggleState())
+        SamplerLook::drawSection(g, m_keysArea.toFloat(), "Keyzones");
 }
 
 void SamplerEditor::applyAccents()
@@ -462,16 +512,30 @@ void SamplerEditor::applyAccents()
             SamplerLook::setAccent(*comp, loop);
     SamplerLook::setAccent(m_seam, loop);
     SamplerLook::setAccent(m_zoneMap, amber);
+    SamplerLook::setAccent(m_keysButton, amber);
 }
 
 void SamplerEditor::resized()
+{
+    // Scale the canvas to the window's width (the constrainer keeps the shape)
+    m_scale = juce::jlimit(kMinScale, kMaxScale, (float) getWidth() / (float) kWidth);
+    m_processor.editorScale.store(m_scale);
+    const int height = juce::jmax(logicalHeight(), juce::roundToInt((float) getHeight() / m_scale));
+    m_canvas.setTransform({});
+    m_canvas.setBounds(0, 0, kWidth, height);
+    m_canvas.setTransform(juce::AffineTransform::scale(m_scale));
+    layout(m_canvas.getLocalBounds());
+}
+
+void SamplerEditor::layout(juce::Rectangle<int> bounds)
 {
     // One grid of 16 equal columns across the panel: every knob takes one
     // column, every section starts and ends on a column, so the knobs line up
     // from section to section. Extra height goes to the sample and the keyzones.
     constexpr int margin = 12, header = 22, columns = 16;
     constexpr int knobRowH = 104, fieldH = 24, buttonH = 24, choiceH = 38;
-    auto r = getLocalBounds().reduced(margin, 0);
+    auto r = bounds.reduced(margin, 0);
+    const bool keysShown = m_keysButton.getToggleState();
     m_barArea = r.removeFromTop(40);
     r.removeFromBottom(margin);
 
@@ -485,13 +549,13 @@ void SamplerEditor::resized()
     };
 
     const int zoneH = header + 8 + 6 * fieldH + 6 + buttonH + 8;
-    const int keysMin = header + 8 + 170 + 4 + 60 + 8;
+    const int keysMin = keysShown ? header + 8 + 170 + 4 + 60 + 8 : 0;
     const int spare = juce::jmax(0, r.getHeight() - (zoneH + 3 * knobRowH + keysMin));
-    auto rowA = r.removeFromTop(zoneH + spare / 3);
+    auto rowA = r.removeFromTop(zoneH + (keysShown ? spare / 3 : spare));
     auto rowB = r.removeFromTop(knobRowH);
     auto rowC = r.removeFromTop(knobRowH);
     auto rowD = r.removeFromTop(knobRowH);
-    m_keysArea = r;
+    m_keysArea = keysShown ? r : juce::Rectangle<int>();
 
     // Top bar: program box (arrows, name), the file buttons, status
     {
@@ -647,9 +711,12 @@ void SamplerEditor::resized()
     m_speedSync.setBounds(cell(rowD, 15).withSizeKeepingCentre(colW - 12, 20));
     // The output meter: at the right of the top bar
     m_outputArea = {};
-    m_meter.setBounds(m_barArea.withX(colX(13)).withRight(colX(16)).reduced(0, 2));
+    // and at its far right the keyzones' switch
+    m_keysButton.setBounds(m_barArea.withLeft(colX(16) - 74).withRight(colX(16)).withSizeKeepingCentre(74, 24));
+    m_meter.setBounds(m_barArea.withX(colX(13)).withRight(colX(16) - 86).reduced(0, 2));
 
     // Keyzones: the zone map (key across, velocity up) over all 128 keys
+    if (keysShown)
     {
         auto k = m_keysArea.withTrimmedTop(header).reduced(8, 8);
         auto keys = k.removeFromBottom(60);
@@ -740,6 +807,8 @@ void SamplerEditor::timerCallback()
 
 void SamplerEditor::refresh()
 {
+    if (m_processor.showKeyzones.load() != m_keysButton.getToggleState())   // a state restored with the panel open
+        setKeysShown(m_processor.showKeyzones.load());
     m_program = m_processor.getProgram(currentSlot());
     if (m_program == nullptr || m_selectedZone >= (int) m_program->zones.size())
         m_selectedZone = 0;

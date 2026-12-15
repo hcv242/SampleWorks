@@ -66,6 +66,10 @@ public:
     SamplerEngine& getEngine() { return m_engine; }
     /** The on-screen keyboard's notes, merged into the MIDI input. */
     juce::MidiKeyboardState keyboardState;
+    /** The editor's view, kept with the plugin's state: the keyzones shown or
+        hidden, and the panel's scale (1 = 1240 pixels wide). */
+    std::atomic<bool> showKeyzones { false };
+    std::atomic<float> editorScale { 1.0f };
 
     /** The program in a slot (nullptr when empty). Message thread. */
     std::shared_ptr<const Program> getProgram(int slot) const;

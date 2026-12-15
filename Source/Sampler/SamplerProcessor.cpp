@@ -297,6 +297,8 @@ void SamplerProcessor::getStateInformation(juce::MemoryBlock& destData)
     juce::ValueTree state("SamplerState");
     state.setProperty("version", 1, nullptr);
     state.setProperty("program", m_engine.currentProgram.load(), nullptr);
+    state.setProperty("showKeyzones", showKeyzones.load(), nullptr);
+    state.setProperty("editorScale", (double) editorScale.load(), nullptr);
     state.appendChild(m_parameters.copyState(), nullptr);
     juce::ValueTree bank("Bank");
     for (int slot = 0; slot < 128; ++slot)
@@ -351,6 +353,8 @@ void SamplerProcessor::setStateInformation(const void* data, int sizeInBytes)
     }
     publishBank(bank);
     m_engine.currentProgram.store(juce::jlimit(0, 127, (int) state["program"]));
+    showKeyzones.store((bool) state.getProperty("showKeyzones", false));
+    editorScale.store((float) (double) state.getProperty("editorScale", 1.0));
     sendChangeMessage();
 }
 
