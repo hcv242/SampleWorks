@@ -510,31 +510,42 @@ void WaveformDisplay::drawSelection(juce::Graphics& g, juce::Rectangle<int> boun
     {
         durationLabel = juce::String::formatted("%dm %.1fs", minutes, seconds);
     }
-    else
+    else if (duration >= 1.0)
     {
         durationLabel = juce::String::formatted("%.2fs", duration);
     }
-
-    // Draw label at center of selection
-    int centerX = (startX + endX) / 2;
-    int centerY = bounds.getCentreY();
-    int labelWidth = 100;
-    int labelHeight = 24;
-
-    // Only draw label if selection is wide enough
-    if (endX - startX > labelWidth)
+    else
     {
-        // Draw label background with semi-transparent black
-        g.setColour(juce::Colours::black.withAlpha(0.8f));
-        g.fillRoundedRectangle(centerX - labelWidth / 2.0f, centerY - labelHeight / 2.0f,
-                               static_cast<float>(labelWidth), static_cast<float>(labelHeight), 4.0f);
-
-        // Draw label text in the theme's selection accent
-        g.setColour(selectionOpaque);
-        g.setFont(13.0f);
-        g.drawText(durationLabel, centerX - labelWidth / 2, centerY - labelHeight / 2,
-                   labelWidth, labelHeight, juce::Justification::centred, true);
+        // Short selections read better in ms ("0.06s" hid most of the detail)
+        durationLabel = juce::String::formatted("%.1f ms", duration * 1000.0);
     }
+
+    // The label is always drawn. It sits centred inside the selection when it
+    // fits; for a narrow selection it moves just outside the end edge (or the
+    // start edge when there is no room on the right) instead of disappearing.
+    g.setFont(13.0f);
+    const int labelWidth = juce::GlyphArrangement::getStringWidthInt(g.getCurrentFont(), durationLabel) + 16;
+    const int labelHeight = 24;
+    const int labelY = bounds.getCentreY() - labelHeight / 2;
+    const int gap = 8;
+
+    int labelX;
+    if (endX - startX > labelWidth + 2 * gap)
+        labelX = (startX + endX) / 2 - labelWidth / 2;
+    else if (endX + gap + labelWidth <= bounds.getRight())
+        labelX = endX + gap;
+    else
+        labelX = startX - gap - labelWidth;
+    labelX = juce::jlimit(bounds.getX(), juce::jmax(bounds.getX(), bounds.getRight() - labelWidth), labelX);
+
+    // Label background with semi-transparent black
+    g.setColour(juce::Colours::black.withAlpha(0.8f));
+    g.fillRoundedRectangle(static_cast<float>(labelX), static_cast<float>(labelY),
+                           static_cast<float>(labelWidth), static_cast<float>(labelHeight), 4.0f);
+
+    // Label text in the theme's selection accent
+    g.setColour(selectionOpaque);
+    g.drawText(durationLabel, labelX, labelY, labelWidth, labelHeight, juce::Justification::centred, true);
 
     // Restore graphics state
     g.restoreState();
