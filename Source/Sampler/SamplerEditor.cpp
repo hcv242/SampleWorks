@@ -48,6 +48,8 @@ SamplerEditor::SamplerEditor(SamplerProcessor& p)
       m_positionAmount(p.getParameters(), id::pitchEnvPosition, "To Position", true),
       m_speedSync(p.getParameters(), id::speedSync, "Sync to Tempo"),
       m_mpe(p.getParameters(), id::mpe, "MPE"),
+      m_bendUp(p.getParameters(), id::bendUp, "Up"),
+      m_bendDown(p.getParameters(), id::bendDown, "Down"),
       m_stretchMode(p.getParameters(), id::stretchMode, "Stretch"),
       m_unisonVoices(p.getParameters(), id::unisonVoices, "Voices"),
       m_unisonDetune(p.getParameters(), id::unisonDetune, "Detune"),
@@ -336,13 +338,17 @@ SamplerEditor::SamplerEditor(SamplerProcessor& p)
     // Master
     struct M { const juce::String& paramId; const char* label; bool bipolar; };
     for (auto m : { M { id::volume, "Volume", false }, M { id::tune, "Tune", true }, M { id::fine, "Fine", true },
-                    M { id::bendRange, "Bend", false }, M { id::velocity, "Velocity", false }, M { id::glide, "Glide", false },
+                    M { id::velocity, "Velocity", false }, M { id::glide, "Glide", false },
                     M { id::polyphony, "Polyphony", false }, M { id::speed, "Speed", false } })
     {
         m_master.push_back(std::make_unique<ParamKnob>(state, m.paramId, m.label, m.bipolar));
         addAndMakeVisible(*m_master.back());
     }
     addAndMakeVisible(m_speedSync);
+    for (auto* f : { &m_bendUp, &m_bendDown })
+        addAndMakeVisible(f);
+    m_bendUp.setTooltip("Pitch bend up: semitones with the wheel fully up (drag, scroll or double-click to type; alt-click: 2 st)");
+    m_bendDown.setTooltip("Pitch bend down: semitones with the wheel fully down (drag, scroll or double-click to type; alt-click: 2 st)");
     for (auto& c : m_lfos)
         c.phase->setFullCircle();
     addAndMakeVisible(m_mpe);
@@ -428,6 +434,10 @@ void SamplerEditor::paint(juce::Graphics& g)
     SamplerLook::drawSection(g, m_lfoArea.toFloat(), "LFO");
     SamplerLook::drawSection(g, m_routingArea.toFloat(), "Routing");
     SamplerLook::drawSection(g, m_masterArea.toFloat(), "Play");
+    // Bend's name, like a knob's (its two fields below)
+    g.setColour(silk);
+    g.setFont(SamplerLook::valueFont(12.0f));
+    g.drawFittedText("Bend", m_bendLabel, juce::Justification::centred, 1, 0.7f);
     SamplerLook::drawSection(g, m_unisonArea.toFloat(), "Unison");
     SamplerLook::drawSection(g, m_stretchArea.toFloat(), "Time Stretch");
     SamplerLook::drawSection(g, m_keysArea.toFloat(), "Keyzones");
@@ -609,11 +619,21 @@ void SamplerEditor::resized()
         m_drivePosition.setBounds(sel.removeFromTop(choiceH));
         m_balance.setBounds(cell(rowD, 2));
     }
-    // Play: volume, tune, fine, bend, velocity, glide, voices
+    // Play: volume, tune, fine, bend (up and down), velocity, glide, voices
     m_masterArea = span(rowD, 3, 7);
     m_mpe.setBounds(m_masterArea.withHeight(header).withTrimmedRight(8).removeFromRight(70).reduced(0, 2));
-    for (size_t i = 0; i < 7; ++i)
-        m_master[i]->setBounds(cell(rowD, 3 + (int) i));
+    for (size_t i = 0; i < 6; ++i)
+        m_master[i]->setBounds(cell(rowD, 3 + (int) i + (i >= 3 ? 1 : 0)));
+    {
+        // Bend: the two fields where a knob's dial would be, its name in line with the knobs' names
+        auto b = cell(rowD, 6).reduced(4, 0);
+        b = b.withSizeKeepingCentre(b.getWidth(), ParamKnob::dial + 1 + 14 + 13);
+        m_bendUp.setBounds(b.removeFromTop(20));
+        b.removeFromTop(ParamKnob::dial - 40);
+        m_bendDown.setBounds(b.removeFromTop(20));
+        b.removeFromTop(1);
+        m_bendLabel = b.removeFromTop(14);
+    }
     // Unison: voices, detune, spread
     m_unisonArea = span(rowD, 10, 3);
     m_unisonVoices.setBounds(cell(rowD, 10));
@@ -622,7 +642,7 @@ void SamplerEditor::resized()
     // Time stretch: which zones, speed, sync to the host's tempo
     m_stretchArea = span(rowD, 13, 3);
     m_stretchMode.setBounds(cell(rowD, 13).withSizeKeepingCentre(colW - 8, choiceH));
-    m_master[7]->setBounds(cell(rowD, 14));
+    m_master[6]->setBounds(cell(rowD, 14));
     m_speedSync.setButtonText("Sync");
     m_speedSync.setBounds(cell(rowD, 15).withSizeKeepingCentre(colW - 12, 20));
     // The output meter: at the right of the top bar
@@ -691,7 +711,7 @@ void SamplerEditor::timerCallback()
         knobs[5]->refreshValue();
     }
     m_balance.setEnabled(state.getRawParameterValue(id::routing)->load() > 0.5f);
-    m_master[7]->setEnabled(state.getRawParameterValue(id::speedSync)->load() < 0.5f);
+    m_master[6]->setEnabled(state.getRawParameterValue(id::speedSync)->load() < 0.5f);
     {
         // Position: for wavetable zones (lit when the program has one)
         bool anyWavetable = false;

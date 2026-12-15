@@ -21,7 +21,7 @@ namespace sampler
 
 struct SamplerProcessor::Raw
 {
-    std::atomic<float> *drivePosition, *volume, *tune, *fine, *bendRange, *velocity, *glide, *polyphony, *speed, *speedSync, *routing, *balance, *stretchMode, *unisonVoices, *unisonDetune, *unisonSpread, *mpe, *wavePosition;
+    std::atomic<float> *drivePosition, *volume, *tune, *fine, *bendUp, *bendDown, *velocity, *glide, *polyphony, *speed, *speedSync, *routing, *balance, *stretchMode, *unisonVoices, *unisonDetune, *unisonSpread, *mpe, *wavePosition;
     struct F { std::atomic<float> *type, *cutoff, *resonance, *drive, *keyTrack, *envAmount, *shape; };
     std::array<F, 2> filters;
     struct E { std::atomic<float> *attack, *decay, *sustain, *release, *attackCurve, *decayCurve, *releaseCurve; };
@@ -44,7 +44,7 @@ SamplerProcessor::SamplerProcessor()
         return p;
     };
     auto& r = *m_raw;
-    r.volume = get(id::volume); r.tune = get(id::tune); r.fine = get(id::fine); r.bendRange = get(id::bendRange);
+    r.volume = get(id::volume); r.tune = get(id::tune); r.fine = get(id::fine); r.bendUp = get(id::bendUp); r.bendDown = get(id::bendDown);
     r.velocity = get(id::velocity); r.glide = get(id::glide); r.polyphony = get(id::polyphony);
     r.speed = get(id::speed); r.speedSync = get(id::speedSync); r.stretchMode = get(id::stretchMode);
     r.unisonVoices = get(id::unisonVoices); r.unisonDetune = get(id::unisonDetune); r.unisonSpread = get(id::unisonSpread); r.mpe = get(id::mpe); r.wavePosition = get(id::wavePosition);
@@ -96,7 +96,7 @@ void SamplerProcessor::readParameters(EngineParams& p) const
 {
     const auto& r = *m_raw;
     p.volumeDb = r.volume->load(); p.tune = r.tune->load(); p.fine = r.fine->load();
-    p.bendRange = r.bendRange->load(); p.velocity = r.velocity->load(); p.glide = r.glide->load();
+    p.bendUp = r.bendUp->load(); p.bendDown = r.bendDown->load(); p.velocity = r.velocity->load(); p.glide = r.glide->load();
     p.polyphony = juce::jlimit(1, SamplerEngine::kMaxVoices, (int) r.polyphony->load());
     p.speed = r.speed->load(); p.speedSync = r.speedSync->load() > 0.5f;
     p.stretchAll = r.stretchMode->load() > 0.5f;
@@ -322,7 +322,26 @@ void SamplerProcessor::setStateInformation(const void* data, int sizeInBytes)
         return;
     auto parameters = state.getChildWithName(m_parameters.state.getType());
     if (parameters.isValid())
+    {
+        // Before Bend Up/Down there was one Bend Range: it sets both
+        parameters = parameters.createCopy();
+        for (int i = parameters.getNumChildren(); --i >= 0;)
+        {
+            auto child = parameters.getChild(i);
+            if (child["id"].toString() != id::legacyBendRange)
+                continue;
+            for (auto* newId : { &id::bendUp, &id::bendDown })
+                if (! parameters.getChildWithProperty("id", *newId).isValid())
+                {
+                    juce::ValueTree p(child.getType());
+                    p.setProperty("id", *newId, nullptr);
+                    p.setProperty("value", child["value"], nullptr);
+                    parameters.appendChild(p, nullptr);
+                }
+            parameters.removeChild(i, nullptr);
+        }
         m_parameters.replaceState(parameters);
+    }
     auto bank = std::make_shared<Bank>();
     for (auto tree : state.getChildWithName("Bank"))
     {

@@ -146,7 +146,9 @@ inline juce::StringArray modDestNames()
 
 namespace id
 {
-    inline const juce::String volume = "volume", tune = "tune", fine = "fine", bendRange = "bendRange",
+    inline const juce::String volume = "volume", tune = "tune", fine = "fine", bendUp = "bendUp", bendDown = "bendDown",
+        legacyBendRange = "bendRange",   // before Bend Up/Down: one range both ways (old states)
+       
         velocity = "velocity", glide = "glide", polyphony = "polyphony",
         routing = "routing", balance = "balance",
         speed = "speed", speedSync = "speedSync", drivePosition = "drivePosition",

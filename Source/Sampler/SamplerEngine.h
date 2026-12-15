@@ -35,7 +35,7 @@ namespace sampler
 /** The parameter values for a block, read from the processor's parameters. */
 struct EngineParams
 {
-    float volumeDb = -6.0f, tune = 0.0f, fine = 0.0f, bendRange = 2.0f, velocity = 0.75f, glide = 0.0f;
+    float volumeDb = -6.0f, tune = 0.0f, fine = 0.0f, bendUp = 2.0f, bendDown = 2.0f, velocity = 0.75f, glide = 0.0f;
     int polyphony = 32;
     float speed = 1.0f;
     bool speedSync = false;

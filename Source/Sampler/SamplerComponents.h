@@ -114,6 +114,23 @@ private:
     std::unique_ptr<juce::TextEditor> m_editor;
 };
 
+/** A ValueField bound to a parameter (whole steps, like semitones): drag
+    up/down or scroll to change it, double-click to type, alt-click for the default. */
+class ParamField : public ValueField
+{
+public:
+    ParamField(juce::AudioProcessorValueTreeState& state, const juce::String& paramId, const juce::String& label);
+
+    void mouseDown(const juce::MouseEvent&) override;
+    void mouseUp(const juce::MouseEvent&) override;
+
+private:
+    juce::RangedAudioParameter* m_param = nullptr;
+    std::unique_ptr<juce::ParameterAttachment> m_attachment;
+    bool m_gesture = false;
+    float value() const { return m_param->convertFrom0to1(m_param->getValue()); }
+};
+
 //==============================================================================
 /** The selected zone's sample: drag S/E (start/end), the loop's points, the
     loop itself (inside it) and its crossfade (the handle left of the loop

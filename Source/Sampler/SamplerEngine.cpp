@@ -613,7 +613,7 @@ void SamplerEngine::renderVoices(juce::AudioBuffer<float>& buffer, int start, in
         v.pitch = v.targetPitch + (v.pitch - v.targetPitch) * glideCoef;
         const float pitchEnvValue = v.pitchEnv.level();
         const float semitones = v.pitch - (float) zone.root + (float) zone.tuneCents / 100.0f
-                              + params.tune + params.fine / 100.0f + m_bend * params.bendRange
+                              + params.tune + params.fine / 100.0f + m_bend * (m_bend >= 0.0f ? params.bendUp : params.bendDown)
                               + (params.mpe && v.channel != 1 ? m_channelBend[(size_t) v.channel] * m_mpeBendRange : 0.0f)
                               + pitchEnvValue * params.pitchEnvPitch + mods.pitch + v.unisonDetune;
         const double frames = (double) juce::jmax<juce::int64>(1, zone.loop.sampleEnd - zone.loop.sampleStart);

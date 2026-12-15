@@ -241,6 +241,54 @@ void ValueField::mouseDoubleClick(const juce::MouseEvent&)
 }
 
 //==============================================================================
+// ParamField
+
+ParamField::ParamField(juce::AudioProcessorValueTreeState& state, const juce::String& paramId, const juce::String& label)
+    : ValueField(label), m_param(state.getParameter(paramId))
+{
+    jassert(m_param != nullptr);
+    m_attachment = std::make_unique<juce::ParameterAttachment>(*m_param, [this](float) { refresh(); });
+    getText = [this] { return m_param->getCurrentValueAsText(); };
+    onDrag = [this](int steps, bool)
+    {
+        const auto& range = m_param->getNormalisableRange();
+        const float step = range.interval > 0.0f ? range.interval : (range.end - range.start) / 100.0f;
+        const float v = range.snapToLegalValue(juce::jlimit(range.start, range.end, value() + (float) steps * step));
+        if (m_gesture)
+            m_attachment->setValueAsPartOfGesture(v);
+        else
+            m_attachment->setValueAsCompleteGesture(v);
+    };
+    onTyped = [this](const juce::String& text)
+    {
+        m_attachment->setValueAsCompleteGesture(m_param->convertFrom0to1(juce::jlimit(0.0f, 1.0f, m_param->getValueForText(text))));
+    };
+    m_attachment->sendInitialUpdate();
+}
+
+void ParamField::mouseDown(const juce::MouseEvent& e)
+{
+    ValueField::mouseDown(e);
+    if (! isEnabled())
+        return;
+    if (e.mods.isAltDown())
+    {
+        m_attachment->setValueAsCompleteGesture(m_param->convertFrom0to1(m_param->getDefaultValue()));
+        return;
+    }
+    m_attachment->beginGesture();
+    m_gesture = true;
+}
+
+void ParamField::mouseUp(const juce::MouseEvent& e)
+{
+    ValueField::mouseUp(e);
+    if (m_gesture)
+        m_attachment->endGesture();
+    m_gesture = false;
+}
+
+//==============================================================================
 // WaveView
 
 WaveView::WaveView()

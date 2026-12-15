@@ -159,7 +159,10 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout(std::s
     layout.add(floatParam(id::volume, "Volume", { -60.0f, 12.0f, 0.1f }, -6.0f, dB));
     layout.add(floatParam(id::tune, "Tune", { -24.0f, 24.0f, 1.0f }, 0.0f, [](float v) { return signedText(v, 0, " st"); }));
     layout.add(floatParam(id::fine, "Fine", { -100.0f, 100.0f, 1.0f }, 0.0f, [](float v) { return signedText(v, 0, " ct"); }));
-    layout.add(floatParam(id::bendRange, "Bend Range", { 0.0f, 24.0f, 1.0f }, 2.0f, [](float v) { return juce::String(juce::roundToInt(v)) + " st"; }));
+    // Pitch bend: how far the wheel bends up (fully up) and down (fully down), in semitones
+    auto semitones = [](float v) { return juce::String(juce::roundToInt(v)) + " st"; };
+    layout.add(floatParam(id::bendUp, "Bend Up", { 0.0f, 48.0f, 1.0f }, 2.0f, semitones));
+    layout.add(floatParam(id::bendDown, "Bend Down", { 0.0f, 48.0f, 1.0f }, 2.0f, semitones));
     layout.add(floatParam(id::velocity, "Velocity", { 0.0f, 1.0f }, 0.75f, percent(), parsePercent()));
     layout.add(floatParam(id::glide, "Glide", skewed(0.0f, 2.0f, 0.2f), 0.0f, [](float v) { return v <= 0.0005f ? juce::String("Off") : timeText(v); }, parseTime()));
     layout.add(std::make_unique<juce::AudioParameterInt>(juce::ParameterID { id::polyphony, 1 }, "Polyphony", 1, 64, 32,
@@ -179,7 +182,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout(std::s
     layout.add(floatParam(id::wavePosition, "Wavetable Position", { 0.0f, 1.0f }, 0.0f, percent(), parsePercent()));
 
     // MPE: each note on its own channel (2-16) with its own pitch bend (±48 semitones,
-    // or as the controller sets with RPN 0); channel 1 bends every note (by Bend)
+    // or as the controller sets with RPN 0); channel 1 bends every note (by Bend Up/Down)
     layout.add(std::make_unique<juce::AudioParameterBool>(juce::ParameterID { id::mpe, 1 }, "MPE", true));
 
     // Unison: each note played by several voices, detuned and spread across the stereo field

@@ -98,6 +98,8 @@ private:
     // Master
     std::vector<std::unique_ptr<ParamKnob>> m_master;
     ParamToggle m_speedSync, m_mpe;
+    ParamField m_bendUp, m_bendDown;      // Play: the pitch wheel's range up and down
+    juce::Rectangle<int> m_bendLabel;
     ParamChoice m_stretchMode;
     ParamKnob m_unisonVoices, m_unisonDetune, m_unisonSpread, m_wavePosition;
 
