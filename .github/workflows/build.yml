@@ -1,7 +1,8 @@
 name: Build and Release
 
 # Builds only when asked: "Run workflow" on the Actions page, a push to main
-# whose commit message contains [build], or a pushed tag (build-* for a build,
+# whose commit message contains [build] (or [build macos], [build windows],
+# [build linux] for one platform), or a pushed tag (build-* for a build,
 # v* for a build and a release). Other pushes to main start nothing (their
 # run shows the jobs as skipped).
 on:
@@ -20,7 +21,7 @@ jobs:
   # macOS Build
   # ============================================================================
   build-macos:
-    if: github.event_name != 'push' || startsWith(github.ref, 'refs/tags/') || contains(github.event.head_commit.message, '[build]')
+    if: github.event_name != 'push' || startsWith(github.ref, 'refs/tags/') || contains(github.event.head_commit.message, '[build]') || contains(github.event.head_commit.message, '[build macos]')
     name: macOS Universal
     runs-on: macos-latest
 
@@ -128,7 +129,7 @@ jobs:
   # Windows Build
   # ============================================================================
   build-windows:
-    if: github.event_name != 'push' || startsWith(github.ref, 'refs/tags/') || contains(github.event.head_commit.message, '[build]')
+    if: github.event_name != 'push' || startsWith(github.ref, 'refs/tags/') || contains(github.event.head_commit.message, '[build]') || contains(github.event.head_commit.message, '[build windows]')
     name: Windows x64
     runs-on: windows-latest
 
@@ -225,7 +226,7 @@ jobs:
   # Linux Build
   # ============================================================================
   build-linux:
-    if: github.event_name != 'push' || startsWith(github.ref, 'refs/tags/') || contains(github.event.head_commit.message, '[build]')
+    if: github.event_name != 'push' || startsWith(github.ref, 'refs/tags/') || contains(github.event.head_commit.message, '[build]') || contains(github.event.head_commit.message, '[build linux]')
     name: Linux x64
     runs-on: ubuntu-latest
 
