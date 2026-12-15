@@ -56,6 +56,7 @@ struct Zone
     int roundRobin = 0;             // 0 = always, 1..n = position in the cycle
     juce::String group;
     LoopEdit::State loop;           // start/end, loop points (end exclusive) and crossfade
+    LoopEdit::State original;       // as loaded: what Reset goes back to
     LoopMode loopMode = LoopMode::Forward;
     bool stretch = false;           // time-stretch: plays at the Speed (or host tempo), pitch kept apart
     bool formant = false;           // keep the formants when transposed (played through the stretcher)

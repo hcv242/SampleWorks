@@ -21,6 +21,7 @@
 
 #include "SamplerProcessor.h"
 #include "SamplerComponents.h"
+#include "../DSP/LoopRecipe.h"
 
 namespace sampler
 {
@@ -54,11 +55,19 @@ private:
     // Sample and zone
     WaveView m_wave;
     juce::TextButton m_prevZone { juce::String::fromUTF8("\xe2\x97\x80") }, m_nextZone { juce::String::fromUTF8("\xe2\x96\xb6") };
-    juce::TextButton m_findLoop { "Find Loop" }, m_deleteZone { "Delete" };
+    juce::TextButton m_findLoop { "Auto Loop" }, m_deleteZone { "Delete" }, m_cutLoop { "Cut" }, m_resetLoop { "Reset" }, m_seam { "Seam" };
     std::vector<std::unique_ptr<ValueField>> m_fields;
     ValueField *m_root = nullptr, *m_tune = nullptr, *m_keyLow = nullptr, *m_keyHigh = nullptr, *m_velLow = nullptr,
                *m_velHigh = nullptr, *m_volume = nullptr, *m_pan = nullptr, *m_rr = nullptr, *m_loopOn = nullptr,
-               *m_loopMode = nullptr, *m_crossfade = nullptr, *m_stretch = nullptr, *m_formant = nullptr, *m_bpm = nullptr;
+               *m_loopMode = nullptr, *m_crossfade = nullptr, *m_stretch = nullptr, *m_formant = nullptr, *m_bpm = nullptr,
+               *m_curve = nullptr, *m_lengthLock = nullptr;
+    bool m_lockLength = false;
+
+    // Auto Loop: the loops found, best first; pressing again steps through them
+    std::vector<LoopCandidate> m_candidates;
+    int m_candidateIndex = -1;
+    LoopEdit::State m_candidatesFor;
+    const SampleData* m_candidatesSample = nullptr;
 
     // Keys
     juce::MidiKeyboardComponent m_keyboard;

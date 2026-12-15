@@ -249,6 +249,7 @@ void WaveView::setZone(const Zone* zone, int zoneIndex)
     m_sample = sample;
     m_zoneIndex = zoneIndex;
     m_loop = zone != nullptr ? zone->loop : LoopEdit::State {};
+    m_crossfade = zone != nullptr ? zone->crossfade : nullptr;
     if (newSample)
     {
         m_viewStart = 0.0;
@@ -256,6 +257,68 @@ void WaveView::setZone(const Zone* zone, int zoneIndex)
         m_peaks.clear();
     }
     repaint();
+}
+
+void WaveView::paintSeam(juce::Graphics& g)
+{
+    const auto a = waveArea();
+    const float mid = a.getCentreX();
+    g.setColour(amber.withAlpha(0.06f));
+    g.drawHorizontalLine((int) a.getCentreY(), a.getX(), a.getRight());
+    if (! m_loop.loopOn)
+    {
+        g.setColour(amberDim);
+        g.setFont(SamplerLook::valueFont(13.0f));
+        g.drawText("NO LOOP: DOUBLE-CLICK THE WAVEFORM OR SET LOOP ON", a, juce::Justification::centred);
+        return;
+    }
+    // Left of the centre: the loop's last frames as played (the crossfade in);
+    // right: the loop start onwards. A good seam continues smoothly across.
+    const auto& audio = m_sample->audio;
+    auto frameAt = [&](int ch, juce::int64 i) -> float
+    {
+        if (m_crossfade != nullptr)
+        {
+            const juce::int64 n = m_crossfade->getNumSamples();
+            if (i >= m_loop.loopEnd - n && i < m_loop.loopEnd)
+                return m_crossfade->getSample(juce::jmin(ch, m_crossfade->getNumChannels() - 1), (int) (i - (m_loop.loopEnd - n)));
+        }
+        return i >= 0 && i < audio.getNumSamples() ? audio.getSample(ch, (int) i) : 0.0f;
+    };
+    auto valueAt = [&](double offset) -> float   // offset from the seam, in frames
+    {
+        const auto i = (juce::int64) std::floor(offset);
+        const juce::int64 frame = i < 0 ? m_loop.loopEnd + i : m_loop.loopStart + i;
+        float v = 0.0f;
+        for (int ch = 0; ch < audio.getNumChannels(); ++ch)
+            v += frameAt(ch, frame);
+        return v / (float) audio.getNumChannels();
+    };
+    const float half = a.getHeight() * 0.45f;
+    juce::Path wave;
+    for (int x = 0; x < (int) a.getWidth(); ++x)
+    {
+        const double offset = ((double) x - (double) (mid - a.getX())) * m_seamFramesPerPixel;
+        const float y = a.getCentreY() - valueAt(offset) * half;
+        if (x == 0) wave.startNewSubPath(a.getX(), y); else wave.lineTo(a.getX() + (float) x, y);
+    }
+    g.setColour(loop.withAlpha(0.6f));
+    g.drawVerticalLine((int) mid, a.getY(), a.getBottom());
+    g.setColour(amber);
+    g.strokePath(wave, juce::PathStrokeType(1.3f));
+    if (m_seamFramesPerPixel < 0.25)
+        for (int x = 0; x < (int) a.getWidth(); ++x)
+        {
+            const double offset = ((double) x - (double) (mid - a.getX())) * m_seamFramesPerPixel;
+            if (std::abs(offset - std::round(offset)) < m_seamFramesPerPixel * 0.5)
+                g.fillEllipse(a.getX() + (float) x - 1.5f, a.getCentreY() - valueAt(offset) * half - 1.5f, 3.0f, 3.0f);
+        }
+    g.setFont(SamplerLook::valueFont(10.5f));
+    g.setColour(amber.withAlpha(0.8f));
+    const float error = LoopEdit::seamErrorDb(audio, m_loop, 64);
+    g.drawText("SEAM  LOOP END | LOOP START    ERROR " + juce::String(error, 1) + " dB"
+               + (error <= -30.0f ? "  (SEAMLESS)" : "") + "    " + juce::String(1.0 / m_seamFramesPerPixel, 1) + " PX/FRAME",
+               a.reduced(6.0f, 3.0f), juce::Justification::topLeft, true);
 }
 
 juce::Rectangle<float> WaveView::waveArea() const
@@ -315,6 +378,11 @@ void WaveView::paint(juce::Graphics& g)
         g.setColour(amberDim);
         g.setFont(SamplerLook::valueFont(13.0f));
         g.drawText("DROP AN INSTRUMENT OR SAMPLES HERE, OR PRESS LOAD", a, juce::Justification::centred);
+        return;
+    }
+    if (m_seam)
+    {
+        paintSeam(g);
         return;
     }
     if ((int) m_peaks.size() != juce::jmax(1, (int) a.getWidth()))
@@ -411,7 +479,7 @@ void WaveView::paint(juce::Graphics& g)
 
 WaveView::Handle WaveView::handleAt(juce::Point<float> p) const
 {
-    if (m_sample == nullptr)
+    if (m_sample == nullptr || m_seam)
         return Handle::None;
     const auto a = waveArea();
     auto near = [&](double frame) { return std::abs(frameToX(frame) - p.x) <= 6.0f; };
@@ -460,8 +528,8 @@ void WaveView::mouseDrag(const juce::MouseEvent& e)
     {
         case Handle::Start:     LoopEdit::setSampleStart(s, frame); break;
         case Handle::End:       LoopEdit::setSampleEnd(s, frame); break;
-        case Handle::LoopStart: LoopEdit::setLoopStart(s, frame, e.mods.isShiftDown()); break;
-        case Handle::LoopEnd:   LoopEdit::setLoopEnd(s, frame, e.mods.isShiftDown()); break;
+        case Handle::LoopStart: LoopEdit::setLoopStart(s, frame, m_lengthLock != e.mods.isShiftDown()); break;
+        case Handle::LoopEnd:   LoopEdit::setLoopEnd(s, frame, m_lengthLock != e.mods.isShiftDown()); break;
         case Handle::LoopBody:  LoopEdit::moveLoop(s, frame - m_dragOrigin); break;
         case Handle::Crossfade: LoopEdit::setCrossfade(s, s.loopEnd - frame); break;
         default: break;
@@ -500,6 +568,12 @@ void WaveView::mouseWheelMove(const juce::MouseEvent& e, const juce::MouseWheelD
 {
     if (m_sample == nullptr)
         return;
+    if (m_seam)
+    {
+        m_seamFramesPerPixel = juce::jlimit(0.05, 64.0, m_seamFramesPerPixel * (w.deltaY > 0 ? 0.8 : 1.25));
+        repaint();
+        return;
+    }
     const double total = (double) m_sample->audio.getNumSamples();
     if (e.mods.isShiftDown() || std::abs(w.deltaX) > std::abs(w.deltaY))
     {

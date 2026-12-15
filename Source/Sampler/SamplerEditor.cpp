@@ -75,8 +75,16 @@ SamplerEditor::SamplerEditor(SamplerProcessor& p)
                 heads.emplace_back(zone, h.position.load());
         return heads;
     };
-    for (auto* b : { &m_prevZone, &m_nextZone, &m_findLoop, &m_deleteZone })
+    for (auto* b : { &m_prevZone, &m_nextZone, &m_findLoop, &m_deleteZone, &m_cutLoop, &m_resetLoop, &m_seam })
         addAndMakeVisible(*b);
+    m_findLoop.setTooltip("Find the best loop around the current one (or in the second half of the sample). Press again for the next one");
+    m_cutLoop.setTooltip("Set the sample end to the loop end");
+    m_resetLoop.setTooltip("Back to the start, end and loop the zone was loaded with");
+    m_seam.setTooltip("Show the loop's seam: its end joined to its start, zoomed in (wheel zooms)");
+    m_seam.setClickingTogglesState(true);
+    m_seam.onClick = [this] { m_wave.setSeamView(m_seam.getToggleState()); };
+    m_cutLoop.onClick = [this] { editZone([](Zone& z) { if (z.loop.loopOn) LoopEdit::cutToLoopEnd(z.loop); }); };
+    m_resetLoop.onClick = [this] { editZone([](Zone& z) { z.loop = z.original; }); };
     m_prevZone.onClick = [this] { if (m_program && ! m_program->zones.empty()) { m_selectedZone = (m_selectedZone + (int) m_program->zones.size() - 1) % (int) m_program->zones.size(); refresh(); } };
     m_nextZone.onClick = [this] { if (m_program && ! m_program->zones.empty()) { m_selectedZone = (m_selectedZone + 1) % (int) m_program->zones.size(); refresh(); } };
     m_findLoop.onClick = [this] { findLoop(); };
@@ -182,6 +190,24 @@ SamplerEditor::SamplerEditor(SamplerProcessor& p)
         const double ms = typedNumber(t) * (t.containsIgnoreCase("ms") || ! t.containsIgnoreCase("s") ? 1.0 : 1000.0);
         editZone([=](Zone& z) { LoopEdit::setCrossfade(z.loop, (juce::int64) (ms / 1000.0 * z.sample->sampleRate)); });
     };
+
+    m_curve = addField("XF Curve");
+    m_curve->getText = [this]
+    {
+        auto* z = selectedZone();
+        if (z == nullptr) return juce::String();
+        switch (z->loop.curve)
+        {
+            case LoopRecipe::CrossfadeCurve::Linear: return juce::String("Linear");
+            case LoopRecipe::CrossfadeCurve::EqualPower: return juce::String("Equal Power");
+            default: return juce::String("S-Curve");
+        }
+    };
+    m_curve->onClick = [this] { editZone([](Zone& z) { z.loop.curve = (LoopRecipe::CrossfadeCurve) (((int) z.loop.curve + 1) % 3); }); };
+
+    m_lengthLock = addField("Length Lock");
+    m_lengthLock->getText = [this] { return juce::String(m_lockLength ? "On" : "Off"); };
+    m_lengthLock->onClick = [this] { m_lockLength = ! m_lockLength; m_wave.setLengthLock(m_lockLength); };
 
     m_stretch = addField("Time Stretch");
     m_stretch->getText = [this] { auto* z = selectedZone(); return z ? juce::String(z->stretch ? "On" : "Off") : juce::String(); };
@@ -392,15 +418,19 @@ void SamplerEditor::resized()
     {
         auto z = m_zoneArea.withTrimmedTop(20).reduced(8, 4);
         auto buttons = z.removeFromBottom(24);
-        m_prevZone.setBounds(buttons.removeFromLeft(28));
+        m_prevZone.setBounds(buttons.removeFromLeft(24));
         buttons.removeFromLeft(2);
-        m_nextZone.setBounds(buttons.removeFromLeft(28));
-        buttons.removeFromLeft(8);
-        m_findLoop.setBounds(buttons.removeFromLeft(90));
+        m_nextZone.setBounds(buttons.removeFromLeft(24));
         buttons.removeFromLeft(6);
-        m_deleteZone.setBounds(buttons.removeFromLeft(70));
+        m_deleteZone.setBounds(buttons.removeFromRight(52));
+        buttons.removeFromRight(6);
+        const int w = buttons.getWidth() / 4;
+        m_findLoop.setBounds(buttons.removeFromLeft(w + 20).reduced(1, 0));
+        m_cutLoop.setBounds(buttons.removeFromLeft(w - 8).reduced(1, 0));
+        m_resetLoop.setBounds(buttons.removeFromLeft(w - 4).reduced(1, 0));
+        m_seam.setBounds(buttons.reduced(1, 0));
         z.removeFromBottom(6);
-        const int columns = 3;
+        const int columns = 4;
         const int rows = ((int) m_fields.size() + columns - 1) / columns;
         const int cellW = z.getWidth() / columns;
         const int cellH = juce::jmin(36, z.getHeight() / rows);
@@ -596,7 +626,20 @@ void SamplerEditor::refreshZoneFields()
     const bool looped = has && selectedZone()->loop.loopOn;
     m_loopMode->setEnabled(looped);
     m_crossfade->setEnabled(looped);
-    for (auto* b : { &m_prevZone, &m_nextZone, &m_findLoop, &m_deleteZone })
+    m_curve->setEnabled(looped);
+    // The Auto Loop count only while the loop is the one it found
+    {
+        auto* z = selectedZone();
+        const bool onCandidate = z != nullptr && m_candidateIndex >= 0 && m_candidateIndex < (int) m_candidates.size()
+                                 && m_candidatesSample == z->sample.get() && z->loop.loopOn
+                                 && z->loop.loopStart == m_candidates[(size_t) m_candidateIndex].startSample
+                                 && z->loop.loopEnd == m_candidates[(size_t) m_candidateIndex].endSample;
+        if (! onCandidate)
+            m_findLoop.setButtonText("Auto Loop");
+    }
+    m_lengthLock->setEnabled(looped);
+    m_cutLoop.setEnabled(looped);
+    for (auto* b : { &m_prevZone, &m_nextZone, &m_findLoop, &m_deleteZone, &m_resetLoop, &m_seam })
         b->setEnabled(has);
 }
 
@@ -624,29 +667,62 @@ void SamplerEditor::editZone(const std::function<void(Zone&)>& change)
 
 void SamplerEditor::findLoop()
 {
+    // As SampleWorks' Loop Editor: search around the current loop (one loop
+    // length either side) for loops half to three times as long, or, with the
+    // loop off, the second half of the sample (past the attack). Pressed again
+    // on a loop it found: the next one.
     auto* zone = selectedZone();
     if (zone == nullptr || zone->sample == nullptr)
         return;
-    LoopRecipe recipe;
-    recipe.autoFindEnabled = true;
-    const auto candidates = LoopFinder::findCandidates(zone->sample->audio, zone->sample->sampleRate,
-                                                       zone->loop.sampleStart, zone->loop.sampleEnd, recipe);
-    if (candidates.empty())
+    const auto& s = zone->loop;
+    const double sr = zone->sample->sampleRate;
+    const bool cycling = ! m_candidates.empty() && m_candidateIndex >= 0 && m_candidateIndex < (int) m_candidates.size()
+                         && m_candidatesSample == zone->sample.get() && s.loopOn
+                         && s.loopStart == m_candidates[(size_t) m_candidateIndex].startSample
+                         && s.loopEnd == m_candidates[(size_t) m_candidateIndex].endSample
+                         && s.sampleStart == m_candidatesFor.sampleStart && s.sampleEnd == m_candidatesFor.sampleEnd;
+    if (cycling)
+        m_candidateIndex = (m_candidateIndex + 1) % (int) m_candidates.size();
+    else
     {
-        setMessage("NO LOOP FOUND");
-        return;
+        LoopRecipe recipe;
+        recipe.autoFindEnabled = true;
+        juce::int64 from = s.sampleStart + (s.sampleEnd - s.sampleStart) / 2, to = s.sampleEnd;
+        if (s.loopOn)
+        {
+            const juce::int64 len = s.loopLength();
+            from = juce::jmax(s.sampleStart, s.loopStart - len);
+            to = juce::jmin(s.sampleEnd, s.loopEnd + len);
+            recipe.autoFindMinLengthPercent = (float) juce::jlimit(1.0, 99.0, 100.0 * 0.5 * (double) len / (double) juce::jmax<juce::int64>(1, to - from));
+        }
+        juce::MouseCursor::showWaitCursor();
+        m_candidates = LoopFinder::findCandidates(zone->sample->audio, sr, from, to, recipe);
+        juce::MouseCursor::hideWaitCursor();
+        m_candidatesFor = s;
+        m_candidatesSample = zone->sample.get();
+        m_candidateIndex = 0;
+        if (m_candidates.empty())
+        {
+            m_findLoop.setButtonText("Auto Loop");
+            setMessage("NO LOOP FOUND");
+            return;
+        }
     }
-    const auto best = candidates.front();
-    editZone([&best](Zone& z)
+    const auto c = m_candidates[(size_t) m_candidateIndex];
+    editZone([&c, sr](Zone& z)
     {
         z.loop.loopOn = true;
-        z.loop.loopStart = best.startSample;
-        z.loop.loopEnd = best.endSample;
-        // A crossfade only when the seam is not clean already
-        if (best.seamErrorDb > -30.0f && z.loop.crossfade == 0)
-            LoopEdit::setCrossfade(z.loop, (juce::int64) (0.02 * z.sample->sampleRate));
+        z.loop.loopStart = c.startSample;
+        z.loop.loopEnd = c.endSample;
+        // A seamless match needs no crossfade; otherwise make sure there is one
+        if (c.seamErrorDb <= LoopRecipe().seamlessThresholdDb)
+            z.loop.crossfade = 0;
+        else if (z.loop.crossfade == 0)
+            z.loop.crossfade = (juce::int64) (0.01 * sr);
     });
-    setMessage("LOOP FOUND: MATCH " + juce::String(juce::roundToInt(best.matchScore * 100.0f)) + " %");
+    m_findLoop.setButtonText("Auto " + juce::String(m_candidateIndex + 1) + "/" + juce::String((int) m_candidates.size()));
+    setMessage("LOOP " + juce::String(m_candidateIndex + 1) + " OF " + juce::String((int) m_candidates.size())
+               + ": MATCH " + juce::String(juce::roundToInt(c.matchScore * 100.0f)) + " %, SEAM " + juce::String(c.seamErrorDb, 1) + " dB");
 }
 
 void SamplerEditor::setMessage(const juce::String& message)

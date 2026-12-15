@@ -118,6 +118,12 @@ public:
     WaveView();
 
     void setZone(const Zone* zone, int zoneIndex);
+    /** Dragging a loop point keeps the loop's length (moves the other point). */
+    void setLengthLock(bool lock) { m_lengthLock = lock; }
+    /** Seam view: the end of the loop (as played, crossfade in) joined to its
+        start, zoomed in, with the seam's error. */
+    void setSeamView(bool seam) { m_seam = seam; m_peaks.clear(); repaint(); }
+    bool isSeamView() const { return m_seam; }
     std::function<void(const LoopEdit::State&)> onLoopChanged;
     /** The playheads of the sounding voices (zone index, position). */
     std::function<std::vector<std::pair<int, float>>()> getPlayheads;
@@ -134,7 +140,11 @@ public:
 private:
     enum class Handle { None, Start, End, LoopStart, LoopEnd, LoopBody, Crossfade };
     std::shared_ptr<const SampleData> m_sample;
+    std::shared_ptr<const juce::AudioBuffer<float>> m_crossfade;
     LoopEdit::State m_loop;
+    bool m_lengthLock = false, m_seam = false;
+    double m_seamFramesPerPixel = 1.0;
+    void paintSeam(juce::Graphics& g);
     int m_zoneIndex = -1;
     double m_viewStart = 0.0, m_viewLength = 1.0;   // frames shown
     Handle m_drag = Handle::None, m_hover = Handle::None;

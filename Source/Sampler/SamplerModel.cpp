@@ -34,6 +34,8 @@ void Zone::prepare()
         loop = LoopEdit::makeInitial(total, on && end > start, start, end, false, 0, 0);
     }
     LoopEdit::normalise(loop);
+    if (original.totalSamples != total)
+        original = loop;
     crossfade.reset();
     if (sample != nullptr && loop.loopOn && loop.crossfade > 0)
     {
@@ -348,6 +350,12 @@ juce::ValueTree toValueTree(const Program& program)
         v.setProperty("curve", (int) z.loop.curve, nullptr);
         v.setProperty("loopMode", (int) z.loopMode, nullptr);
         v.setProperty("formant", z.formant, nullptr);
+        v.setProperty("origStart", (juce::int64) z.original.sampleStart, nullptr);
+        v.setProperty("origEnd", (juce::int64) z.original.sampleEnd, nullptr);
+        v.setProperty("origLoopOn", z.original.loopOn, nullptr);
+        v.setProperty("origLoopStart", (juce::int64) z.original.loopStart, nullptr);
+        v.setProperty("origLoopEnd", (juce::int64) z.original.loopEnd, nullptr);
+        v.setProperty("origCrossfade", (juce::int64) z.original.crossfade, nullptr);
         v.setProperty("stretch", z.stretch, nullptr);
         v.setProperty("bpm", z.bpm, nullptr);
         zones.appendChild(v, nullptr);
@@ -396,6 +404,18 @@ std::shared_ptr<Program> fromValueTree(const juce::ValueTree& tree)
         z.loop.curve = (LoopRecipe::CrossfadeCurve) (int) v["curve"];
         z.loopMode = (LoopMode) (int) v["loopMode"];
         z.formant = (bool) v["formant"];
+        if (v.hasProperty("origEnd"))
+        {
+            z.original = z.loop;
+            z.original.totalSamples = z.numFrames();
+            z.original.sampleStart = (juce::int64) v["origStart"];
+            z.original.sampleEnd = (juce::int64) v["origEnd"];
+            z.original.loopOn = (bool) v["origLoopOn"];
+            z.original.loopStart = (juce::int64) v["origLoopStart"];
+            z.original.loopEnd = (juce::int64) v["origLoopEnd"];
+            z.original.crossfade = (juce::int64) v["origCrossfade"];
+            LoopEdit::normalise(z.original);
+        }
         z.stretch = (bool) v["stretch"];
         z.bpm = (float) (double) v["bpm"];
         z.prepare();

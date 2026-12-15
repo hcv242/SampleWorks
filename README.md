@@ -246,8 +246,11 @@ SampleWorks also builds **Sampler**, a multisampler plugin (VST3). Everything is
   project needs no sample files.
 - **Sample view:** drag S/E (sample start/end), the loop's L/R points, the loop itself
   (inside it) and its crossfade (the diamond). Double-click switches the loop on or off.
-  Loops play forward or ping-pong, with SampleWorks' Loop Editor crossfade; Find Loop uses
-  its loop finder.
+  Loops play forward or ping-pong, with SampleWorks' Loop Editor crossfade (linear, equal
+  power or S-curve). Its auto-loop tools are here too: Auto Loop finds the best loops around
+  the current one (or in the sample's second half) and steps through them when pressed again;
+  Length Lock, Cut (sample end to the loop end), Reset (the points as loaded), and Seam, the
+  loop's end joined to its start, zoomed in, with the seam error in dB.
 - **Zones:** key and velocity ranges drawn over the keyboard (drag a zone or its edges);
   root, tune, volume, pan, round robin. Drop audio files on a key to add them there.
 - **Time Stretch and Formants** (per zone, Signalsmith Stretch): a stretched zone plays at
