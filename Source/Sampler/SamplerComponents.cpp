@@ -1047,13 +1047,13 @@ void LfoView::paint(juce::Graphics& g)
     const auto shape = (LfoShape) (int) m_shape->load();
     const float phase = m_phase->load() / 360.0f;
 
-    // Two cycles of the wave (random shapes: a fixed pattern)
+    // One cycle of the wave (random shapes: a fixed pattern)
     static const float pattern[] = { 0.2f, 0.85f, 0.45f, 0.65f, 0.1f, 0.95f, 0.35f, 0.7f };
     juce::Path p;
     const int points = 160;
     for (int i = 0; i <= points; ++i)
     {
-        const float t = (float) i / points * 2.0f + phase;
+        const float t = (float) i / points + phase;
         const float cyclePos = t - std::floor(t);
         const int cycle = (int) std::floor(t * 4.0f) & 7;
         float v = 0.0f;
@@ -1083,7 +1083,7 @@ void LfoView::paint(juce::Graphics& g)
     fill.lineTo(r.getRight(), r.getBottom());
     fill.lineTo(r.getX(), r.getBottom());
     fill.closeSubPath();
-    g.setGradientFill(juce::ColourGradient(accent.withAlpha(0.45f), 0.0f, r.getY(), accent.withAlpha(0.05f), 0.0f, r.getBottom(), false));
+    g.setColour(accent.withAlpha(0.3f));   // one flat fill, no gradient
     g.fillPath(fill);
     g.setColour(accent.darker(0.2f));
     g.strokePath(p, juce::PathStrokeType(2.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
