@@ -146,16 +146,15 @@ void SamplerLook::drawSection(juce::Graphics& g, juce::Rectangle<float> area, co
 void SamplerLook::drawRotarySlider(juce::Graphics& g, int x, int y, int width, int height, float pos,
                                    float startAngle, float endAngle, juce::Slider& slider)
 {
-    const auto bounds = juce::Rectangle<float>((float) x, (float) y, (float) width, (float) height).reduced(2.0f);
+    const auto bounds = juce::Rectangle<float>((float) x, (float) y, (float) width, (float) height).reduced(1.0f);
     const float size = juce::jmin(bounds.getWidth(), bounds.getHeight());
     const auto centre = bounds.getCentre();
-    const float ring = size * 0.5f - 2.0f;
     const bool heavy = slider.getParentComponent() != nullptr && (bool) slider.getParentComponent()->getProperties().getWithDefault("heavy", false);
     const bool enabled = slider.isEnabled();
     const float valueAngle = startAngle + pos * (endAngle - startAngle);
 
     // The cap: flat, no shadow
-    const float cap = ring * 0.88f;   // no ring around it: the cap and its pointer show the value
+    const float cap = size * 0.5f;   // the whole dial (no ring around it): the cap and its pointer show the value
     const auto capArea = juce::Rectangle<float>(cap * 2.0f, cap * 2.0f).withCentre(centre);
     juce::Colour top, bottom;
     if (heavy)
