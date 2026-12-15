@@ -150,29 +150,12 @@ void SamplerLook::drawRotarySlider(juce::Graphics& g, int x, int y, int width, i
     const float size = juce::jmin(bounds.getWidth(), bounds.getHeight());
     const auto centre = bounds.getCentre();
     const float ring = size * 0.5f - 2.0f;
-    const bool bipolar = slider.getProperties().getWithDefault("bipolar", false);
     const bool heavy = slider.getParentComponent() != nullptr && (bool) slider.getParentComponent()->getProperties().getWithDefault("heavy", false);
     const bool enabled = slider.isEnabled();
-    const auto accent = heavy ? silk : accentOf(slider);
-
-    // A thin groove round the knob; the value as an arc of colour in it
-    juce::Path groove;
-    groove.addCentredArc(centre.x, centre.y, ring, ring, 0.0f, startAngle, endAngle, true);
-    g.setColour(track.withAlpha(0.8f));
-    g.strokePath(groove, juce::PathStrokeType(1.5f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
     const float valueAngle = startAngle + pos * (endAngle - startAngle);
-    const float fromAngle = bipolar ? (startAngle + endAngle) * 0.5f : startAngle;
-    if (std::abs(valueAngle - fromAngle) > 0.01f)
-    {
-        juce::Path arc;
-        arc.addCentredArc(centre.x, centre.y, ring, ring, 0.0f,
-                          juce::jmin(fromAngle, valueAngle), juce::jmax(fromAngle, valueAngle), true);
-        g.setColour(enabled ? accent : accent.withSaturation(0.1f).withAlpha(0.5f));
-        g.strokePath(arc, juce::PathStrokeType(2.5f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-    }
 
     // The cap: raised, with a soft shadow below it and light from above
-    const float cap = ring * 0.8f;
+    const float cap = ring * 0.88f;   // no ring around it: the cap and its pointer show the value
     const auto capArea = juce::Rectangle<float>(cap * 2.0f, cap * 2.0f).withCentre(centre);
     for (int i = 4; i >= 1; --i)
     {
