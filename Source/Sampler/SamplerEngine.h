@@ -32,6 +32,8 @@
 namespace sampler
 {
 
+enum class UnisonMode { Classic, Spread, Random, Octaves };
+
 /** The parameter values for a block, read from the processor's parameters. */
 struct EngineParams
 {
@@ -46,6 +48,7 @@ struct EngineParams
     int unisonVoices = 1;
     float unisonDetune = 15.0f;     // cents, between the outermost voices and the centre
     float unisonSpread = 0.6f;      // 0..1 of the stereo field
+    UnisonMode unisonMode = UnisonMode::Classic;
     bool parallel = false;
     bool driveAfterAmp = false;   // tanh drive after the amp envelope (else after each filter)
     float balance = 0.5f;

@@ -490,6 +490,26 @@ void SamplerEngine::noteOn(int note, float velocity, const EngineParams& params,
             v.unisonDetune = t * params.unisonDetune / 100.0f;
             v.unisonPan = t * params.unisonSpread;
             v.unisonGain = 1.0f / std::sqrt((float) unison);
+
+            // The other modes: each voice starts a little later into the sample (up to
+            // 24 ms; the first voice at the start, so the attack stays), so the voices
+            // are out of phase from the start and don't sweep like a flanger
+            double startMs = 0.0;
+            if (unison > 1 && params.unisonMode != UnisonMode::Classic)
+            {
+                std::uniform_real_distribution<float> random(0.0f, 1.0f);
+                const float golden = std::fmod((float) u * 0.6180339f, 1.0f);   // spread evenly, no two alike
+                startMs = u == 0 ? 0.0 : 3.0 + 21.0 * (params.unisonMode == UnisonMode::Random ? random(m_random) : golden);
+                if (params.unisonMode == UnisonMode::Random)
+                    v.unisonDetune = (random(m_random) * 2.0f - 1.0f) * params.unisonDetune / 100.0f;
+                else if (params.unisonMode == UnisonMode::Octaves)
+                {
+                    static constexpr float octaves[] = { 0.0f, 12.0f, -12.0f, 0.0f, 12.0f, -12.0f, 24.0f, 0.0f };
+                    v.unisonDetune += octaves[u & 7];
+                }
+            }
+            const auto startFrames = (juce::int64) (startMs / 1000.0 * zone.sample->sampleRate);
+            v.position = (double) juce::jmin(zone.loop.sampleStart + startFrames, juce::jmax(zone.loop.sampleStart, zone.loop.sampleEnd - 4));
         }
         v.amp.set(params.amp);
         v.filterEnv.set(params.filterEnv);
@@ -509,7 +529,7 @@ void SamplerEngine::noteOn(int note, float velocity, const EngineParams& params,
         v.stretched = v.stretchesTime || zone.formant;
         v.inputCarry = 0.0;
         v.tailFrames = -1;
-        v.wavePhase = 0.0;
+        v.wavePhase = unison > 1 && params.unisonMode != UnisonMode::Classic ? std::fmod((double) u * 0.6180339, 1.0) : 0.0;   // wavetables: out of phase too
         v.wavePosition = -1.0f;
         if (zone.isWavetable())
             v.stretched = v.stretchesTime = false;   // a wavetable plays its cycle at the note's pitch

@@ -119,7 +119,7 @@ private:
     ParamToggle m_speedSync, m_mpe, m_legato;
     ParamField m_bendUp, m_bendDown;      // Play: the pitch wheel's range up and down
     juce::Rectangle<int> m_bendLabel;
-    ParamChoice m_stretchMode;
+    ParamChoice m_stretchMode, m_unisonMode;
     ParamKnob m_unisonVoices, m_unisonDetune, m_unisonSpread, m_wavePosition;
 
     // Output and theme

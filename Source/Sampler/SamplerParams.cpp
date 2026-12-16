@@ -196,6 +196,11 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout(std::s
                                                              [](int v, int) { return v == 1 ? juce::String("Off") : juce::String(v) + " voices"; })));
     layout.add(floatParam(id::unisonDetune, "Unison Detune", { 0.0f, 100.0f, 0.1f }, 15.0f, [](float v) { return juce::String(v, 1) + " ct"; }));
     layout.add(floatParam(id::unisonSpread, "Unison Spread", { 0.0f, 1.0f }, 0.6f, percent(), parsePercent()));
+    // How the voices differ: Classic (evenly detuned, all starting together: a sweep at the
+    // start), Spread (each starting a little later into the sample: no sweep), Random
+    // (detune and start drawn anew for each note) and Octaves (stacked an octave apart)
+    layout.add(std::make_unique<juce::AudioParameterChoice>(juce::ParameterID { id::unisonMode, 1 }, "Unison Mode",
+                                                            juce::StringArray { "Classic", "Spread", "Random", "Octaves" }, 0));
 
     // Filters
     layout.add(std::make_unique<juce::AudioParameterChoice>(juce::ParameterID { id::routing, 1 }, "Filter Routing",

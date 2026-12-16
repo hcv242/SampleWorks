@@ -57,6 +57,7 @@ SamplerEditor::SamplerEditor(SamplerProcessor& p)
       m_unisonVoices(p.getParameters(), id::unisonVoices, "Voices"),
       m_unisonDetune(p.getParameters(), id::unisonDetune, "Detune"),
       m_unisonSpread(p.getParameters(), id::unisonSpread, "Spread"),
+      m_unisonMode(p.getParameters(), id::unisonMode, juce::String()),
       m_wavePosition(p.getParameters(), id::wavePosition, "Position"),
       m_meter(p.outputPeak)
 {
@@ -375,7 +376,7 @@ SamplerEditor::SamplerEditor(SamplerProcessor& p)
                         "(no new attack), gliding by Glide; letting go goes back to the key still held.");
     m_mpe.setTooltip("MPE: notes on channels 2-16 bend by themselves (per-note pitch, e.g. Ableton Live's MPE envelopes; "
                      "turn on Enable MPE Mode in the device's menu in Live). Channel 1 bends every note.");
-    for (juce::Component* c : std::initializer_list<juce::Component*> { &m_stretchMode, &m_unisonVoices, &m_unisonDetune, &m_unisonSpread, &m_wavePosition })
+    for (juce::Component* c : std::initializer_list<juce::Component*> { &m_stretchMode, &m_unisonVoices, &m_unisonDetune, &m_unisonSpread, &m_unisonMode, &m_wavePosition })
         addAndMakeVisible(c);
 
     addAndMakeVisible(m_meter);
@@ -492,11 +493,15 @@ void SamplerEditor::paintCanvas(juce::Graphics& g)
     g.drawFittedText("Bend", m_bendLabel, juce::Justification::centred, 1, 0.7f);
     SamplerLook::drawSection(g, m_unisonArea.toFloat(), "Unison");
     SamplerLook::drawSection(g, m_stretchArea.toFloat(), "Time Stretch");
-    // Under the file arrows: what they step through
-    g.setFont(SamplerLook::valueFont(11.0f));
-    g.setColour(engraved);
-    g.drawText("File", m_prevFile.getBounds().getUnion(m_nextFile.getBounds()).translated(0, m_prevFile.getHeight() + 2).withHeight(14),
-               juce::Justification::centred, false);
+    // Left of the file arrows: the file they step from
+    if (m_program != nullptr && m_program->sourceFile.isNotEmpty())
+    {
+        g.setFont(SamplerLook::valueFont(11.0f));
+        g.setColour(engraved);
+        g.drawFittedText(juce::File(m_program->sourceFile).getFileName(),
+                         m_sampleArea.withHeight(22).withLeft(m_sampleArea.getX() + 90).withRight(m_prevFile.getX() - 8),
+                         juce::Justification::centredRight, 1, 0.9f);
+    }
     if (m_keysButton.getToggleState())
         SamplerLook::drawSection(g, m_keysArea.toFloat(), "Keyzones");
     SamplerLook::drawGrain(g, m_canvas.getLocalBounds());
@@ -633,11 +638,12 @@ void SamplerEditor::layout(juce::Rectangle<int> bounds)
     // The sample view, and at its right the wavetable position (one knob column)
     m_wavePosition.setBounds(juce::Rectangle<int>(colX(9), rowA.getY() + header + 6, colW, ParamKnob::cellHeight));
     m_wave.setBounds(m_sampleArea.withTrimmedTop(header).withRight(colX(9)).reduced(8, 8));
-    // ...and under it, the file before / after the loaded one in its folder
+    // In the sample's title strip, at the right: the file before / after the loaded one in its folder
     {
-        auto arrows = juce::Rectangle<int>(colX(9), rowA.getY() + header + 6 + ParamKnob::cellHeight + 6, colW, buttonH).reduced(10, 0);
-        m_prevFile.setBounds(arrows.removeFromLeft(arrows.getWidth() / 2 - 2));
-        m_nextFile.setBounds(arrows.withTrimmedLeft(2));
+        auto head = m_sampleArea.withHeight(header).withTrimmedRight(6).reduced(0, 3);
+        m_nextFile.setBounds(head.removeFromRight(24));
+        head.removeFromRight(3);
+        m_prevFile.setBounds(head.removeFromRight(24));
     }
     {
         auto z = m_zoneArea.withTrimmedTop(header).reduced(10, 8);
@@ -762,6 +768,9 @@ void SamplerEditor::layout(juce::Rectangle<int> bounds)
     m_unisonVoices.setBounds(cell(rowD, 10));
     m_unisonDetune.setBounds(cell(rowD, 11));
     m_unisonSpread.setBounds(cell(rowD, 12));
+    m_unisonMode.setBounds(m_unisonArea.withHeight(header).withTrimmedRight(4).removeFromRight(104).withSizeKeepingCentre(104, 20));
+    m_unisonMode.box().setTooltip("Classic: the voices start together (a sweep at the start). Spread: each starts a little later, no sweep. "
+                            "Random: detune and start new for each note. Octaves: stacked an octave apart.");
     // Time stretch: which zones, speed, sync to the host's tempo
     m_stretchArea = span(rowD, 13, 3);
     m_stretchMode.setBounds(cell(rowD, 13).withSizeKeepingCentre(colW - 8, choiceH));
@@ -850,6 +859,7 @@ void SamplerEditor::timerCallback()
     const bool unison = state.getRawParameterValue(id::unisonVoices)->load() > 1.5f;
     m_unisonDetune.setEnabled(unison);
     m_unisonSpread.setEnabled(unison);
+    m_unisonMode.setEnabled(unison);
 
     // LFO rate or length, as synced
     {
