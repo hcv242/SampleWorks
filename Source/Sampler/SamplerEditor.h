@@ -73,6 +73,7 @@ private:
     // Sample and zone
     WaveView m_wave;
     juce::TextButton m_prevZone { juce::String::fromUTF8("\xe2\x97\x80") }, m_nextZone { juce::String::fromUTF8("\xe2\x96\xb6") };
+    juce::TextButton m_prevFile { juce::String::fromUTF8("\xe2\x80\xb9") }, m_nextFile { juce::String::fromUTF8("\xe2\x80\xba") };   // the file before / after the loaded one
     juce::TextButton m_findLoop { "Auto Loop" }, m_deleteZone { "Delete" }, m_cutLoop { "Cut" }, m_resetLoop { "Reset" }, m_seam { "Seam" };
     std::vector<std::unique_ptr<ValueField>> m_fields;
     ValueField *m_root = nullptr, *m_tune = nullptr, *m_keyLow = nullptr, *m_keyHigh = nullptr, *m_velLow = nullptr,
@@ -148,6 +149,7 @@ private:
     void selectProgram(int slot);
     void loadFiles(const juce::StringArray& files, int key);
     void chooseFiles(bool add);
+    void stepFile(int direction);
     const Zone* selectedZone() const;
     void editZone(const std::function<void(Zone&)>& change);
     void findLoop();

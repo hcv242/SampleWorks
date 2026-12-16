@@ -237,6 +237,7 @@ void SamplerProcessor::loadFile(const juce::File& file, int slot, std::function<
     {
         auto program = std::make_shared<Program>();
         auto result = loadProgram(file, *program, [this](double p) { m_loadProgress = (float) p; });
+        program->sourceFile = file.getFullPathName();
         juce::MessageManager::callAsync([this, alive = m_alive, program, slot, result, done]
         {
             if (! *alive)
@@ -259,6 +260,8 @@ void SamplerProcessor::addFiles(const juce::Array<juce::File>& files, int slot, 
         auto program = existing != nullptr ? std::make_shared<Program>(*existing) : std::make_shared<Program>();
         if (program->name.isEmpty() && ! files.isEmpty())
             program->name = files[0].getFileNameWithoutExtension();
+        if (program->sourceFile.isEmpty() && ! files.isEmpty())
+            program->sourceFile = files[0].getFullPathName();
         auto result = addAudioFiles(files, *program);
         juce::MessageManager::callAsync([this, alive = m_alive, program, slot, result, done]
         {

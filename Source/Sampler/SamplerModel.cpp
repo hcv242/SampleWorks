@@ -73,6 +73,34 @@ bool canLoad(const juce::File& file)
     return loadableExtensions().contains(file.getFileExtension().substring(1), true);
 }
 
+bool isAudioFile(const juce::File& file)
+{
+    static const juce::StringArray audio { "wav", "wave", "bwf", "aif", "aiff", "aifc", "flac", "ogg", "mp3", "caf", "m4a", "w64", "rf64" };
+    return audio.contains(file.getFileExtension().substring(1), true);
+}
+
+juce::File siblingFile(const juce::File& file, int direction)
+{
+    const bool audio = isAudioFile(file);
+    juce::Array<juce::File> files;
+    for (const auto& entry : juce::RangedDirectoryIterator(file.getParentDirectory(), false, "*", juce::File::findFiles))
+    {
+        const auto& f = entry.getFile();
+        if (! entry.isHidden() && canLoad(f) && isAudioFile(f) == audio)
+            files.add(f);
+    }
+    if (! files.contains(file))
+        files.add(file);   // moved or deleted: step from where it was
+    if (files.size() < 2)
+        return {};
+    std::sort(files.begin(), files.end(), [](const juce::File& a, const juce::File& b)
+    {
+        return a.getFileName().compareNatural(b.getFileName()) < 0;
+    });
+    const int index = files.indexOf(file);
+    return files[(index + (direction < 0 ? -1 : 1) + files.size()) % files.size()];
+}
+
 namespace
 {
     std::shared_ptr<SampleData> toSampleData(ins::ExtractedSample& s)
@@ -317,6 +345,7 @@ juce::ValueTree toValueTree(const Program& program)
 {
     juce::ValueTree tree("Program");
     tree.setProperty("name", program.name, nullptr);
+    tree.setProperty("source", program.sourceFile, nullptr);
     std::map<const SampleData*, int> indexes;
     juce::ValueTree samples("Samples");
     for (auto& z : program.zones)
@@ -381,6 +410,7 @@ std::shared_ptr<Program> fromValueTree(const juce::ValueTree& tree)
         return nullptr;
     auto program = std::make_shared<Program>();
     program->name = tree["name"].toString();
+    program->sourceFile = tree["source"].toString();
     std::vector<std::shared_ptr<SampleData>> samples;
     for (auto s : tree.getChildWithName("Samples"))
     {

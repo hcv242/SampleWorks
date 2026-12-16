@@ -80,6 +80,7 @@ struct Zone
 struct Program
 {
     juce::String name;
+    juce::String sourceFile;   // the file it was loaded from (an instrument, or its first sample): where the file arrows step from
     std::vector<Zone> zones;
     int roundRobinLength() const;
 };
@@ -93,6 +94,12 @@ struct Bank
 /** Every file the sampler opens: SampleWorks' instrument formats and audio files. */
 juce::StringArray loadableExtensions();
 bool canLoad(const juce::File& file);
+/** An audio file (a sample), not an instrument. */
+bool isAudioFile(const juce::File& file);
+/** The file before or after (direction -1 or 1) this one in its folder, of the
+    same kind (samples step through samples, instruments through instruments),
+    in name order, wrapping around. None when it is the only one. */
+juce::File siblingFile(const juce::File& file, int direction);
 
 /** Reads an instrument (any format SampleWorks reads) or an audio file. */
 juce::Result loadProgram(const juce::File& file, Program& program,

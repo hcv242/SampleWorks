@@ -97,6 +97,13 @@ SamplerEditor::SamplerEditor(SamplerProcessor& p)
                 heads.emplace_back(zone, h.position.load());
         return heads;
     };
+    for (auto* b : { &m_prevFile, &m_nextFile })
+    {
+        addAndMakeVisible(*b);
+        b->onClick = [this, b] { stepFile(b == &m_prevFile ? -1 : 1); };
+    }
+    m_prevFile.setTooltip("Load the previous sample or instrument in the loaded file's folder");
+    m_nextFile.setTooltip("Load the next sample or instrument in the loaded file's folder");
     for (auto* b : { &m_prevZone, &m_nextZone, &m_findLoop, &m_deleteZone, &m_cutLoop, &m_resetLoop, &m_seam })
         addAndMakeVisible(*b);
     m_findLoop.setTooltip("Find the best loop around the current one (or in the second half of the sample). Press again for the next one");
@@ -481,6 +488,11 @@ void SamplerEditor::paintCanvas(juce::Graphics& g)
     g.drawFittedText("Bend", m_bendLabel, juce::Justification::centred, 1, 0.7f);
     SamplerLook::drawSection(g, m_unisonArea.toFloat(), "Unison");
     SamplerLook::drawSection(g, m_stretchArea.toFloat(), "Time Stretch");
+    // Under the file arrows: what they step through
+    g.setFont(SamplerLook::valueFont(11.0f));
+    g.setColour(engraved);
+    g.drawText("File", m_prevFile.getBounds().getUnion(m_nextFile.getBounds()).translated(0, m_prevFile.getHeight() + 2).withHeight(14),
+               juce::Justification::centred, false);
     if (m_keysButton.getToggleState())
         SamplerLook::drawSection(g, m_keysArea.toFloat(), "Keyzones");
     SamplerLook::drawGrain(g, m_canvas.getLocalBounds());
@@ -617,6 +629,12 @@ void SamplerEditor::layout(juce::Rectangle<int> bounds)
     // The sample view, and at its right the wavetable position (one knob column)
     m_wavePosition.setBounds(juce::Rectangle<int>(colX(9), rowA.getY() + header + 6, colW, ParamKnob::cellHeight));
     m_wave.setBounds(m_sampleArea.withTrimmedTop(header).withRight(colX(9)).reduced(8, 8));
+    // ...and under it, the file before / after the loaded one in its folder
+    {
+        auto arrows = juce::Rectangle<int>(colX(9), rowA.getY() + header + 6 + ParamKnob::cellHeight + 6, colW, buttonH).reduced(10, 0);
+        m_prevFile.setBounds(arrows.removeFromLeft(arrows.getWidth() / 2 - 2));
+        m_nextFile.setBounds(arrows.withTrimmedLeft(2));
+    }
     {
         auto z = m_zoneArea.withTrimmedTop(header).reduced(10, 8);
         auto buttons = z.removeFromBottom(buttonH);
@@ -848,6 +866,9 @@ void SamplerEditor::refresh()
     m_programButton.setButtonText(juce::String(currentSlot() + 1).paddedLeft('0', 3) + juce::String::fromUTF8("  \xc2\xb7  ") + name);
     m_zoneMap.setProgram(m_program, m_selectedZone);
     m_wave.setZone(selectedZone(), m_selectedZone);
+    const bool fromFile = m_program != nullptr && m_program->sourceFile.isNotEmpty();
+    m_prevFile.setEnabled(fromFile);
+    m_nextFile.setEnabled(fromFile);
     refreshZoneFields();
     repaint();
 }
@@ -1004,6 +1025,26 @@ void SamplerEditor::showProgramMenu()
                        });
 }
 
+void SamplerEditor::stepFile(int direction)
+{
+    // Replaces the program with the next (or previous) sample or instrument
+    // beside the one it was loaded from
+    if (m_program == nullptr || m_program->sourceFile.isEmpty() || m_processor.isLoading())
+        return;
+    const auto next = siblingFile(juce::File(m_program->sourceFile), direction);
+    if (next == juce::File())
+    {
+        setMessage("No other file like it in this folder");
+        return;
+    }
+    m_selectedZone = 0;
+    m_processor.loadFile(next, currentSlot(), [this, name = next.getFileName()](juce::Result r)
+    {
+        setMessage(r.wasOk() ? "LOADED " + name.toUpperCase() : r.getErrorMessage());
+        refresh();
+    });
+}
+
 void SamplerEditor::chooseFiles(bool add)
 {
     juce::StringArray patterns;
@@ -1042,9 +1083,7 @@ void SamplerEditor::loadFiles(const juce::StringArray& files, int key)
         const juce::File file(path);
         if (! canLoad(file))
             continue;
-        const auto ext = file.getFileExtension().substring(1).toLowerCase();
-        const bool isAudio = juce::StringArray { "wav", "wave", "bwf", "aif", "aiff", "aifc", "flac", "ogg", "mp3", "caf", "m4a", "w64", "rf64" }.contains(ext);
-        if (! isAudio)
+        if (! isAudioFile(file))
         {
             m_selectedZone = 0;
             m_processor.loadFile(file, currentSlot(), [this, name = file.getFileName()](juce::Result r)
