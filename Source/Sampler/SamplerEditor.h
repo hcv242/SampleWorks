@@ -50,8 +50,16 @@ private:
         void paint(juce::Graphics& g) override { if (onPaint) onPaint(g); }
     };
 
+    // The name at the top left: click it for the colour schemes
+    struct BrandMark : juce::Button
+    {
+        BrandMark() : juce::Button("Sampler") {}
+        void paintButton(juce::Graphics&, bool highlighted, bool down) override;
+    };
+
     SamplerProcessor& m_processor;
     Canvas m_canvas;
+    BrandMark m_brand;
     SamplerLook m_look;
     int m_selectedZone = 0;
     std::shared_ptr<const Program> m_program;
@@ -124,6 +132,8 @@ private:
     void paintCanvas(juce::Graphics&);
     void layout(juce::Rectangle<int> bounds);
     void setKeysShown(bool shown);
+    void showThemeMenu();
+    void setTheme(palette::Theme);
     void applySizeLimits();
     int logicalHeight() const;
     float m_scale = 1.0f;

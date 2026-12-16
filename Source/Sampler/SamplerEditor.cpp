@@ -72,6 +72,10 @@ SamplerEditor::SamplerEditor(SamplerProcessor& p)
     m_export.onClick = [this] { exportProgram(); };
     m_export.setTooltip("Export this program as an instrument (SFZ, SoundFont, Ableton, Bitwig, DecentSampler, ...)");
     m_addSamples.onClick = [this] { chooseFiles(true); };
+    addAndMakeVisible(m_brand);
+    m_brand.setTooltip("Colour scheme");
+    m_brand.setMouseCursor(juce::MouseCursor::PointingHandCursor);
+    m_brand.onClick = [this] { showThemeMenu(); };
     m_keysButton.setClickingTogglesState(true);
     m_keysButton.setTooltip("Show or hide the keyzones: the zone map and the keyboard");
     m_keysButton.onClick = [this] { setKeysShown(m_keysButton.getToggleState()); };
@@ -446,18 +450,6 @@ void SamplerEditor::paintCanvas(juce::Graphics& g)
 {
     g.fillAll(chassis);
 
-    // Name
-    {
-        auto mark = m_barArea.withWidth(260).toFloat().withTrimmedLeft(2.0f);
-        g.setFont(juce::Font(juce::FontOptions(15.0f, juce::Font::bold)).withExtraKerningFactor(0.18f));
-        g.setColour(silk);
-        const float textW = juce::GlyphArrangement::getStringWidth(g.getCurrentFont(), "SAMPLER");
-        g.drawText("SAMPLER", mark, juce::Justification::centredLeft, false);
-        g.setFont(SamplerLook::valueFont(11.5f));
-        g.setColour(engraved);
-        g.drawText("SampleWorks", mark.withTrimmedLeft(textW + 10.0f), juce::Justification::centredLeft, false);
-    }
-
     // The program box (its arrows and name are buttons over it)
     SamplerLook::drawField(g, m_programPill.toFloat());
     g.setColour(panelEdge);
@@ -491,6 +483,45 @@ void SamplerEditor::paintCanvas(juce::Graphics& g)
     SamplerLook::drawSection(g, m_stretchArea.toFloat(), "Time Stretch");
     if (m_keysButton.getToggleState())
         SamplerLook::drawSection(g, m_keysArea.toFloat(), "Keyzones");
+    SamplerLook::drawGrain(g, m_canvas.getLocalBounds());
+}
+
+void SamplerEditor::BrandMark::paintButton(juce::Graphics& g, bool highlighted, bool)
+{
+    // SAMPLER in spaced capitals, then SampleWorks (brighter while the mouse is over it)
+    auto mark = getLocalBounds().toFloat().withTrimmedLeft(2.0f);
+    g.setFont(juce::Font(juce::FontOptions(15.0f, juce::Font::bold)).withExtraKerningFactor(0.18f));
+    g.setColour(brand);
+    const float textW = juce::GlyphArrangement::getStringWidth(g.getCurrentFont(), "SAMPLER");
+    g.drawText("SAMPLER", mark, juce::Justification::centredLeft, false);
+    g.setFont(SamplerLook::valueFont(11.5f));
+    g.setColour(highlighted ? silk : engraved);
+    g.drawText("SampleWorks", mark.withTrimmedLeft(textW + 10.0f), juce::Justification::centredLeft, false);
+}
+
+void SamplerEditor::showThemeMenu()
+{
+    juce::PopupMenu menu;
+    menu.addSectionHeader("Colour Scheme");
+    for (int t = 0; t < palette::numThemes; ++t)
+        menu.addItem(t + 1, palette::themeName((palette::Theme) t), true, palette::theme == (palette::Theme) t);
+    menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&m_brand),
+                       [safe = juce::Component::SafePointer<SamplerEditor>(this)](int result)
+                       {
+                           if (safe != nullptr && result > 0)
+                               safe->setTheme((palette::Theme) (result - 1));
+                       });
+}
+
+void SamplerEditor::setTheme(palette::Theme t)
+{
+    // For every Sampler on this computer from now on (the ones open now change when redrawn)
+    palette::setTheme(t);
+    palette::saveTheme(t);
+    m_look.applyTheme();
+    applyAccents();
+    sendLookAndFeelChange();
+    repaint();
 }
 
 void SamplerEditor::applyAccents()
@@ -557,7 +588,8 @@ void SamplerEditor::layout(juce::Rectangle<int> bounds)
     auto rowD = r.removeFromTop(knobRowH);
     m_keysArea = keysShown ? r : juce::Rectangle<int>();
 
-    // Top bar: program box (arrows, name), the file buttons, status
+    // Top bar: the name, program box (arrows, name), the file buttons, status
+    m_brand.setBounds(m_barArea.withWidth(190).reduced(0, 8));
     {
         auto bar = m_barArea.reduced(0, 8).withX(colX(3)).withWidth(colW * 13);
         m_programPill = bar.removeFromLeft(colW * 5);

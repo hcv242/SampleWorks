@@ -26,13 +26,24 @@ namespace sampler
 
 namespace palette
 {
-    // The current theme's colours (set by setTheme; light by default)
-    inline juce::Colour chassis, panel, panelEdge, rule, engraved, silk, lcd, lcdEdge, field, track, shadow;
-    inline juce::Colour amber, amberDim, loop, marker, lavender, sky, butter;   // rose, sage, peach, lavender, slate, butter
-    inline bool dark = false;
+    /** The colour schemes: Graphite (a mid grey, muted colours) and Print
+        (charcoal, cream type, blue and vermilion, like a printed sleeve). */
+    enum class Theme { Graphite, Print };
+    inline constexpr int numThemes = 2;
+    juce::String themeName(Theme);
 
-    /** Sets the colours (one theme for now: a mid grey). */
-    void setTheme(bool darkTheme);
+    // The current theme's colours (set by setTheme)
+    inline juce::Colour chassis, panel, panelEdge, rule, engraved, silk, lcd, lcdEdge, field, track, shadow;
+    inline juce::Colour amber, amberDim, loop, marker, lavender, sky, butter;   // the accents
+    inline juce::Colour frame, title, brand, grain;   // section outlines, section titles, the name, the paper's grain (transparent: none)
+    inline juce::Colour knob, heavyKnob, whiteKey, blackKey;
+    inline bool dark = false;
+    inline Theme theme = Theme::Graphite;
+
+    void setTheme(Theme);
+    /** The scheme chosen last (kept for every Sampler on this computer). */
+    Theme savedTheme();
+    void saveTheme(Theme);
 }
 
 class SamplerLook : public juce::LookAndFeel_V4
@@ -41,6 +52,8 @@ public:
     SamplerLook();
     /** Re-reads the palette (after palette::setTheme). */
     void applyTheme();
+    /** Paper grain over an area (Print), nothing for a theme without grain. */
+    static void drawGrain(juce::Graphics& g, juce::Rectangle<int> area);
     /** A dark, heavy knob (like a main control). */
     static void setHeavy(juce::Component& c) { c.getProperties().set("heavy", true); }
 

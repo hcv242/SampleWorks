@@ -20,10 +20,32 @@ namespace sampler
 
 using namespace palette;
 
-void palette::setTheme(bool)
+juce::String palette::themeName(Theme t)
 {
-    // One theme for now: a mid grey (neither white nor black), muted colours
+    return t == Theme::Print ? "Print" : "Graphite";
+}
+
+void palette::setTheme(Theme t)
+{
+    theme = t;
     dark = true;
+    if (t == Theme::Print)
+    {
+        // Charcoal paper, cream type and lines, a clear blue and a vermilion
+        chassis = juce::Colour(0xff232322); panel = juce::Colour(0xff2c2c2a); panelEdge = juce::Colour(0xff1a1a19);
+        rule = juce::Colour(0xff3a3a37); engraved = juce::Colour(0xffa29e94); silk = juce::Colour(0xffece8de);
+        lcd = juce::Colour(0xff222221); lcdEdge = juce::Colour(0xff181817); field = juce::Colour(0xff252524);
+        track = juce::Colour(0xff1e1e1d); shadow = juce::Colour(0xff0c0c0b);
+        amber = juce::Colour(0xffd9573b); amberDim = juce::Colour(0xff5c2d23); loop = juce::Colour(0xff5c9fd3);
+        marker = juce::Colour(0xffe07b58); lavender = juce::Colour(0xffe2dccd); sky = juce::Colour(0xff8db8d9);
+        butter = juce::Colour(0xffe3c46c);
+        frame = juce::Colour(0xffd9d4c8).withAlpha(0.22f); title = loop; brand = loop;
+        grain = juce::Colour(0xffece8de).withAlpha(0.035f);
+        knob = juce::Colour(0xff353533); heavyKnob = juce::Colour(0xff454542);
+        whiteKey = juce::Colour(0xffe4dfd3); blackKey = juce::Colour(0xff141413);
+        return;
+    }
+    // Graphite: a mid grey (neither white nor black), muted colours
     chassis = juce::Colour(0xff3b3e44); panel = juce::Colour(0xff484b52); panelEdge = juce::Colour(0xff35383d);
     rule = juce::Colour(0xff50545b); engraved = juce::Colour(0xffa6aab2); silk = juce::Colour(0xffe9e9eb);
     lcd = juce::Colour(0xff33363b); lcdEdge = juce::Colour(0xff2b2d32); field = juce::Colour(0xff3c3f45);
@@ -31,13 +53,67 @@ void palette::setTheme(bool)
     amber = juce::Colour(0xffe2ad5e); amberDim = juce::Colour(0xff655642); loop = juce::Colour(0xff62b7a5);
     marker = juce::Colour(0xffdd876b); lavender = juce::Colour(0xff8eaadc); sky = juce::Colour(0xff9fb4c9);
     butter = juce::Colour(0xffd6c172);
+    frame = panelEdge; title = engraved; brand = silk; grain = juce::Colours::transparentBlack;
+    knob = juce::Colour(0xff3c3e45).interpolatedWith(juce::Colour(0xff2f3136), 0.5f);
+    heavyKnob = juce::Colour(0xff55555e).interpolatedWith(juce::Colour(0xff2c2c32), 0.5f);
+    whiteKey = juce::Colour(0xffcfcfd6); blackKey = juce::Colour(0xff17171a);
+}
+
+namespace
+{
+    std::unique_ptr<juce::PropertiesFile> openSettings()
+    {
+        juce::PropertiesFile::Options o;
+        o.applicationName = "Sampler";
+        o.folderName = "SampleWorks";
+        o.filenameSuffix = "settings";
+        o.osxLibrarySubFolder = "Application Support";
+        return std::make_unique<juce::PropertiesFile>(o);
+    }
+}
+
+palette::Theme palette::savedTheme()
+{
+    return openSettings()->getValue("theme") == "Print" ? Theme::Print : Theme::Graphite;
+}
+
+void palette::saveTheme(Theme t)
+{
+    auto settings = openSettings();
+    settings->setValue("theme", themeName(t));
+    settings->saveIfNeeded();
 }
 
 SamplerLook::SamplerLook()
 {
-    static const bool themeLoaded = [] { palette::setTheme(true); return true; }();
+    static const bool themeLoaded = [] { palette::setTheme(palette::savedTheme()); return true; }();
     juce::ignoreUnused(themeLoaded);
     applyTheme();
+}
+
+void SamplerLook::drawGrain(juce::Graphics& g, juce::Rectangle<int> area)
+{
+    if (grain.isTransparent())
+        return;
+    // A tile of fixed noise (a few pale specks), repeated
+    static const juce::Image tile = []
+    {
+        juce::Image im(juce::Image::ARGB, 160, 160, true);
+        juce::Random random(0x5eed);
+        for (int y = 0; y < im.getHeight(); ++y)
+            for (int x = 0; x < im.getWidth(); ++x)
+            {
+                const float n = random.nextFloat();
+                if (n > 0.55f)
+                    im.setPixelAt(x, y, juce::Colours::white.withAlpha((n - 0.55f) / 0.45f));
+            }
+        return im;
+    }();
+    g.saveState();
+    g.reduceClipRegion(area);
+    g.setTiledImageFill(tile, 0, 0, grain.getFloatAlpha());
+    g.fillRect(area);
+    g.restoreState();
 }
 
 void SamplerLook::applyTheme()
@@ -64,8 +140,8 @@ void SamplerLook::applyTheme()
     setColour(juce::MidiKeyboardComponent::keyDownOverlayColourId, amber.withAlpha(0.85f));
     setColour(juce::MidiKeyboardComponent::mouseOverKeyOverlayColourId, amber.withAlpha(0.3f));
     setColour(juce::MidiKeyboardComponent::keySeparatorLineColourId, panelEdge);
-    setColour(juce::MidiKeyboardComponent::whiteNoteColourId, dark ? juce::Colour(0xffcfcfd6) : field);
-    setColour(juce::MidiKeyboardComponent::blackNoteColourId, dark ? juce::Colour(0xff17171a) : juce::Colour(0xff5d5d66));
+    setColour(juce::MidiKeyboardComponent::whiteNoteColourId, whiteKey);
+    setColour(juce::MidiKeyboardComponent::blackNoteColourId, blackKey);
     setColour(juce::MidiKeyboardComponent::shadowColourId, shadow.withAlpha(0.2f));
     setColour(juce::MidiKeyboardComponent::textLabelColourId, engraved);
 }
@@ -136,10 +212,10 @@ void SamplerLook::drawSection(juce::Graphics& g, juce::Rectangle<float> area, co
         g.setColour(panelEdge);
         g.fillRect(header.withY(header.getBottom() - 1.0f).withHeight(1.0f));
         g.setFont(juce::Font(juce::FontOptions(11.0f, juce::Font::bold)).withExtraKerningFactor(0.1f));
-        g.setColour(engraved);
+        g.setColour(palette::title);
         g.drawText(title.toUpperCase(), header.reduced(10.0f, 0.0f), juce::Justification::centredLeft, false);
     }
-    g.setColour(panelEdge);
+    g.setColour(frame);
     g.drawRect(area, 1.0f);
 }
 
@@ -157,16 +233,7 @@ void SamplerLook::drawRotarySlider(juce::Graphics& g, int x, int y, int width, i
     const float cap = size * 0.5f;   // the whole dial (no ring around it): the cap and its pointer show the value
     const auto capArea = juce::Rectangle<float>(cap * 2.0f, cap * 2.0f).withCentre(centre);
     juce::Colour top, bottom;
-    if (heavy)
-    {
-        top = dark ? juce::Colour(0xff55555e) : juce::Colour(0xff5b565a);
-        bottom = dark ? juce::Colour(0xff2c2c32) : juce::Colour(0xff3e3a3e);
-    }
-    else
-    {
-        top = dark ? juce::Colour(0xff3c3e45) : juce::Colours::white;      // a bit darker than the panel
-        bottom = dark ? juce::Colour(0xff2f3136) : juce::Colour(0xffe6e6ea);
-    }
+    top = bottom = heavy ? heavyKnob : knob;   // a bit darker than the panel (the heavy ones lighter)
     if (! enabled)
     {
         top = top.interpolatedWith(panel, 0.5f);
