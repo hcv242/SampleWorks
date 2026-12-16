@@ -307,6 +307,26 @@ void SamplerEngine::allNotesOff()
             v->pitchEnv.noteOff();
         }
     m_keysDown.fill(false);
+    m_heldCount = 0;
+}
+
+void SamplerEngine::pressKey(int note)
+{
+    releaseKey(note);
+    if (m_heldCount < (int) m_held.size())
+        m_held[(size_t) m_heldCount++] = note;
+}
+
+void SamplerEngine::releaseKey(int note)
+{
+    for (int i = 0; i < m_heldCount; ++i)
+        if (m_held[(size_t) i] == note)
+        {
+            for (int j = i + 1; j < m_heldCount; ++j)
+                m_held[(size_t) (j - 1)] = m_held[(size_t) j];
+            --m_heldCount;
+            return;
+        }
 }
 
 void SamplerEngine::handleMidi(const juce::MidiMessage& m, const EngineParams& params)
@@ -316,7 +336,7 @@ void SamplerEngine::handleMidi(const juce::MidiMessage& m, const EngineParams& p
     if (m.isNoteOn())
         noteOn(m.getNoteNumber(), m.getFloatVelocity(), params, channel);
     else if (m.isNoteOff())
-        noteOff(m.getNoteNumber(), channel, params.mpe);
+        noteOff(m.getNoteNumber(), channel, params);
     else if (m.isPitchWheel())
     {
         const float bend = juce::jlimit(-1.0f, 1.0f, (float) (m.getPitchWheelValue() - 8192) / 8192.0f);
@@ -365,6 +385,34 @@ void SamplerEngine::noteOn(int note, float velocity, const EngineParams& params,
     if (program == nullptr || program->zones.empty())
         return;
     m_keysDown[(size_t) note] = true;
+    pressKey(note);
+
+    if (params.legato)
+    {
+        // Another key held: the sounding note moves to this one (no new attack, the
+        // sample carries on), gliding by Glide
+        bool joined = false;
+        if (m_heldCount > 1)
+            for (auto& v : m_voices)
+                if (v->active && ! v->released && v->stealSamples == 0)
+                {
+                    v->note = note;
+                    v->channel = channel;
+                    v->targetPitch = (float) note;
+                    if (params.glide <= 0.0005f)
+                        v->pitch = (float) note;
+                    joined = true;
+                }
+        if (joined)
+        {
+            m_lastNotePitch = (float) note;
+            return;
+        }
+        // Else a new note: one at a time, so whatever still sounds fades out
+        for (auto& v : m_voices)
+            if (v->active && v->stealSamples == 0)
+                v->stealSamples = Voice::kStealLength;
+    }
     const int velocity127 = juce::jlimit(1, 127, juce::roundToInt(velocity * 127.0f));
     const int rrLength = program->roundRobinLength();
     const int rrPosition = rrLength > 0 ? (m_roundRobin % rrLength) + 1 : 0;
@@ -477,9 +525,29 @@ void SamplerEngine::noteOn(int note, float velocity, const EngineParams& params,
     }
 }
 
-void SamplerEngine::noteOff(int note, int channel, bool mpe)
+void SamplerEngine::noteOff(int note, int channel, const EngineParams& params)
 {
+    const bool mpe = params.mpe;
     m_keysDown[(size_t) note] = false;
+    releaseKey(note);
+    if (params.legato && m_heldCount > 0)
+    {
+        // Legato: back to the last key still held (if this note was the one sounding)
+        const int back = m_held[(size_t) (m_heldCount - 1)];
+        bool moved = false;
+        for (auto& v : m_voices)
+            if (v->active && v->note == note && ! v->released && v->stealSamples == 0)
+            {
+                v->note = back;
+                v->targetPitch = (float) back;
+                if (params.glide <= 0.0005f)
+                    v->pitch = (float) back;
+                moved = true;
+            }
+        if (moved)
+            m_lastNotePitch = (float) back;
+        return;
+    }
     for (auto& v : m_voices)
         if (v->active && v->note == note && ! v->released && (! mpe || v->channel == channel))
         {

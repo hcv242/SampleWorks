@@ -116,7 +116,7 @@ private:
 
     // Master
     std::vector<std::unique_ptr<ParamKnob>> m_master;
-    ParamToggle m_speedSync, m_mpe;
+    ParamToggle m_speedSync, m_mpe, m_legato;
     ParamField m_bendUp, m_bendDown;      // Play: the pitch wheel's range up and down
     juce::Rectangle<int> m_bendLabel;
     ParamChoice m_stretchMode;

@@ -941,7 +941,10 @@ void EnvelopeView::timerCallback()
 EnvelopeView::Layout EnvelopeView::layout() const
 {
     Layout l;
-    l.area = getLocalBounds().toFloat().reduced(8.0f, 8.0f).withTrimmedBottom(12.0f);
+    // The whole box (inside its edge); a wide one keeps a line under it for the curves' names
+    l.area = getLocalBounds().toFloat().reduced(3.0f);
+    if (getWidth() >= 240)
+        l.area = l.area.withTrimmedBottom(12.0f);
     // Segment widths grow with the square root of their times (readable from 1 ms to 20 s)
     auto width = [](float seconds) { return std::sqrt(juce::jmax(0.0f, seconds)) + 0.04f; };
     const float a = width(m_last[0]), d = width(m_last[1]), hold = 0.6f, rel = width(m_last[3]);
@@ -1114,7 +1117,7 @@ void LfoView::paint(juce::Graphics& g)
     const auto bounds = getLocalBounds().toFloat();
     SamplerLook::drawLcd(g, bounds);
     auto r = bounds.reduced(8.0f, 8.0f);
-    const auto meter = r.removeFromRight(10.0f);
+    const auto meter = r.removeFromRight(5.0f);
     r.removeFromRight(8.0f);
     const auto shape = (LfoShape) (int) m_shape->load();
     const float phase = m_phase->load() / 360.0f;
@@ -1162,10 +1165,10 @@ void LfoView::paint(juce::Graphics& g)
 
     // The live value
     g.setColour(track);
-    g.fillRoundedRectangle(meter, 4.0f);
+    g.fillRoundedRectangle(meter, 2.5f);
     const float h = meter.getHeight() * juce::jlimit(0.0f, 1.0f, m_current);
     g.setColour(accent);
-    g.fillRoundedRectangle(meter.withTop(meter.getBottom() - h), 4.0f);
+    g.fillRoundedRectangle(meter.withTop(meter.getBottom() - h), 2.5f);
 }
 
 //==============================================================================

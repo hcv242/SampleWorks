@@ -21,7 +21,7 @@ namespace sampler
 
 struct SamplerProcessor::Raw
 {
-    std::atomic<float> *drivePosition, *volume, *tune, *fine, *bendUp, *bendDown, *velocity, *glide, *polyphony, *speed, *speedSync, *routing, *balance, *stretchMode, *unisonVoices, *unisonDetune, *unisonSpread, *mpe, *wavePosition;
+    std::atomic<float> *drivePosition, *volume, *tune, *fine, *bendUp, *bendDown, *velocity, *glide, *polyphony, *speed, *speedSync, *routing, *balance, *stretchMode, *unisonVoices, *unisonDetune, *unisonSpread, *mpe, *legato, *wavePosition;
     struct F { std::atomic<float> *type, *cutoff, *resonance, *drive, *keyTrack, *envAmount, *shape; };
     std::array<F, 2> filters;
     struct E { std::atomic<float> *attack, *decay, *sustain, *release, *attackCurve, *decayCurve, *releaseCurve; };
@@ -47,7 +47,7 @@ SamplerProcessor::SamplerProcessor()
     r.volume = get(id::volume); r.tune = get(id::tune); r.fine = get(id::fine); r.bendUp = get(id::bendUp); r.bendDown = get(id::bendDown);
     r.velocity = get(id::velocity); r.glide = get(id::glide); r.polyphony = get(id::polyphony);
     r.speed = get(id::speed); r.speedSync = get(id::speedSync); r.stretchMode = get(id::stretchMode);
-    r.unisonVoices = get(id::unisonVoices); r.unisonDetune = get(id::unisonDetune); r.unisonSpread = get(id::unisonSpread); r.mpe = get(id::mpe); r.wavePosition = get(id::wavePosition);
+    r.unisonVoices = get(id::unisonVoices); r.unisonDetune = get(id::unisonDetune); r.unisonSpread = get(id::unisonSpread); r.mpe = get(id::mpe); r.legato = get(id::legato); r.wavePosition = get(id::wavePosition);
     r.drivePosition = get(id::drivePosition);
     r.routing = get(id::routing); r.balance = get(id::balance);
     for (int f = 0; f < 2; ++f)
@@ -104,6 +104,7 @@ void SamplerProcessor::readParameters(EngineParams& p) const
     p.unisonDetune = r.unisonDetune->load();
     p.unisonSpread = r.unisonSpread->load();
     p.mpe = r.mpe->load() > 0.5f;
+    p.legato = r.legato->load() > 0.5f;
     p.wavePosition = r.wavePosition->load();
     p.parallel = r.routing->load() > 0.5f;
     p.driveAfterAmp = r.drivePosition->load() > 0.5f; p.balance = r.balance->load();

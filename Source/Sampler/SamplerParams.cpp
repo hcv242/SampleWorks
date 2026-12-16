@@ -185,6 +185,11 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout(std::s
     // or as the controller sets with RPN 0); channel 1 bends every note (by Bend Up/Down)
     layout.add(std::make_unique<juce::AudioParameterBool>(juce::ParameterID { id::mpe, 1 }, "MPE", true));
 
+    // Legato: one note at a time; a note played while another is held carries on
+    // the sounding one (no new attack), gliding to it by Glide; letting go goes
+    // back to the key still held
+    layout.add(std::make_unique<juce::AudioParameterBool>(juce::ParameterID { id::legato, 1 }, "Legato", false));
+
     // Unison: each note played by several voices, detuned and spread across the stereo field
     layout.add(std::make_unique<juce::AudioParameterInt>(juce::ParameterID { id::unisonVoices, 1 }, "Unison Voices", 1, 8, 1,
                                                          juce::AudioParameterIntAttributes().withStringFromValueFunction(

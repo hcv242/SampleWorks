@@ -50,6 +50,7 @@ SamplerEditor::SamplerEditor(SamplerProcessor& p)
       m_positionAmount(p.getParameters(), id::pitchEnvPosition, "To Position", true),
       m_speedSync(p.getParameters(), id::speedSync, "Sync to Tempo"),
       m_mpe(p.getParameters(), id::mpe, "MPE"),
+      m_legato(p.getParameters(), id::legato, "Legato"),
       m_bendUp(p.getParameters(), id::bendUp, "Up"),
       m_bendDown(p.getParameters(), id::bendDown, "Down"),
       m_stretchMode(p.getParameters(), id::stretchMode, "Stretch"),
@@ -369,6 +370,9 @@ SamplerEditor::SamplerEditor(SamplerProcessor& p)
     for (auto& c : m_lfos)
         c.phase->setFullCircle();
     addAndMakeVisible(m_mpe);
+    addAndMakeVisible(m_legato);
+    m_legato.setTooltip("Legato: one note at a time. A note played while another is held carries on the sounding one "
+                        "(no new attack), gliding by Glide; letting go goes back to the key still held.");
     m_mpe.setTooltip("MPE: notes on channels 2-16 bend by themselves (per-note pitch, e.g. Ableton Live's MPE envelopes; "
                      "turn on Enable MPE Mode in the device's menu in Live). Channel 1 bends every note.");
     for (juce::Component* c : std::initializer_list<juce::Component*> { &m_stretchMode, &m_unisonVoices, &m_unisonDetune, &m_unisonSpread, &m_wavePosition })
@@ -735,7 +739,12 @@ void SamplerEditor::layout(juce::Rectangle<int> bounds)
     }
     // Play: volume, tune, fine, bend (up and down), velocity, glide, voices
     m_masterArea = span(rowD, 3, 7);
-    m_mpe.setBounds(m_masterArea.withHeight(header).withTrimmedRight(8).removeFromRight(70).reduced(0, 2));
+    {
+        auto head = m_masterArea.withHeight(header).withTrimmedRight(8);
+        m_mpe.setBounds(head.removeFromRight(70).reduced(0, 2));
+        head.removeFromRight(10);
+        m_legato.setBounds(head.removeFromRight(84).reduced(0, 2));
+    }
     for (size_t i = 0; i < 6; ++i)
         m_master[i]->setBounds(cell(rowD, 3 + (int) i + (i >= 3 ? 1 : 0)));
     {

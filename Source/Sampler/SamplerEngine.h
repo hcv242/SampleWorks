@@ -42,6 +42,7 @@ struct EngineParams
     bool stretchAll = false;        // every zone stretched (else the zones set to Stretch)
     float wavePosition = 0.0f;      // wavetable zones: 0..1 across the frames
     bool mpe = true;                // channels 2-16 bend their own notes
+    bool legato = false;            // one note at a time, joined: no new attack while a key is held
     int unisonVoices = 1;
     float unisonDetune = 15.0f;     // cents, between the outermost voices and the centre
     float unisonSpread = 0.6f;      // 0..1 of the stereo field
@@ -138,6 +139,10 @@ private:
     bool m_sustainPedal = false;
     float m_lastNotePitch = -1.0f;
     std::array<bool, 128> m_keysDown {};
+    std::array<int, 128> m_held {};             // the keys held, in the order they were pressed (legato goes back to the last)
+    int m_heldCount = 0;
+    void pressKey(int note);
+    void releaseKey(int note);
 
     struct LfoState { double phase = 0.0; float value = 0.0f, held = 0.0f, from = 0.0f, to = 0.0f; };
     std::array<LfoState, kNumLfos> m_lfos;
@@ -147,7 +152,7 @@ private:
 
     void handleMidi(const juce::MidiMessage& m, const EngineParams& params);
     void noteOn(int note, float velocity, const EngineParams& params, int channel = 1);
-    void noteOff(int note, int channel = 1, bool mpe = false);
+    void noteOff(int note, int channel, const EngineParams& params);
     void advanceLfos(int numSamples, const EngineParams& params, const Transport& transport, double blockPpq);
     void renderVoices(juce::AudioBuffer<float>& buffer, int start, int numSamples,
                       const EngineParams& params, const Transport& transport);
