@@ -58,6 +58,12 @@ SamplerEditor::SamplerEditor(SamplerProcessor& p)
       m_unisonDetune(p.getParameters(), id::unisonDetune, "Detune"),
       m_unisonSpread(p.getParameters(), id::unisonSpread, "Spread"),
       m_unisonMode(p.getParameters(), id::unisonMode, juce::String()),
+      m_fmView(p.getParameters()),
+      m_fmRatio(p.getParameters(), id::fmRatio, "Ratio"),
+      m_fmFine(p.getParameters(), id::fmFine, "Fine", true),
+      m_fmAmount(p.getParameters(), id::fmAmount, "Amount"),
+      m_fmFeedback(p.getParameters(), id::fmFeedback, "Feedback"),
+      m_fmEnv(p.getParameters(), id::fmEnv, "Envelope"),
       m_wavePosition(p.getParameters(), id::wavePosition, "Position"),
       m_meter(p.outputPeak)
 {
@@ -314,7 +320,10 @@ SamplerEditor::SamplerEditor(SamplerProcessor& p)
     addAndMakeVisible(m_balance);
 
     // Modulation
-    const char* tabNames[] = { "Amp", "Filter", "Pitch", "LFO 1", "LFO 2", "LFO 3" };
+    const char* tabNames[] = { "Amp", "Filter", "Pitch", "LFO 1", "LFO 2", "LFO 3", "FM" };
+    for (juce::Component* c : std::initializer_list<juce::Component*> { &m_fmView, &m_fmRatio, &m_fmFine, &m_fmAmount, &m_fmFeedback, &m_fmEnv })
+        addChildComponent(c);
+    m_fmEnv.box().setTooltip("The envelope that shapes the FM depth over each note (None: the Amount as it is)");
     for (int t = 0; t < (int) m_tabs.size(); ++t)
     {
         m_tabs[(size_t) t].setButtonText(tabNames[t]);
@@ -557,7 +566,9 @@ void SamplerEditor::applyAccents()
     SamplerLook::setAccent(m_pitchAmount, lavender);
     SamplerLook::setAccent(m_positionAmount, lavender);
     for (int t = 0; t < (int) m_tabs.size(); ++t)
-        SamplerLook::setAccent(m_tabs[(size_t) t], t < 3 ? lavender : loop);
+        SamplerLook::setAccent(m_tabs[(size_t) t], t < 3 ? lavender : t == FmTab ? amber : loop);
+    for (juce::Component* c : std::initializer_list<juce::Component*> { &m_fmView, &m_fmRatio, &m_fmFine, &m_fmAmount, &m_fmFeedback, &m_fmEnv })
+        SamplerLook::setAccent(*c, amber);
     for (auto& c : m_lfos)
         for (juce::Component* comp : std::initializer_list<juce::Component*> { c.view.get(), c.shape.get(), c.dest.get(), c.division.get(), c.rate.get(),
                                                                               c.phase.get(), c.amount.get(), c.sync.get(), c.songPos.get(), c.retrigger.get() })
@@ -704,12 +715,19 @@ void SamplerEditor::layout(juce::Rectangle<int> bounds)
     m_lfoArea = span(rowC, 8, 8);
     {
         auto head = m_lfoArea.withHeight(header).withTrimmedRight(6).reduced(0, 3);
-        for (int t = 2 + kNumLfos; t >= 3; --t)
+        for (int t = (int) m_tabs.size() - 1; t >= 3; --t)
         {
-            m_tabs[(size_t) t].setBounds(head.removeFromRight(52));
-            head.removeFromRight(3);
+            m_tabs[(size_t) t].setBounds(head.removeFromRight(t == FmTab ? 40 : 52));
+            head.removeFromRight(t == FmTab ? 8 : 3);   // FM a little apart from the LFOs
         }
         const auto graph = span(cell(rowC, 8), 8, 2).reduced(10, 6);
+        // FM: picture, ratio, fine, amount, feedback, envelope
+        m_fmView.setBounds(graph);
+        m_fmRatio.setBounds(cell(rowC, 10));
+        m_fmFine.setBounds(cell(rowC, 11));
+        m_fmAmount.setBounds(cell(rowC, 12));
+        m_fmFeedback.setBounds(cell(rowC, 13));
+        m_fmEnv.setBounds(span(cell(rowC, 14), 14, 2).reduced(6, 0).withSizeKeepingCentre(colW * 2 - 12, choiceH));
         const auto selectors = span(cell(rowC, 13), 13, 2).reduced(6, 0);
         const auto switches = cell(rowC, 15).reduced(4, 0);
         for (auto& c : m_lfos)
@@ -825,6 +843,8 @@ void SamplerEditor::showTab(int tab)
         c.division->setVisible(shown && synced);
         c.songPos->setEnabled(synced);
     }
+    for (juce::Component* c : std::initializer_list<juce::Component*> { &m_fmView, &m_fmRatio, &m_fmFine, &m_fmAmount, &m_fmFeedback, &m_fmEnv })
+        c->setVisible(m_lfoTab == FmTab);
 }
 
 void SamplerEditor::timerCallback()
@@ -862,6 +882,7 @@ void SamplerEditor::timerCallback()
     m_unisonMode.setEnabled(unison);
 
     // LFO rate or length, as synced
+    if (m_lfoTab != FmTab)
     {
         auto& c = m_lfos[(size_t) (m_lfoTab - Lfo1Tab)];
         const bool synced = c.sync->getToggleState();

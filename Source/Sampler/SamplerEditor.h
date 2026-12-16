@@ -99,8 +99,8 @@ private:
     ParamKnob m_balance;
 
     // Modulation tabs
-    enum Tab { AmpTab, FilterTab, PitchTab, Lfo1Tab, Lfo2Tab, Lfo3Tab };
-    std::array<juce::TextButton, 3 + kNumLfos> m_tabs;   // the envelopes' (in their card) and the LFOs' (in theirs)
+    enum Tab { AmpTab, FilterTab, PitchTab, Lfo1Tab, Lfo2Tab, Lfo3Tab, FmTab };
+    std::array<juce::TextButton, 3 + kNumLfos + 1> m_tabs;   // the envelopes' (in their card), the LFOs' and FM (in theirs)
     int m_envTab = AmpTab, m_lfoTab = Lfo1Tab;
     std::array<std::unique_ptr<EnvelopeView>, 3> m_envViews;
     std::array<std::array<std::unique_ptr<ParamKnob>, 4>, 3> m_envKnobs;
@@ -113,6 +113,10 @@ private:
         std::unique_ptr<ParamToggle> sync, songPos, retrigger;
     };
     std::array<LfoControls, kNumLfos> m_lfos;
+    // FM (a tab in the LFO card): its picture, ratio, fine, amount, feedback, and the envelope on its depth
+    FmView m_fmView;
+    ParamKnob m_fmRatio, m_fmFine, m_fmAmount, m_fmFeedback;
+    ParamChoice m_fmEnv;
 
     // Master
     std::vector<std::unique_ptr<ParamKnob>> m_master;

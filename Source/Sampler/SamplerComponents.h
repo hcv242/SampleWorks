@@ -277,6 +277,20 @@ private:
 };
 
 //==============================================================================
+/** FM: one cycle of a sine carrier as the modulator bends it (Ratio, Amount, Feedback). */
+class FmView : public juce::Component, private juce::Timer
+{
+public:
+    explicit FmView(juce::AudioProcessorValueTreeState& state);
+    void paint(juce::Graphics&) override;
+
+private:
+    std::atomic<float> *m_amount, *m_ratio, *m_feedback;
+    std::array<float, 3> m_last { -1.0f, -1.0f, -1.0f };
+    void timerCallback() override;
+};
+
+//==============================================================================
 /** The output level: two slim bars (left, right) with the peak above in dB;
     click to clear the held peaks. */
 class LevelMeter : public juce::Component, public juce::SettableTooltipClient, private juce::Timer

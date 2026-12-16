@@ -134,11 +134,11 @@ inline const std::array<SyncDivision, 19>& syncDivisions()
     return d;
 }
 
-enum class ModDest { Off, Pitch, Position, Cutoff1, Cutoff2, CutoffBoth, Resonance1, Resonance2, Drive, Volume, Pan, Count };
+enum class ModDest { Off, Pitch, Position, Cutoff1, Cutoff2, CutoffBoth, Resonance1, Resonance2, Drive, Volume, Pan, FmAmount, Count };
 inline juce::StringArray modDestNames()
 {
     return { "Off", "Pitch", "Position", "Filter 1 Cutoff", "Filter 2 Cutoff", "Both Cutoffs",
-             "Filter 1 Resonance", "Filter 2 Resonance", "Drive", "Volume", "Pan" };
+             "Filter 1 Resonance", "Filter 2 Resonance", "Drive", "Volume", "Pan", "FM Amount" };
 }
 
 //==============================================================================
@@ -152,7 +152,7 @@ namespace id
         velocity = "velocity", glide = "glide", polyphony = "polyphony",
         routing = "routing", balance = "balance",
         speed = "speed", speedSync = "speedSync", drivePosition = "drivePosition",
-        stretchMode = "stretchMode", unisonVoices = "unisonVoices", unisonDetune = "unisonDetune", unisonSpread = "unisonSpread", unisonMode = "unisonMode", mpe = "mpe", legato = "legato", wavePosition = "wavePosition";
+        stretchMode = "stretchMode", unisonVoices = "unisonVoices", unisonDetune = "unisonDetune", unisonSpread = "unisonSpread", unisonMode = "unisonMode", fmAmount = "fmAmount", fmRatio = "fmRatio", fmFine = "fmFine", fmFeedback = "fmFeedback", fmEnv = "fmEnv", mpe = "mpe", legato = "legato", wavePosition = "wavePosition";
 
     // Filters: "f1Type", "f2Cutoff", ...
     inline juce::String filter(int index, const char* name) { return "f" + juce::String(index + 1) + name; }

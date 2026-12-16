@@ -185,6 +185,18 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout(std::s
     // or as the controller sets with RPN 0); channel 1 bends every note (by Bend Up/Down)
     layout.add(std::make_unique<juce::AudioParameterBool>(juce::ParameterID { id::mpe, 1 }, "MPE", true));
 
+    // FM: a sine modulator for each voice, at Ratio times the note's frequency (Fine
+    // detunes it), phase-modulating the sample or wavetable it plays; Amount is the
+    // depth (up to an index of 8), Feedback turns the sine toward a saw, and Envelope
+    // lets the filter or pitch envelope shape the depth over the note
+    layout.add(floatParam(id::fmAmount, "FM Amount", { 0.0f, 1.0f }, 0.0f, percent(), parsePercent()));
+    layout.add(floatParam(id::fmRatio, "FM Ratio", { 0.5f, 16.0f, 0.5f }, 1.0f,
+                          [](float v) { return juce::String(v, v == std::floor(v) ? 0 : 1); }));
+    layout.add(floatParam(id::fmFine, "FM Fine", { -50.0f, 50.0f, 0.1f }, 0.0f, [](float v) { return signedText(v, 1, " ct"); }));
+    layout.add(floatParam(id::fmFeedback, "FM Feedback", { 0.0f, 1.0f }, 0.0f, percent(), parsePercent()));
+    layout.add(std::make_unique<juce::AudioParameterChoice>(juce::ParameterID { id::fmEnv, 1 }, "FM Envelope",
+                                                            juce::StringArray { "None", "Filter Env", "Pitch Env" }, 0));
+
     // Legato: one note at a time; a note played while another is held carries on
     // the sounding one (no new attack), gliding to it by Glide; letting go goes
     // back to the key still held

@@ -49,6 +49,8 @@ struct EngineParams
     float unisonDetune = 15.0f;     // cents, between the outermost voices and the centre
     float unisonSpread = 0.6f;      // 0..1 of the stereo field
     UnisonMode unisonMode = UnisonMode::Classic;
+    float fmAmount = 0.0f, fmRatio = 1.0f, fmFine = 0.0f, fmFeedback = 0.0f;
+    int fmEnv = 0;                  // the envelope shaping the FM depth: 0 none, 1 filter, 2 pitch
     bool parallel = false;
     bool driveAfterAmp = false;   // tanh drive after the amp envelope (else after each filter)
     float balance = 0.5f;

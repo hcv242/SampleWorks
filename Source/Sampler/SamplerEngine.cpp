@@ -140,7 +140,7 @@ namespace
     /** The modulations of a sub-block. */
     struct Mods
     {
-        float pitch = 0, position = 0, cutoff[2] {}, resonance[2] {}, drive = 0, volume = 1, pan = 0;
+        float pitch = 0, position = 0, cutoff[2] {}, resonance[2] {}, drive = 0, volume = 1, pan = 0, fm = 0;
     };
 }
 
@@ -178,6 +178,9 @@ struct SamplerEngine::Voice
     int tailFrames = -1;
     // Wavetable zones: the cycle's phase and the position across the frames (eased per block)
     double wavePhase = 0.0;
+    // FM: the modulator's phase (cycles) and its last output (for feedback)
+    double fmPhase = 0.0;
+    float fmLast = 0.0f;
     float wavePosition = -1.0f;        // once the sample has ended: what the stretcher still holds, to play out
 
     std::vector<float> left, right, scratchL, scratchR;
@@ -529,6 +532,8 @@ void SamplerEngine::noteOn(int note, float velocity, const EngineParams& params,
         v.stretched = v.stretchesTime || zone.formant;
         v.inputCarry = 0.0;
         v.tailFrames = -1;
+        v.fmPhase = 0.0;
+        v.fmLast = 0.0f;
         v.wavePhase = unison > 1 && params.unisonMode != UnisonMode::Classic ? std::fmod((double) u * 0.6180339, 1.0) : 0.0;   // wavetables: out of phase too
         v.wavePosition = -1.0f;
         if (zone.isWavetable())
@@ -678,6 +683,7 @@ void SamplerEngine::renderVoices(juce::AudioBuffer<float>& buffer, int start, in
                                                 : 1.0f + p.amount * (1.0f - m_lfos[(size_t) l].value);
                 break;
             case ModDest::Pan:        mods.pan += p.amount * (m_lfos[(size_t) l].value * 2.0f - 1.0f); break;
+            case ModDest::FmAmount:   mods.fm += value; break;
             default: break;
         }
     }
@@ -707,6 +713,27 @@ void SamplerEngine::renderVoices(juce::AudioBuffer<float>& buffer, int start, in
         const double frames = (double) juce::jmax<juce::int64>(1, zone.loop.sampleEnd - zone.loop.sampleStart);
         const double offset = (double) (pitchEnvValue * params.pitchEnvPosition + mods.position) * frames;
 
+        // FM: the modulator's depth (an index up to 8 radians), its step per sample,
+        // and the sample's cycle at its root note (frames), which the index is a part of
+        const float fmEnvValue = params.fmEnv == 1 ? v.filterEnv.level() : params.fmEnv == 2 ? pitchEnvValue : 1.0f;
+        const float fmIndex = 8.0f * juce::jlimit(0.0f, 1.0f, params.fmAmount + mods.fm) * fmEnvValue;
+        const bool fm = fmIndex > 0.0001f && ! v.stretched;
+        const double noteFrequency = 440.0 * std::pow(2.0, ((double) zone.root + semitones - 69.0) / 12.0);
+        const double fmIncrement = noteFrequency * params.fmRatio * std::pow(2.0, params.fmFine / 1200.0) / m_sampleRate;
+        const double rootCycle = zone.sample->sampleRate / (440.0 * std::pow(2.0, ((double) zone.root - 69.0) / 12.0));
+        const float fmBeta = params.fmFeedback * 1.5f;
+        auto modulator = [&]   // the phase offset, in cycles of the carrier
+        {
+            const float m = std::sin(juce::MathConstants<float>::twoPi * (float) v.fmPhase + fmBeta * v.fmLast);
+            v.fmLast = m;
+            v.fmPhase += fmIncrement;
+            if (v.fmPhase >= 1.0)
+                v.fmPhase -= std::floor(v.fmPhase);
+            return (double) (fmIndex * m) / juce::MathConstants<double>::twoPi;
+        };
+        if (! fm)
+            v.fmLast = 0.0f;
+
         bool playing = true;
         if (zone.isWavetable())
         {
@@ -721,7 +748,13 @@ void SamplerEngine::renderVoices(juce::AudioBuffer<float>& buffer, int start, in
             for (int i = 0; i < n; ++i)
             {
                 const float position = from + (target - from) * (float) (i + 1) / (float) n;
-                const float s = table.read(level, v.wavePhase, position);
+                double phase = v.wavePhase;
+                if (fm)
+                {
+                    phase += modulator();
+                    phase -= std::floor(phase);
+                }
+                const float s = table.read(level, phase, position);
                 v.left[(size_t) i] = v.right[(size_t) i] = s;
                 v.wavePhase += increment;
                 if (v.wavePhase >= 1.0)
@@ -769,7 +802,7 @@ void SamplerEngine::renderVoices(juce::AudioBuffer<float>& buffer, int start, in
             {
                 if (playing)
                 {
-                    v.read(offset, v.left[(size_t) i], v.right[(size_t) i]);
+                    v.read(fm ? offset + modulator() * rootCycle : offset, v.left[(size_t) i], v.right[(size_t) i]);
                     playing = v.advance(increment);
                     // A short fade into the sample's end, against clicks
                     if (! zone.hasLoop())

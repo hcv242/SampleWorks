@@ -1172,6 +1172,53 @@ void LfoView::paint(juce::Graphics& g)
 }
 
 //==============================================================================
+// FmView
+
+FmView::FmView(juce::AudioProcessorValueTreeState& state)
+    : m_amount(state.getRawParameterValue(id::fmAmount)), m_ratio(state.getRawParameterValue(id::fmRatio)),
+      m_feedback(state.getRawParameterValue(id::fmFeedback))
+{
+    startTimerHz(15);
+}
+
+void FmView::timerCallback()
+{
+    const std::array<float, 3> now { m_amount->load(), m_ratio->load(), m_feedback->load() };
+    if (now != m_last)
+    {
+        m_last = now;
+        repaint();
+    }
+}
+
+void FmView::paint(juce::Graphics& g)
+{
+    const auto bounds = getLocalBounds().toFloat();
+    SamplerLook::drawLcd(g, bounds);
+    const auto r = bounds.reduced(8.0f, 8.0f);
+    const float index = 8.0f * m_amount->load(), ratio = m_ratio->load(), beta = 1.5f * m_feedback->load();
+    // Two cycles of the carrier, so the modulator's pattern reads
+    juce::Path p;
+    float last = 0.0f;
+    const int points = 320;
+    for (int i = 0; i <= points; ++i)
+    {
+        const float t = 2.0f * (float) i / points;
+        const float m = std::sin(juce::MathConstants<float>::twoPi * ratio * t + beta * last);
+        last = m;
+        const float v = std::sin(juce::MathConstants<float>::twoPi * t + index * m);
+        const float x = r.getX() + r.getWidth() * (float) i / points;
+        const float y = r.getCentreY() - v * r.getHeight() * 0.5f;
+        if (i == 0) p.startNewSubPath(x, y); else p.lineTo(x, y);
+    }
+    const auto accent = SamplerLook::accentOf(*this);
+    g.setColour(rule);
+    g.drawHorizontalLine((int) r.getCentreY(), r.getX(), r.getRight());
+    g.setColour(accent.darker(0.2f));
+    g.strokePath(p, juce::PathStrokeType(1.5f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+}
+
+//==============================================================================
 // LevelMeter
 
 LevelMeter::LevelMeter(std::array<std::atomic<float>, 2>& peaks) : m_peaks(peaks)
