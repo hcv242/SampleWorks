@@ -43,6 +43,7 @@ void palette::setTheme(Theme t)
         grain = juce::Colour(0xffece8de).withAlpha(0.035f);
         knob = juce::Colour(0xff353533); heavyKnob = juce::Colour(0xff454542);
         whiteKey = juce::Colour(0xffe4dfd3); blackKey = juce::Colour(0xff141413);
+        wave = silk;
         return;
     }
     // Graphite: a mid grey (neither white nor black), muted colours
@@ -57,6 +58,7 @@ void palette::setTheme(Theme t)
     knob = juce::Colour(0xff3c3e45).interpolatedWith(juce::Colour(0xff2f3136), 0.5f);
     heavyKnob = juce::Colour(0xff55555e).interpolatedWith(juce::Colour(0xff2c2c32), 0.5f);
     whiteKey = juce::Colour(0xffcfcfd6); blackKey = juce::Colour(0xff17171a);
+    wave = amber;
 }
 
 namespace
@@ -174,18 +176,9 @@ void SamplerLook::drawEngraved(juce::Graphics& g, const juce::String& text, juce
 
 void SamplerLook::drawLcd(juce::Graphics& g, juce::Rectangle<float> area)
 {
-    // An inset: a little darker than the panel, its top edge in shade
+    // An inset: a little darker than the panel, flat
     g.setColour(lcd);
     g.fillRoundedRectangle(area, 6.0f);
-    g.saveState();
-    juce::Path clip;
-    clip.addRoundedRectangle(area, 6.0f);
-    g.reduceClipRegion(clip);
-    juce::ColourGradient shade(shadow.withAlpha(0.22f), 0.0f, area.getY(),
-                               shadow.withAlpha(0.0f), 0.0f, area.getY() + 6.0f, false);
-    g.setGradientFill(shade);
-    g.fillRect(area.withHeight(6.0f));
-    g.restoreState();
     g.setColour(lcdEdge);
     g.drawRoundedRectangle(area.reduced(0.5f), 6.0f, 1.0f);
 }

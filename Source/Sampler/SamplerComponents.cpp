@@ -483,9 +483,9 @@ void WaveView::paint(juce::Graphics& g)
         for (size_t c = n; c-- > 0;)
             shape.lineTo(a.getX() + (float) c + 0.5f, mid - m_peaks[c].first * half + 0.5f);
         shape.closeSubPath();
-        g.setGradientFill(juce::ColourGradient(amber, 0.0f, a.getY(), lavender, 0.0f, a.getBottom(), false));
+        g.setColour(palette::wave);   // flat, no gradient
         g.fillPath(shape);
-        g.setColour(amber.darker(0.2f).withAlpha(0.7f));
+        g.setColour(palette::wave.darker(0.2f).withAlpha(0.7f));
         g.strokePath(shape, juce::PathStrokeType(0.8f));
     }
 
