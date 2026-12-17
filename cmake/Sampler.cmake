@@ -47,7 +47,9 @@ juce_add_plugin(Sampler
     NEEDS_MIDI_INPUT TRUE
     NEEDS_MIDI_OUTPUT FALSE
     IS_MIDI_EFFECT FALSE
-    EDITOR_WANTS_KEYBOARD_FOCUS TRUE
+    # The host keeps the keyboard (its computer MIDI keyboard); typed values open
+    # a window of their own (SamplerComponents.cpp, makeInlineEditor)
+    EDITOR_WANTS_KEYBOARD_FOCUS FALSE
     VST3_CATEGORIES Instrument Sampler
     # On a Mac, a build installs it in ~/Library/Audio/Plug-Ins/VST3
     COPY_PLUGIN_AFTER_BUILD ${APPLE}

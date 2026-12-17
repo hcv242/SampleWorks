@@ -23,15 +23,22 @@ using namespace palette;
 
 namespace
 {
+    // Typing a value: the plugin window never takes the keyboard (so the host's
+    // computer MIDI keyboard keeps working over it), so the text field is a small
+    // window of its own, over the value, that takes the keys while it is open
     std::unique_ptr<juce::TextEditor> makeInlineEditor(juce::Component& parent, juce::Rectangle<int> area, const juce::String& text)
     {
+        const float scale = juce::Component::getApproximateScaleFactorForComponent(&parent);
         auto editor = std::make_unique<juce::TextEditor>();
-        editor->setFont(SamplerLook::valueFont(12.0f));
+        editor->setLookAndFeel(&parent.getLookAndFeel());
+        editor->setFont(SamplerLook::valueFont(12.0f * scale));
         editor->setJustification(juce::Justification::centred);
         editor->setText(text, false);
         editor->selectAll();
-        editor->setBounds(area);
-        parent.addAndMakeVisible(*editor);
+        editor->setBounds(parent.localAreaToGlobal(area));
+        editor->setAlwaysOnTop(true);
+        editor->addToDesktop(juce::ComponentPeer::windowIsTemporary);
+        editor->setVisible(true);
         editor->grabKeyboardFocus();
         return editor;
     }
