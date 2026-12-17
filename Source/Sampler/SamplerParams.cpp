@@ -25,7 +25,8 @@ namespace
 
     juce::String signedText(float v, int decimals, const juce::String& unit)
     {
-        const auto magnitude = juce::String(std::abs(v), decimals);
+        // (JUCE reads 0 decimals as "as many as it takes": round instead)
+        const auto magnitude = decimals > 0 ? juce::String(std::abs(v), decimals) : juce::String(juce::roundToInt(std::abs(v)));
         const bool zero = magnitude.getDoubleValue() == 0.0;
         return (zero ? juce::String() : v < 0 ? minus : juce::String("+")) + magnitude + unit;
     }

@@ -85,7 +85,7 @@ private:
 
     // The modulation matrix, shown in the zone box in place of the zone's settings
     // by the Matrix button in its title strip: each slot's source, destination and amount
-    juce::TextButton m_matrixButton { "Matrix" };
+    juce::TextButton m_zoneButton { "ZONE" }, m_matrixButton { "MATRIX" };   // the zone box's two tabs
     struct MatrixRow
     {
         std::unique_ptr<ParamChoice> source, dest;

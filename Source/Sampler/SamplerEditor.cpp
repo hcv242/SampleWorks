@@ -377,9 +377,12 @@ SamplerEditor::SamplerEditor(SamplerProcessor& p)
         for (juce::Component* comp : std::initializer_list<juce::Component*> { row.source.get(), row.dest.get(), row.amount.get() })
             addChildComponent(comp);
     }
-    m_matrixButton.setClickingTogglesState(true);
-    m_matrixButton.setTooltip("Show the modulation matrix in the zone box (sources to destinations), or the zone's settings");
-    m_matrixButton.onClick = [this] { setMatrixShown(m_matrixButton.getToggleState()); };
+    m_zoneButton.setTooltip("The selected zone's settings");
+    m_zoneButton.onClick = [this] { setMatrixShown(false); };
+    m_zoneButton.setToggleState(true, juce::dontSendNotification);
+    addAndMakeVisible(m_zoneButton);
+    m_matrixButton.setTooltip("The modulation matrix: sources to destinations");
+    m_matrixButton.onClick = [this] { setMatrixShown(true); };
     addAndMakeVisible(m_matrixButton);
 
     // Master
@@ -470,6 +473,7 @@ void SamplerEditor::applySizeLimits()
 void SamplerEditor::setMatrixShown(bool shown)
 {
     m_matrixButton.setToggleState(shown, juce::dontSendNotification);
+    m_zoneButton.setToggleState(! shown, juce::dontSendNotification);
     for (auto& f : m_fields)
         f->setVisible(! shown);
     for (auto* b : { &m_prevZone, &m_nextZone, &m_findLoop, &m_deleteZone, &m_cutLoop, &m_resetLoop, &m_seam })
@@ -524,7 +528,7 @@ void SamplerEditor::paintCanvas(juce::Graphics& g)
     }
 
     SamplerLook::drawSection(g, m_sampleArea.toFloat(), "Sample");
-    SamplerLook::drawSection(g, m_zoneArea.toFloat(), "Zone");
+    SamplerLook::drawSection(g, m_zoneArea.toFloat(), " ");   // (its title strip holds the Zone / Matrix tabs)
     SamplerLook::drawSection(g, m_filterAreas[0].toFloat(), "Filter 1");
     SamplerLook::drawSection(g, m_filterAreas[1].toFloat(), "Filter 2");
     SamplerLook::drawSection(g, m_envArea.toFloat(), "Envelope");
@@ -612,6 +616,7 @@ void SamplerEditor::applyAccents()
     SamplerLook::setAccent(m_zoneMap, amber);
     SamplerLook::setAccent(m_keysButton, amber);
     SamplerLook::setAccent(m_matrixButton, amber);
+    SamplerLook::setAccent(m_zoneButton, amber);
     for (auto& row : m_matrix)
         for (juce::Component* comp : std::initializer_list<juce::Component*> { row.source.get(), row.dest.get(), row.amount.get() })
             SamplerLook::setAccent(*comp, amber);
@@ -696,8 +701,13 @@ void SamplerEditor::layout(juce::Rectangle<int> bounds)
         m_prevFile.setBounds(head.removeFromRight(24));
     }
     {
-        // In the zone's title strip, after its name: the Matrix button
-        m_matrixButton.setBounds(m_zoneArea.withHeight(header).reduced(0, 3).withTrimmedLeft(58).withWidth(64));
+        // The zone's title strip: its two tabs, Zone and Matrix
+        {
+            auto head = m_zoneArea.withHeight(header).reduced(0, 3).withTrimmedLeft(6);
+            m_zoneButton.setBounds(head.removeFromLeft(56));
+            head.removeFromLeft(4);
+            m_matrixButton.setBounds(head.removeFromLeft(68));
+        }
         auto z = m_zoneArea.withTrimmedTop(header).reduced(10, 8);
         {
             // The matrix: a slot per row (source, destination, amount)

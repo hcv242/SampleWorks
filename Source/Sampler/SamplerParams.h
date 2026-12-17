@@ -146,11 +146,11 @@ inline juce::StringArray modDestNames()
 /** The modulation matrix's sources. Envelopes, velocity, mod wheel and
     aftertouch are unipolar (0..1); the LFOs and Key are bipolar (-1..1:
     Key is +-1 five octaves from C3). */
-enum class ModSource { Off, AmpEnv, FilterEnv, PitchEnv, PositionEnv, Lfo1, Lfo2, Lfo3, Velocity, Key, ModWheel, Aftertouch, Count };
+enum class ModSource { Off, AmpEnv, FilterEnv, PitchEnv, PositionEnv, Lfo1, Lfo2, Lfo3, Velocity, Key, ModWheel, Aftertouch, Breath, Count };
 inline juce::StringArray modSourceNames()
 {
     return { "Off", "Amp Env", "Filter Env", "Pitch Env", "Position Env", "LFO 1", "LFO 2", "LFO 3",
-             "Velocity", "Key", "Mod Wheel", "Aftertouch" };
+             "Velocity", "Key", "Mod Wheel", "Aftertouch", "CC 2 Breath" };
 }
 
 //==============================================================================

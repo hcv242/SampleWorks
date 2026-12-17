@@ -395,6 +395,8 @@ void SamplerEngine::handleMidi(const juce::MidiMessage& m, const EngineParams& p
     }
     else if (m.isController() && m.getControllerNumber() == 1)
         m_modWheel = (float) m.getControllerValue() / 127.0f;
+    else if (m.isController() && m.getControllerNumber() == 2)
+        m_breath = (float) m.getControllerValue() / 127.0f;
     else if (m.isChannelPressure())
     {
         const float pressure = (float) m.getChannelPressureValue() / 127.0f;
@@ -912,6 +914,7 @@ void SamplerEngine::renderVoices(juce::AudioBuffer<float>& buffer, int start, in
                 case ModSource::Velocity:    source = v.velocity; break;
                 case ModSource::Key:         source = juce::jlimit(-1.0f, 1.0f, (float) (v.note - 60) / 60.0f); break;
                 case ModSource::ModWheel:    source = m_modWheel; break;
+                case ModSource::Breath:      source = m_breath; break;
                 case ModSource::Aftertouch:
                     source = juce::jmax(params.mpe && v.channel != 1 ? m_channelPressure[(size_t) v.channel] : m_pressure,
                                         m_polyPressure[(size_t) juce::jlimit(0, 127, v.note)]);
