@@ -182,10 +182,6 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout(std::s
     // the LFOs' Position and the position envelope move it
     layout.add(floatParam(id::wavePosition, "Wavetable Position", { 0.0f, 1.0f }, 0.0f, percent(), parsePercent()));
 
-    // MPE: each note on its own channel (2-16) with its own pitch bend (±48 semitones,
-    // or as the controller sets with RPN 0); channel 1 bends every note (by Bend Up/Down)
-    layout.add(std::make_unique<juce::AudioParameterBool>(juce::ParameterID { id::mpe, 1 }, "MPE", true));
-
     // FM: a sine modulator for each voice, at Ratio times the note's frequency (Fine
     // detunes it), phase-modulating the sample or wavetable it plays; Amount is the
     // depth (up to an index of 8), Feedback turns the sine toward a saw, and Envelope

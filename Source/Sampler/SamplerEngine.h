@@ -43,7 +43,7 @@ struct EngineParams
     bool speedSync = false;
     bool stretchAll = false;        // every zone stretched (else the zones set to Stretch)
     float wavePosition = 0.0f;      // wavetable zones: 0..1 across the frames
-    bool mpe = true;                // channels 2-16 bend their own notes
+    bool mpe = true;                // always on: channels 2-16 bend their own notes (no UI or parameter)
     bool legato = false;            // one note at a time, joined: no new attack while a key is held
     int unisonVoices = 1;
     float unisonDetune = 15.0f;     // cents, between the outermost voices and the centre
