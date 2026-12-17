@@ -161,7 +161,7 @@ namespace
     /** The modulations of a sub-block. */
     struct Mods
     {
-        float pitch = 0, position = 0, cutoff[2] {}, resonance[2] {}, envDepth[2] {}, shape[2] {}, keyTrack[2] {}, drive = 0, volume = 1, pan = 0, fm = 0;
+        float pitch = 0, position = 0, cutoff[2] {}, resonance[2] {}, envDepth[2] {}, shape[2] {}, keyTrack[2] {}, env[4][4] {}, drive = 0, volume = 1, pan = 0, fm = 0;
     };
 }
 
@@ -879,7 +879,10 @@ void SamplerEngine::renderVoices(juce::AudioBuffer<float>& buffer, int start, in
             case ModDest::Shape2:     lfoMods.shape[1] += value; break;
             case ModDest::KeyTrack1:  lfoMods.keyTrack[0] += value; break;
             case ModDest::KeyTrack2:  lfoMods.keyTrack[1] += value; break;
-            default: break;
+            default:
+                if (p.dest >= ModDest::AmpAttack && p.dest <= ModDest::PositionRelease)
+                    lfoMods.env[((int) p.dest - (int) ModDest::AmpAttack) / 4][((int) p.dest - (int) ModDest::AmpAttack) % 4] += value;
+                break;
         }
     }
 
@@ -895,11 +898,6 @@ void SamplerEngine::renderVoices(juce::AudioBuffer<float>& buffer, int start, in
         if (! v.active)
             continue;
         const auto& zone = *v.zone;
-        v.amp.set(params.amp);
-        v.filterEnv.set(params.filterEnv);
-        v.pitchEnv.set(params.pitchEnv);
-        v.positionEnv.set(params.positionEnv);
-
         // The modulation matrix: each slot's source, for this voice, scaled by its amount
         Mods mods = lfoMods;
         for (const auto& slot : params.matrix)
@@ -950,8 +948,30 @@ void SamplerEngine::renderVoices(juce::AudioBuffer<float>& buffer, int start, in
                 case ModDest::Shape2:     mods.shape[1] += value; break;
                 case ModDest::KeyTrack1:  mods.keyTrack[0] += value; break;
                 case ModDest::KeyTrack2:  mods.keyTrack[1] += value; break;
-                default: break;
+                default:   // an envelope's stage: [envelope][attack, decay, sustain, release]
+                    if (slot.dest >= ModDest::AmpAttack && slot.dest <= ModDest::PositionRelease)
+                        mods.env[((int) slot.dest - (int) ModDest::AmpAttack) / 4][((int) slot.dest - (int) ModDest::AmpAttack) % 4] += value;
+                    break;
             }
+        }
+
+        // The envelopes, with their stages modulated: a time scales up to 16 times longer or shorter
+        // at full amount, and up to half a second is added (or taken away, to none); sustain moves by the amount
+        {
+            auto modded = [&mods](EngineParams::Env e, int index)
+            {
+                const auto* m = mods.env[index];
+                auto time = [](float t, float amount) { return amount == 0.0f ? t : juce::jmax(0.0f, t * std::exp2(4.0f * amount) + 0.5f * amount); };
+                e.attack = time(e.attack, m[0]);
+                e.decay = time(e.decay, m[1]);
+                e.sustain = juce::jlimit(0.0f, 1.0f, e.sustain + m[2]);
+                e.release = time(e.release, m[3]);
+                return e;
+            };
+            v.amp.set(modded(params.amp, 0));
+            v.filterEnv.set(modded(params.filterEnv, 1));
+            v.pitchEnv.set(modded(params.pitchEnv, 2));
+            v.positionEnv.set(modded(params.positionEnv, 3));
         }
 
         // Unison: detune, pan and level glide to where the knobs put them (about 15 ms)
