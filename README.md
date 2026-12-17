@@ -192,7 +192,7 @@ Files that are not saved back in their own format are saved as WAV, AIFF, FLAC, 
 | Polyend Tracker instruments | .pti |
 | Roland ZEN-Core (FANTOM, Jupiter-X, ZENOLOGY, MC-707) | .svz, .svd |
 | Roland SP-404MK2 projects and samples | PADCONF.BIN, .smp |
-| Roland SR-JV80 expansion board wave ROM dumps (scrambled or not; read only, one multisample per Sampler program slot, samples at 32 kHz) | .bin, .rom |
+| Roland SR-JV80 expansion board wave ROM dumps (scrambled or not; read only; in the Sampler a program holds one multisample and the file arrows step through the ROM; samples at 32 kHz) | .bin, .rom |
 | Roland MC-707 / MC-101 projects | .mpj |
 
 Every sample is extracted, with its name, root note, tuning and loop, as a WAV file into a

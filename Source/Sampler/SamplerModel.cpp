@@ -78,27 +78,6 @@ bool isWaveRom(const juce::File& file)
     return ins::isSrJv80Rom(file);
 }
 
-std::vector<std::shared_ptr<const Program>> splitByGroup(const Program& program, int limit)
-{
-    std::vector<std::shared_ptr<Program>> out;
-    std::map<juce::String, Program*> byGroup;
-    for (const auto& z : program.zones)
-    {
-        auto& p = byGroup[z.group];
-        if (p == nullptr)
-        {
-            if ((int) out.size() >= limit)
-                continue;
-            out.push_back(std::make_shared<Program>());
-            p = out.back().get();
-            p->name = (program.name + " " + z.group).trim();
-            p->sourceFile = program.sourceFile;
-        }
-        p->zones.push_back(z);
-    }
-    return { out.begin(), out.end() };
-}
-
 bool isAudioFile(const juce::File& file)
 {
     static const juce::StringArray audio { "wav", "wave", "bwf", "aif", "aiff", "aifc", "flac", "ogg", "mp3", "caf", "m4a", "w64", "rf64" };
@@ -202,7 +181,7 @@ void autoMap(std::vector<Zone*>& zones)
     }
 }
 
-juce::Result loadProgram(const juce::File& file, Program& program, const std::function<void(double)>& progress)
+juce::Result loadProgram(const juce::File& file, Program& program, const std::function<void(double)>& progress, int romIndex)
 {
     program = {};
     program.name = file.getFileNameWithoutExtension();
@@ -241,6 +220,19 @@ juce::Result loadProgram(const juce::File& file, Program& program, const std::fu
         }
         return true;
     }, progress);
+
+    // A wave ROM: only its multisample number romIndex (wrapping around)
+    if (isWaveRom(file) && ! program.zones.empty())
+    {
+        juce::StringArray groups;
+        for (auto& z : program.zones)
+            groups.addIfNotAlreadyThere(z.group);
+        program.sourceCount = groups.size();
+        program.sourceIndex = ((romIndex % groups.size()) + groups.size()) % groups.size();
+        const auto group = groups[program.sourceIndex];
+        std::erase_if(program.zones, [&](const Zone& z) { return z.group != group; });
+        program.name << " " << group;
+    }
 
     std::vector<Zone*> spread;
     for (auto& z : unmapped)
@@ -373,6 +365,8 @@ juce::ValueTree toValueTree(const Program& program)
     juce::ValueTree tree("Program");
     tree.setProperty("name", program.name, nullptr);
     tree.setProperty("source", program.sourceFile, nullptr);
+    tree.setProperty("sourceIndex", program.sourceIndex, nullptr);
+    tree.setProperty("sourceCount", program.sourceCount, nullptr);
     std::map<const SampleData*, int> indexes;
     juce::ValueTree samples("Samples");
     for (auto& z : program.zones)
@@ -439,6 +433,8 @@ std::shared_ptr<Program> fromValueTree(const juce::ValueTree& tree)
     auto program = std::make_shared<Program>();
     program->name = tree["name"].toString();
     program->sourceFile = tree["source"].toString();
+    program->sourceIndex = tree["sourceIndex"];
+    program->sourceCount = tree["sourceCount"];
     std::vector<std::shared_ptr<SampleData>> samples;
     for (auto s : tree.getChildWithName("Samples"))
     {

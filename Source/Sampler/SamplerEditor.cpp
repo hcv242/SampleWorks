@@ -1291,6 +1291,20 @@ void SamplerEditor::stepFile(int direction)
         });
         return;
     }
+    // A multisample of a wave ROM: the next (or previous) one in the ROM
+    if (m_program->sourceCount > 1)
+    {
+        m_selectedZone = 0;
+        m_processor.loadFile(juce::File(m_program->sourceFile), currentSlot(), [this](juce::Result r)
+        {
+            refresh();
+            if (r.failed())
+                setMessage(r.getErrorMessage());
+            else if (m_program != nullptr)
+                setMessage(juce::String::formatted("WAVE %d OF %d", m_program->sourceIndex + 1, m_program->sourceCount));
+        }, m_program->sourceIndex + direction);
+        return;
+    }
     // Otherwise the program is replaced with the next (or previous) sample or
     // instrument beside the one it was loaded from
     if (m_program->sourceFile.isEmpty())
@@ -1352,8 +1366,11 @@ void SamplerEditor::loadFiles(const juce::StringArray& files, int key)
             m_selectedZone = 0;
             m_processor.loadFile(file, currentSlot(), [this, name = file.getFileName()](juce::Result r)
             {
-                setMessage(r.wasOk() ? "LOADED " + name.toUpperCase() : r.getErrorMessage());
                 refresh();
+                if (r.wasOk() && m_program != nullptr && m_program->sourceCount > 1)
+                    setMessage(juce::String::formatted("WAVE 1 OF %d", m_program->sourceCount));
+                else
+                    setMessage(r.wasOk() ? "LOADED " + name.toUpperCase() : r.getErrorMessage());
             });
             return;
         }

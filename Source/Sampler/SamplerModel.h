@@ -82,6 +82,8 @@ struct Program
 {
     juce::String name;
     juce::String sourceFile;   // the file it was loaded from (an instrument, or its first sample): where the file arrows step from
+    int sourceIndex = 0;       // which multisample of a wave ROM (sourceCount of them; 0 = not a ROM)
+    int sourceCount = 0;
     std::vector<Zone> zones;
     int roundRobinLength() const;
 };
@@ -102,15 +104,12 @@ bool isAudioFile(const juce::File& file);
     in name order, wrapping around. None when it is the only one. */
 juce::File siblingFile(const juce::File& file, int direction);
 
-/** A ROM dump of many multisamples (Roland SR-JV80), loaded one per slot. */
+/** A ROM dump of many multisamples (Roland SR-JV80): a program holds one of them. */
 bool isWaveRom(const juce::File& file);
-/** One program per zone group of `program`, in order, at most `limit`;
-    named "<program> <group>". */
-std::vector<std::shared_ptr<const Program>> splitByGroup(const Program& program, int limit);
 
 /** Reads an instrument (any format SampleWorks reads) or an audio file. */
 juce::Result loadProgram(const juce::File& file, Program& program,
-                         const std::function<void(double)>& progress = nullptr);
+                         const std::function<void(double)>& progress = nullptr, int romIndex = 0);
 
 /** Adds audio files as zones, each spread around its root note. */
 juce::Result addAudioFiles(const juce::Array<juce::File>& files, Program& program);
