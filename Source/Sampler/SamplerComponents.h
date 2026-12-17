@@ -47,6 +47,7 @@ public:
     void refreshValue() { repaint(); }
 
     void paint(juce::Graphics&) override;
+    void enablementChanged() override { repaint(); }   // the name and value grey out with it
     void resized() override;
     void mouseDown(const juce::MouseEvent&) override;
 
@@ -101,6 +102,7 @@ public:
 
     void refresh() { repaint(); }
     void paint(juce::Graphics&) override;
+    void enablementChanged() override { repaint(); }   // the name and value grey out with it
     void mouseDown(const juce::MouseEvent&) override;
     void mouseDrag(const juce::MouseEvent&) override;
     void mouseUp(const juce::MouseEvent&) override;
