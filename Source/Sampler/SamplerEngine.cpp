@@ -15,6 +15,7 @@
 
 #include "SamplerEngine.h"
 #include <signalsmith-stretch/signalsmith-stretch.h>
+#include <algorithm>
 #include <cmath>
 
 namespace sampler
@@ -137,6 +138,26 @@ namespace
         }
     }
 
+    /** A unison voice's detune (semitones), pan and level, from its place in its stack. */
+    struct UnisonPlace { float detune = 0, pan = 0, gain = 1; };
+    UnisonPlace unisonPlace(const EngineParams& params, int index, int size, float randomValue)
+    {
+        UnisonPlace p;
+        // Spread evenly from -1 to +1 across the stack; louder stacks turned down
+        const float t = size > 1 ? (float) index / (float) (size - 1) * 2.0f - 1.0f : 0.0f;
+        p.detune = t * params.unisonDetune / 100.0f;
+        p.pan = t * params.unisonSpread;
+        p.gain = 1.0f / std::sqrt((float) juce::jmax(1, size));
+        if (size > 1 && params.unisonMode == UnisonMode::Random)
+            p.detune = randomValue * params.unisonDetune / 100.0f;
+        else if (size > 1 && params.unisonMode == UnisonMode::Octaves)
+        {
+            static constexpr float octaves[] = { 0.0f, 12.0f, -12.0f, 0.0f, 12.0f, -12.0f, 24.0f, 0.0f };
+            p.detune += octaves[index & 7];
+        }
+        return p;
+    }
+
     /** The modulations of a sub-block. */
     struct Mods
     {
@@ -162,10 +183,20 @@ struct SamplerEngine::Voice
     int direction = 1;
     bool released = false, heldByPedal = false;
     float pitch = 60.0f, targetPitch = 60.0f;
-    float unisonDetune = 0.0f, unisonPan = 0.0f, unisonGain = 1.0f;   // this voice's place in a unison stack
+    // Unison: the stack (the note and zone) this voice is part of, its place in it
+    // (0..stackSize-1) and its own random detune (-1..1, Random mode). The detune,
+    // pan and level glide toward targets, so a change to the knobs reaches a held
+    // note without steps
+    juce::uint64 stack = 0;
+    int unisonIndex = 0, stackSize = 1;
+    float unisonRandom = 0.0f;
+    float unisonDetune = 0.0f, unisonPan = 0.0f, unisonGain = 1.0f;
+    float unisonDetuneTarget = 0.0f, unisonPanTarget = 0.0f, unisonGainTarget = 1.0f;
     bool stretchesTime = false;
-    int stealSamples = 0;       // > 0: fading out to make room
+    int stealSamples = 0;       // > 0: fading out (to make room, or taken out of a unison stack)
+    int stealLength = kStealLength;
     static constexpr int kStealLength = 96;
+    int fadeInSamples = 0, fadeInLength = 1;   // > 0: fading in (added to a unison stack while sounding)
 
     Envelope amp, filterEnv, pitchEnv;
     std::array<FilterSlot, 2> filters;
@@ -271,6 +302,7 @@ SamplerEngine::~SamplerEngine() = default;
 void SamplerEngine::prepare(double sampleRate, int maxBlockSize)
 {
     m_sampleRate = sampleRate;
+    m_unisonFadeLength = juce::jmax(32, juce::roundToInt(sampleRate * 0.02));
     m_scratchL.assign((size_t) juce::jmax(maxBlockSize, FilterSlot::kSubBlock), 0.0f);
     m_scratchR = m_scratchL;
     for (auto& v : m_voices)
@@ -414,7 +446,7 @@ void SamplerEngine::noteOn(int note, float velocity, const EngineParams& params,
         // Else a new note: one at a time, so whatever still sounds fades out
         for (auto& v : m_voices)
             if (v->active && v->stealSamples == 0)
-                v->stealSamples = Voice::kStealLength;
+                v->stealSamples = v->stealLength = Voice::kStealLength;
     }
     const int velocity127 = juce::jlimit(1, 127, juce::roundToInt(velocity * 127.0f));
     const int rrLength = program->roundRobinLength();
@@ -432,6 +464,8 @@ void SamplerEngine::noteOn(int note, float velocity, const EngineParams& params,
     // Unison: the polyphony counts notes, so each note may take that many voices
     const int unison = juce::jlimit(1, 8, params.unisonVoices);
     const int voiceLimit = juce::jmin(kMaxVoices, params.polyphony * unison);
+    m_unisonVoices = unison;
+    const juce::uint64 noteStacks = ++m_stackCounter;
 
     for (int zi = 0; zi < (int) program->zones.size(); ++zi)
     for (int u = 0; u < unison; ++u)
@@ -457,7 +491,7 @@ void SamplerEngine::noteOn(int note, float velocity, const EngineParams& params,
                     oldest = v.get();
             if (oldest == nullptr)
                 break;
-            oldest->stealSamples = Voice::kStealLength;
+            oldest->stealSamples = oldest->stealLength = Voice::kStealLength;
             --sounding;
         }
 
@@ -485,14 +519,21 @@ void SamplerEngine::noteOn(int note, float velocity, const EngineParams& params,
         v.released = false;
         v.heldByPedal = false;
         v.stealSamples = 0;
+        v.stealLength = Voice::kStealLength;
+        v.fadeInSamples = 0;
         v.targetPitch = (float) note;
         v.pitch = params.glide > 0.0005f && startPitch >= 0.0f ? startPitch : (float) note;
         {
-            // Spread evenly from -1 to +1 across the stack; louder stacks turned down
-            const float t = unison > 1 ? (float) u / (float) (unison - 1) * 2.0f - 1.0f : 0.0f;
-            v.unisonDetune = t * params.unisonDetune / 100.0f;
-            v.unisonPan = t * params.unisonSpread;
-            v.unisonGain = 1.0f / std::sqrt((float) unison);
+            // Its place in the stack (kept, so the knobs can move it while it sounds)
+            std::uniform_real_distribution<float> random(0.0f, 1.0f);
+            v.stack = noteStacks * 1024 + (juce::uint64) zi;
+            v.unisonIndex = u;
+            v.stackSize = unison;
+            v.unisonRandom = random(m_random) * 2.0f - 1.0f;
+            const auto place = unisonPlace(params, u, unison, v.unisonRandom);
+            v.unisonDetune = v.unisonDetuneTarget = place.detune;
+            v.unisonPan = v.unisonPanTarget = place.pan;
+            v.unisonGain = v.unisonGainTarget = place.gain;
 
             // The other modes: each voice starts a little later into the sample (up to
             // 24 ms; the first voice at the start, so the attack stays), so the voices
@@ -500,16 +541,8 @@ void SamplerEngine::noteOn(int note, float velocity, const EngineParams& params,
             double startMs = 0.0;
             if (unison > 1 && params.unisonMode != UnisonMode::Classic)
             {
-                std::uniform_real_distribution<float> random(0.0f, 1.0f);
                 const float golden = std::fmod((float) u * 0.6180339f, 1.0f);   // spread evenly, no two alike
                 startMs = u == 0 ? 0.0 : 3.0 + 21.0 * (params.unisonMode == UnisonMode::Random ? random(m_random) : golden);
-                if (params.unisonMode == UnisonMode::Random)
-                    v.unisonDetune = (random(m_random) * 2.0f - 1.0f) * params.unisonDetune / 100.0f;
-                else if (params.unisonMode == UnisonMode::Octaves)
-                {
-                    static constexpr float octaves[] = { 0.0f, 12.0f, -12.0f, 0.0f, 12.0f, -12.0f, 24.0f, 0.0f };
-                    v.unisonDetune += octaves[u & 7];
-                }
             }
             const auto startFrames = (juce::int64) (startMs / 1000.0 * zone.sample->sampleRate);
             v.position = (double) juce::jmin(zone.loop.sampleStart + startFrames, juce::jmax(zone.loop.sampleStart, zone.loop.sampleEnd - 4));
@@ -588,6 +621,139 @@ void SamplerEngine::noteOff(int note, int channel, const EngineParams& params)
         }
 }
 
+void SamplerEngine::updateUnison(const EngineParams& params)
+{
+    const int unison = juce::jlimit(1, 8, params.unisonVoices);
+    if (unison != m_unisonVoices)
+    {
+        // The count changed: each sounding stack grows (new voices copied from one of
+        // its own, so they are at the same point of the note, and faded in) or shrinks
+        // (its last voices faded out). Voices a stack lost to stealing stay lost.
+        std::array<juce::uint64, kMaxVoices> stacks {};
+        int numStacks = 0;
+        for (auto& v : m_voices)
+            if (v->active && v->stealSamples == 0 && v->stackSize != unison
+                && std::find(stacks.begin(), stacks.begin() + numStacks, v->stack) == stacks.begin() + numStacks)
+                stacks[(size_t) numStacks++] = v->stack;
+
+        std::uniform_real_distribution<float> random(0.0f, 1.0f);
+        for (int s = 0; s < numStacks; ++s)
+        {
+            const auto id = stacks[(size_t) s];
+            Voice* leader = nullptr;    // the lowest place left: what new voices copy
+            int oldSize = unison;
+            for (auto& v : m_voices)
+                if (v->active && v->stealSamples == 0 && v->stack == id)
+                {
+                    oldSize = v->stackSize;
+                    if (leader == nullptr || v->unisonIndex < leader->unisonIndex)
+                        leader = v.get();
+                }
+            if (leader == nullptr)
+                continue;
+
+            for (auto& v : m_voices)
+                if (v->active && v->stealSamples == 0 && v->stack == id)
+                {
+                    v->stackSize = unison;
+                    if (v->unisonIndex >= unison)
+                        v->stealSamples = v->stealLength = m_unisonFadeLength;
+                }
+
+            const Zone& zone = *leader->zone;
+            for (int u = oldSize; u < unison; ++u)
+            {
+                if (leader->tailFrames >= 0)
+                    break;   // a stretched sample that has ended: nothing to copy
+                Voice* voice = nullptr;
+                for (auto& v : m_voices)
+                    if (! v->active) { voice = v.get(); break; }
+                if (voice == nullptr)
+                    break;   // every voice in use: the stack stays as it is
+
+                auto& v = *voice;
+                v.active = true;
+                v.note = leader->note;
+                v.channel = leader->channel;
+                v.velocity = leader->velocity;
+                v.order = leader->order;
+                v.program = leader->program;
+                v.zone = leader->zone;
+                v.zoneIndex = leader->zoneIndex;
+                v.position = leader->position;
+                v.direction = leader->direction;
+                v.released = leader->released;
+                v.heldByPedal = leader->heldByPedal;
+                v.pitch = leader->pitch;
+                v.targetPitch = leader->targetPitch;
+                v.stealSamples = 0;
+                v.stealLength = Voice::kStealLength;
+                v.fadeInSamples = v.fadeInLength = m_unisonFadeLength;
+                v.amp = leader->amp;
+                v.filterEnv = leader->filterEnv;
+                v.pitchEnv = leader->pitchEnv;
+                for (auto& f : v.filters)
+                    f.reset();
+                v.stretchesTime = leader->stretchesTime;
+                v.stretched = leader->stretched;
+                v.inputCarry = 0.0;
+                v.tailFrames = -1;
+                v.fmPhase = leader->fmPhase;
+                v.fmLast = leader->fmLast;
+                v.wavePosition = leader->wavePosition;
+
+                v.stack = id;
+                v.unisonIndex = u;
+                v.stackSize = unison;
+                v.unisonRandom = random(m_random) * 2.0f - 1.0f;
+                const auto place = unisonPlace(params, u, unison, v.unisonRandom);
+                v.unisonDetune = v.unisonDetuneTarget = place.detune;
+                v.unisonPan = v.unisonPanTarget = place.pan;
+                v.unisonGain = v.unisonGainTarget = place.gain;
+
+                // Out of phase with the others, as a stack started by a note is (but in
+                // Classic, where the voices start together)
+                const bool apart = params.unisonMode != UnisonMode::Classic;
+                v.wavePhase = leader->wavePhase + (apart ? std::fmod((double) u * 0.6180339, 1.0) : 0.0);
+                v.wavePhase -= std::floor(v.wavePhase);
+                if (apart && ! zone.isWavetable())
+                {
+                    const float golden = std::fmod((float) u * 0.6180339f, 1.0f);
+                    const double ms = 3.0 + 21.0 * (params.unisonMode == UnisonMode::Random ? random(m_random) : golden);
+                    if (! v.advance(ms / 1000.0 * zone.sample->sampleRate))
+                    {
+                        v.active = false;   // past the sample's end
+                        v.program.reset();
+                        v.zone = nullptr;
+                        continue;
+                    }
+                }
+                if (v.stretched)
+                {
+                    const double step = zone.sample->sampleRate / m_sampleRate;
+                    const float speed = juce::jlimit(0.25f, 4.0f, v.stretchesTime ? params.speed : 1.0f);
+                    const int seekLength = juce::jmin((int) v.seekL.size(), v.stretch->outputSeekLength(speed));
+                    if (! v.generate(v.seekL.data(), v.seekR.data(), seekLength, step, 0.0))
+                        v.tailFrames = v.stretch->inputLatency() + v.stretch->outputLatency();
+                    float* inputs[2] = { v.seekL.data(), v.seekR.data() };
+                    v.stretch->outputSeek(inputs, seekLength);
+                }
+            }
+        }
+        m_unisonVoices = unison;
+    }
+
+    // Every sounding voice: where the knobs now put it (it glides there)
+    for (auto& v : m_voices)
+        if (v->active)
+        {
+            const auto place = unisonPlace(params, v->unisonIndex, v->stackSize, v->unisonRandom);
+            v->unisonDetuneTarget = place.detune;
+            v->unisonPanTarget = place.pan;
+            v->unisonGainTarget = place.gain;
+        }
+}
+
 void SamplerEngine::advanceLfos(int numSamples, const EngineParams& params, const Transport& transport, double blockPpq)
 {
     std::uniform_real_distribution<float> random(0.0f, 1.0f);
@@ -624,6 +790,7 @@ void SamplerEngine::process(juce::AudioBuffer<float>& buffer, const juce::MidiBu
                             const EngineParams& params, const Transport& transport)
 {
     const int total = buffer.getNumSamples();
+    updateUnison(params);
     auto events = midi.cbegin();
     int position = 0;
     while (position < total)
@@ -689,6 +856,7 @@ void SamplerEngine::renderVoices(juce::AudioBuffer<float>& buffer, int start, in
     }
 
     const float master = juce::Decibels::decibelsToGain(params.volumeDb, -60.0f);
+    const float unisonCoef = (float) std::exp(-(double) n / (0.015 * m_sampleRate));
     const float glideCoef = params.glide > 0.0005f ? (float) std::exp(-(double) n / (params.glide * 0.25 * m_sampleRate)) : 0.0f;
     auto* outL = buffer.getWritePointer(0, start);
     auto* outR = buffer.getNumChannels() > 1 ? buffer.getWritePointer(1, start) : nullptr;
@@ -702,6 +870,12 @@ void SamplerEngine::renderVoices(juce::AudioBuffer<float>& buffer, int start, in
         v.amp.set(params.amp);
         v.filterEnv.set(params.filterEnv);
         v.pitchEnv.set(params.pitchEnv);
+
+        // Unison: detune, pan and level glide to where the knobs put them (about 15 ms)
+        const float unisonPanFrom = v.unisonPan, unisonGainFrom = v.unisonGain;   // (eased across the sub-block)
+        v.unisonDetune = v.unisonDetuneTarget + (v.unisonDetune - v.unisonDetuneTarget) * unisonCoef;
+        v.unisonPan = v.unisonPanTarget + (v.unisonPan - v.unisonPanTarget) * unisonCoef;
+        v.unisonGain = v.unisonGainTarget + (v.unisonGain - v.unisonGainTarget) * unisonCoef;
 
         // Pitch: glide toward the note, then the envelopes, bend, tuning and LFOs
         v.pitch = v.targetPitch + (v.pitch - v.targetPitch) * glideCoef;
@@ -852,15 +1026,22 @@ void SamplerEngine::renderVoices(juce::AudioBuffer<float>& buffer, int start, in
 
         // Amp: envelope, velocity, zone level and pan, LFO volume and pan
         const float velocityGain = (1.0f - params.velocity) + params.velocity * v.velocity * v.velocity;
-        const float gain = (params.driveAfterAmp ? 1.0f : master) * velocityGain * juce::Decibels::decibelsToGain(zone.volumeDb) * mods.volume
-                         * v.unisonGain;
-        const float pan = juce::jlimit(-1.0f, 1.0f, zone.pan + mods.pan + v.unisonPan);
-        const float panL = std::cos((pan + 1.0f) * juce::MathConstants<float>::pi * 0.25f) * juce::MathConstants<float>::sqrt2;
-        const float panR = std::sin((pan + 1.0f) * juce::MathConstants<float>::pi * 0.25f) * juce::MathConstants<float>::sqrt2;
+        // (the unison level and pan ramp across the sub-block, so a change to them has no steps)
+        const float gain = (params.driveAfterAmp ? 1.0f : master) * velocityGain * juce::Decibels::decibelsToGain(zone.volumeDb) * mods.volume;
+        auto panGains = [&](float unisonPan, float& l, float& r)
+        {
+            const float pan = juce::jlimit(-1.0f, 1.0f, zone.pan + mods.pan + unisonPan);
+            l = juce::jmin(1.0f, std::cos((pan + 1.0f) * juce::MathConstants<float>::pi * 0.25f) * juce::MathConstants<float>::sqrt2);
+            r = juce::jmin(1.0f, std::sin((pan + 1.0f) * juce::MathConstants<float>::pi * 0.25f) * juce::MathConstants<float>::sqrt2);
+        };
+        float panL0, panR0, panL, panR;
+        panGains(unisonPanFrom, panL0, panR0);
+        panGains(v.unisonPan, panL, panR);
         const bool driveLater = params.driveAfterAmp;
         for (int i = 0; i < n; ++i)
         {
-            float g = gain * v.amp.next();
+            const float ramp = (float) (i + 1) / (float) n;
+            float g = gain * (unisonGainFrom + (v.unisonGain - unisonGainFrom) * ramp) * v.amp.next();
             if (driveLater)
             {
                 // The envelope (and velocity) shape the signal before the drive
@@ -870,9 +1051,11 @@ void SamplerEngine::renderVoices(juce::AudioBuffer<float>& buffer, int start, in
             }
             v.filterEnv.next();
             v.pitchEnv.next();
+            if (v.fadeInSamples > 0)
+                g *= 1.0f - (float) v.fadeInSamples-- / (float) v.fadeInLength;
             if (v.stealSamples > 0)
             {
-                g *= (float) v.stealSamples / (float) Voice::kStealLength;
+                g *= (float) v.stealSamples / (float) v.stealLength;
                 if (--v.stealSamples == 0)
                 {
                     v.amp.kill();
@@ -892,8 +1075,9 @@ void SamplerEngine::renderVoices(juce::AudioBuffer<float>& buffer, int start, in
         const float post = driveLater ? master : 1.0f;
         for (int i = 0; i < n; ++i)
         {
-            const float l = v.left[(size_t) i] * post * juce::jmin(1.0f, panL);
-            const float r = v.right[(size_t) i] * post * juce::jmin(1.0f, panR);
+            const float ramp = (float) (i + 1) / (float) n;
+            const float l = v.left[(size_t) i] * post * (panL0 + (panL - panL0) * ramp);
+            const float r = v.right[(size_t) i] * post * (panR0 + (panR - panR0) * ramp);
             if (outR != nullptr)
             {
                 outL[i] += l;
