@@ -212,7 +212,16 @@ struct SamplerEngine::Voice
     // FM: the modulator's phase (cycles) and its last output (for feedback)
     double fmPhase = 0.0;
     float fmLast = 0.0f;
-    float wavePosition = -1.0f;        // once the sample has ended: what the stretcher still holds, to play out
+    float wavePosition = -1.0f;        // the position, eased per block (-1: not yet set)
+    // Scan (sample zones, Position Mode Scan): overlapping Hann-windowed grains, each
+    // reading the sample at the note's pitch from where the position was when it began
+    struct Grain { double read = 0.0; float phase = 0.0f; bool active = false; };
+    static constexpr int kGrains = 8;
+    std::array<Grain, kGrains> grains;
+    bool scanning = false;
+    float grainCountdown = 0.0f;       // output samples until the next grain
+    juce::uint32 grainRandom = 1;      // jitter: a little of each grain's start and spacing
+    float nextRandom() { grainRandom = grainRandom * 1664525u + 1013904223u; return (float) (grainRandom >> 8) / 16777216.0f; }
 
     std::vector<float> left, right, scratchL, scratchR;
 
@@ -561,7 +570,10 @@ void SamplerEngine::noteOn(int note, float velocity, const EngineParams& params,
                 const float golden = std::fmod((float) u * 0.6180339f, 1.0f);   // spread evenly, no two alike
                 startMs = u == 0 ? 0.0 : 3.0 + 21.0 * (params.unisonMode == UnisonMode::Random ? random(m_random) : golden);
             }
-            const auto startFrames = (juce::int64) (startMs / 1000.0 * zone.sample->sampleRate);
+            // Position Mode Start: the Position knob sets where the note starts in the sample
+            const auto length = juce::jmax<juce::int64>(0, zone.loop.sampleEnd - zone.loop.sampleStart);
+            const auto startFrames = (juce::int64) (startMs / 1000.0 * zone.sample->sampleRate)
+                                   + (params.positionScan || zone.isWavetable() ? 0 : (juce::int64) (juce::jlimit(0.0f, 1.0f, params.position) * (float) length));
             v.position = (double) juce::jmin(zone.loop.sampleStart + startFrames, juce::jmax(zone.loop.sampleStart, zone.loop.sampleEnd - 4));
         }
         v.amp.set(params.amp);
@@ -589,8 +601,13 @@ void SamplerEngine::noteOn(int note, float velocity, const EngineParams& params,
         v.fmLast = 0.0f;
         v.wavePhase = unison > 1 && params.unisonMode != UnisonMode::Classic ? std::fmod((double) u * 0.6180339, 1.0) : 0.0;   // wavetables: out of phase too
         v.wavePosition = -1.0f;
-        if (zone.isWavetable())
-            v.stretched = v.stretchesTime = false;   // a wavetable plays its cycle at the note's pitch
+        v.scanning = params.positionScan && ! zone.isWavetable();
+        for (auto& g : v.grains)
+            g.active = false;
+        v.grainCountdown = 0.0f;
+        v.grainRandom = (juce::uint32) (v.order * 2654435761u) | 1u;
+        if (zone.isWavetable() || v.scanning)
+            v.stretched = v.stretchesTime = false;   // a wavetable plays its cycle, and grains read the sample, at the note's pitch
         if (v.stretched)
         {
             const double step = zone.sample->sampleRate / m_sampleRate;
@@ -723,6 +740,10 @@ void SamplerEngine::updateUnison(const EngineParams& params)
                 v.fmPhase = leader->fmPhase;
                 v.fmLast = leader->fmLast;
                 v.wavePosition = leader->wavePosition;
+                v.scanning = leader->scanning;
+                v.grains = leader->grains;
+                v.grainCountdown = leader->grainCountdown;
+                v.grainRandom = (juce::uint32) ((v.order + (juce::uint64) u * 7919u) * 2654435761u) | 1u;
 
                 v.stack = id;
                 v.unisonIndex = u;
@@ -738,7 +759,7 @@ void SamplerEngine::updateUnison(const EngineParams& params)
                 const bool apart = params.unisonMode != UnisonMode::Classic;
                 v.wavePhase = leader->wavePhase + (apart ? std::fmod((double) u * 0.6180339, 1.0) : 0.0);
                 v.wavePhase -= std::floor(v.wavePhase);
-                if (apart && ! zone.isWavetable())
+                if (apart && ! zone.isWavetable() && ! v.scanning)
                 {
                     const float golden = std::fmod((float) u * 0.6180339f, 1.0f);
                     const double ms = 3.0 + 21.0 * (params.unisonMode == UnisonMode::Random ? random(m_random) : golden);
@@ -1022,7 +1043,7 @@ void SamplerEngine::renderVoices(juce::AudioBuffer<float>& buffer, int start, in
             const double frequency = 440.0 * std::pow(2.0, ((double) zone.root + semitones - 69.0) / 12.0);
             const double increment = frequency / m_sampleRate;
             const int level = table.levelFor(frequency, m_sampleRate);
-            const float target = juce::jlimit(0.0f, 1.0f, params.wavePosition + positionEnvValue * params.positionEnvAmount + mods.position);
+            const float target = juce::jlimit(0.0f, 1.0f, params.position + positionEnvValue * params.positionEnvAmount + mods.position);
             const float from = v.wavePosition < 0.0f ? target : v.wavePosition;
             for (int i = 0; i < n; ++i)
             {
@@ -1040,6 +1061,55 @@ void SamplerEngine::renderVoices(juce::AudioBuffer<float>& buffer, int start, in
                     v.wavePhase -= std::floor(v.wavePhase);
             }
             v.wavePosition = target;
+        }
+        else if (v.scanning)
+        {
+            // Scan: the read point follows the position (eased across the block); a grain
+            // starts every quarter of the grain size (4 overlapping, a little jitter so
+            // they don't comb), each reading at the note's pitch
+            const double increment = std::pow(2.0, semitones / 12.0) * zone.sample->sampleRate / m_sampleRate;
+            const double first = (double) zone.loop.sampleStart, last = (double) zone.loop.sampleEnd - 1.0;
+            const float target = juce::jlimit(0.0f, 1.0f, params.position + positionEnvValue * params.positionEnvAmount + mods.position);
+            const float from = v.wavePosition < 0.0f ? target : v.wavePosition;
+            const float grainLength = juce::jmax(16.0f, params.grainSize * (float) m_sampleRate);
+            const float window = 1.0f / grainLength, spacing = grainLength * 0.25f;
+            const bool stereo = zone.sample->audio.getNumChannels() > 1;
+            for (int i = 0; i < n; ++i)
+            {
+                if ((v.grainCountdown -= 1.0f) <= 0.0f)
+                {
+                    for (auto& g : v.grains)
+                        if (! g.active)
+                        {
+                            const float position = from + (target - from) * (float) i / (float) n;
+                            const double jitter = (double) (v.nextRandom() - 0.5f) * 0.1 * grainLength * increment;
+                            g.read = first + (double) position * (last - first) + jitter;
+                            g.phase = 0.0f;
+                            g.active = true;
+                            break;
+                        }
+                    v.grainCountdown += spacing * (0.9f + 0.2f * v.nextRandom());
+                }
+                const double fmOffset = fm ? modulator() * rootCycle : 0.0;
+                float l = 0.0f, r = 0.0f;
+                for (auto& g : v.grains)
+                {
+                    if (! g.active)
+                        continue;
+                    const float w = 0.5f - 0.5f * std::cos(juce::MathConstants<float>::twoPi * g.phase);
+                    const double p = juce::jlimit(first, last, g.read + fmOffset);
+                    const float gl = interpolate(zone, 0, p);
+                    l += w * gl;
+                    r += w * (stereo ? interpolate(zone, 1, p) : gl);
+                    g.read += increment;
+                    if ((g.phase += window) >= 1.0f)
+                        g.active = false;
+                }
+                v.left[(size_t) i] = l * 0.5f;    // 4 Hann windows overlapping sum to 2
+                v.right[(size_t) i] = r * 0.5f;
+            }
+            v.wavePosition = target;
+            v.position = first + (double) target * (last - first);   // the playhead the sample view shows
         }
         else if (v.stretched)
         {

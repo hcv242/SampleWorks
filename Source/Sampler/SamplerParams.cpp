@@ -178,9 +178,14 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout(std::s
     layout.add(std::make_unique<juce::AudioParameterChoice>(juce::ParameterID { id::stretchMode, 1 }, "Time Stretch",
                                                             juce::StringArray { "Per Zone", "All Zones" }, 0));
 
-    // Wavetable position (zones that are wavetables): 0 the first frame, 1 the last;
-    // the LFOs' Position and the position envelope move it
-    layout.add(floatParam(id::wavePosition, "Wavetable Position", { 0.0f, 1.0f }, 0.0f, percent(), parsePercent()));
+    // Position: in wavetable zones, the frame (0 the first, 1 the last). In sample
+    // zones, by the Position Mode: Start (where each note starts in the sample) or
+    // Scan (grains read around that point, held there while the note sounds). The
+    // LFOs, the matrix and the position envelope move it
+    layout.add(floatParam(id::position, "Position", { 0.0f, 1.0f }, 0.0f, percent(), parsePercent()));
+    layout.add(std::make_unique<juce::AudioParameterChoice>(juce::ParameterID { id::positionMode, 1 }, "Position Mode",
+                                                            juce::StringArray { "Start", "Scan" }, 0));
+    layout.add(floatParam(id::grainSize, "Grain Size", skewed(0.01f, 0.5f, 0.08f), 0.08f, [](float v) { return timeText(v); }, parseTime()));
 
     // FM: a sine modulator for each voice, at Ratio times the note's frequency (Fine
     // detunes it), phase-modulating the sample or wavetable it plays; Amount is the

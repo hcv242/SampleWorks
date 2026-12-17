@@ -42,7 +42,9 @@ struct EngineParams
     float speed = 1.0f;
     bool speedSync = false;
     bool stretchAll = false;        // every zone stretched (else the zones set to Stretch)
-    float wavePosition = 0.0f;      // wavetable zones: 0..1 across the frames
+    float position = 0.0f;          // 0..1: wavetable zones across the frames; sample zones the start, or the scan point
+    bool positionScan = false;      // sample zones: Position scans the sample with grains (else sets where notes start)
+    float grainSize = 0.08f;        // seconds
     bool mpe = true;                // always on: channels 2-16 bend their own notes (no UI or parameter)
     bool legato = false;            // one note at a time, joined: no new attack while a key is held
     int unisonVoices = 1;

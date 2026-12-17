@@ -137,7 +137,8 @@ private:
     ParamField m_bendUp, m_bendDown;      // Play: the pitch wheel's range up and down
     juce::Rectangle<int> m_bendLabel;
     ParamChoice m_stretchMode, m_unisonMode;
-    ParamKnob m_unisonVoices, m_unisonDetune, m_unisonSpread, m_wavePosition;
+    ParamKnob m_unisonVoices, m_unisonDetune, m_unisonSpread, m_position, m_grainSize;
+    ParamChoice m_positionMode;
 
     // Output and theme
     LevelMeter m_meter;

@@ -63,7 +63,9 @@ SamplerEditor::SamplerEditor(SamplerProcessor& p)
       m_fmAmount(p.getParameters(), id::fmAmount, "Amount"),
       m_fmFeedback(p.getParameters(), id::fmFeedback, "Feedback"),
       m_fmEnv(p.getParameters(), id::fmEnv, "Envelope"),
-      m_wavePosition(p.getParameters(), id::wavePosition, "Position"),
+      m_position(p.getParameters(), id::position, "Position"),
+      m_grainSize(p.getParameters(), id::grainSize, "Grain"),
+      m_positionMode(p.getParameters(), id::positionMode, juce::String()),
       m_meter(p.outputPeak)
 {
     setLookAndFeel(&m_look);
@@ -403,7 +405,7 @@ SamplerEditor::SamplerEditor(SamplerProcessor& p)
     addAndMakeVisible(m_legato);
     m_legato.setTooltip("Legato: one note at a time. A note played while another is held carries on the sounding one "
                         "(no new attack), gliding by Glide; letting go goes back to the key still held.");
-    for (juce::Component* c : std::initializer_list<juce::Component*> { &m_stretchMode, &m_unisonVoices, &m_unisonDetune, &m_unisonSpread, &m_unisonMode, &m_wavePosition })
+    for (juce::Component* c : std::initializer_list<juce::Component*> { &m_stretchMode, &m_unisonVoices, &m_unisonDetune, &m_unisonSpread, &m_unisonMode, &m_position, &m_positionMode, &m_grainSize })
         addAndMakeVisible(c);
 
     addAndMakeVisible(m_meter);
@@ -691,7 +693,13 @@ void SamplerEditor::layout(juce::Rectangle<int> bounds)
     m_sampleArea = span(rowA, 0, 10);
     m_zoneArea = span(rowA, 10, 6);
     // The sample view, and at its right the wavetable position (one knob column)
-    m_wavePosition.setBounds(juce::Rectangle<int>(colX(9), rowA.getY() + header + 6, colW, ParamKnob::cellHeight));
+    // (sample zones: below it, its mode, Start or Scan, and the scan's grain size)
+    m_position.setBounds(juce::Rectangle<int>(colX(9), rowA.getY() + header + 6, colW, ParamKnob::cellHeight));
+    m_positionMode.setBounds(juce::Rectangle<int>(colX(9), m_position.getBottom() + 4, colW, 20).reduced(6, 0));
+    m_positionMode.box().setTooltip("Sample zones. Start: Position sets where each note starts in the sample. "
+                                    "Scan: grains read the sample around Position while the note sounds, at the key's pitch "
+                                    "(move Position, its envelope or an LFO to scrub through the sound). Wavetables: the frame either way.");
+    m_grainSize.setBounds(juce::Rectangle<int>(colX(9), m_positionMode.getBottom() + 4, colW, ParamKnob::cellHeight));
     m_wave.setBounds(m_sampleArea.withTrimmedTop(header).withRight(colX(9)).reduced(8, 8));
     // In the sample's title strip, at the right: the file before / after the loaded one in its folder
     {
@@ -931,13 +939,16 @@ void SamplerEditor::timerCallback()
     m_balance.setEnabled(state.getRawParameterValue(id::routing)->load() > 0.5f);
     m_master[6]->setEnabled(state.getRawParameterValue(id::speedSync)->load() < 0.5f);
     {
-        // Position: for wavetable zones (lit when the program has one)
-        bool anyWavetable = false;
+        // Position: the mode and grain size are for sample zones (lit when the program has
+        // one; the grain size in Scan only)
+        bool anySample = false;
         if (m_program != nullptr)
             for (auto& z : m_program->zones)
-                anyWavetable = anyWavetable || z.isWavetable();
-        m_wavePosition.setEnabled(anyWavetable);
-        m_wave.setWavePosition(state.getRawParameterValue(id::wavePosition)->load());
+                anySample = anySample || ! z.isWavetable();
+        const bool scan = state.getRawParameterValue(id::positionMode)->load() > 0.5f;
+        m_positionMode.setEnabled(anySample);
+        m_grainSize.setEnabled(anySample && scan);
+        m_wave.setWavePosition(state.getRawParameterValue(id::position)->load());
     }
     const bool unison = state.getRawParameterValue(id::unisonVoices)->load() > 1.5f;
     m_unisonDetune.setEnabled(unison);

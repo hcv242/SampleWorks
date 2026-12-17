@@ -173,7 +173,8 @@ namespace id
         velocity = "velocity", glide = "glide", polyphony = "polyphony",
         routing = "routing", balance = "balance",
         speed = "speed", speedSync = "speedSync", drivePosition = "drivePosition",
-        stretchMode = "stretchMode", unisonVoices = "unisonVoices", unisonDetune = "unisonDetune", unisonSpread = "unisonSpread", unisonMode = "unisonMode", fmAmount = "fmAmount", fmRatio = "fmRatio", fmFine = "fmFine", fmFeedback = "fmFeedback", fmEnv = "fmEnv", legato = "legato", wavePosition = "wavePosition";
+        stretchMode = "stretchMode", unisonVoices = "unisonVoices", unisonDetune = "unisonDetune", unisonSpread = "unisonSpread", unisonMode = "unisonMode", fmAmount = "fmAmount", fmRatio = "fmRatio", fmFine = "fmFine", fmFeedback = "fmFeedback", fmEnv = "fmEnv", legato = "legato",
+        position = "position", positionMode = "positionMode", grainSize = "grainSize";
 
     // Filters: "f1Type", "f2Cutoff", ...
     inline juce::String filter(int index, const char* name) { return "f" + juce::String(index + 1) + name; }

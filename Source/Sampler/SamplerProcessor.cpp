@@ -21,7 +21,7 @@ namespace sampler
 
 struct SamplerProcessor::Raw
 {
-    std::atomic<float> *drivePosition, *volume, *tune, *fine, *bendUp, *bendDown, *velocity, *glide, *polyphony, *speed, *speedSync, *routing, *balance, *stretchMode, *unisonVoices, *unisonDetune, *unisonSpread, *unisonMode, *fmAmount, *fmRatio, *fmFine, *fmFeedback, *fmEnv, *legato, *wavePosition;
+    std::atomic<float> *drivePosition, *volume, *tune, *fine, *bendUp, *bendDown, *velocity, *glide, *polyphony, *speed, *speedSync, *routing, *balance, *stretchMode, *unisonVoices, *unisonDetune, *unisonSpread, *unisonMode, *fmAmount, *fmRatio, *fmFine, *fmFeedback, *fmEnv, *legato, *position, *positionMode, *grainSize;
     struct F { std::atomic<float> *type, *cutoff, *resonance, *drive, *keyTrack, *envAmount, *shape; };
     std::array<F, 2> filters;
     struct E { std::atomic<float> *attack, *decay, *sustain, *release, *attackCurve, *decayCurve, *releaseCurve; };
@@ -50,7 +50,8 @@ SamplerProcessor::SamplerProcessor()
     r.velocity = get(id::velocity); r.glide = get(id::glide); r.polyphony = get(id::polyphony);
     r.speed = get(id::speed); r.speedSync = get(id::speedSync); r.stretchMode = get(id::stretchMode);
     r.unisonVoices = get(id::unisonVoices); r.unisonDetune = get(id::unisonDetune); r.unisonSpread = get(id::unisonSpread); r.unisonMode = get(id::unisonMode);
-    r.fmAmount = get(id::fmAmount); r.fmRatio = get(id::fmRatio); r.fmFine = get(id::fmFine); r.fmFeedback = get(id::fmFeedback); r.fmEnv = get(id::fmEnv); r.legato = get(id::legato); r.wavePosition = get(id::wavePosition);
+    r.fmAmount = get(id::fmAmount); r.fmRatio = get(id::fmRatio); r.fmFine = get(id::fmFine); r.fmFeedback = get(id::fmFeedback); r.fmEnv = get(id::fmEnv); r.legato = get(id::legato); r.position = get(id::position);
+    r.positionMode = get(id::positionMode); r.grainSize = get(id::grainSize);
     r.drivePosition = get(id::drivePosition);
     r.routing = get(id::routing); r.balance = get(id::balance);
     for (int f = 0; f < 2; ++f)
@@ -114,7 +115,9 @@ void SamplerProcessor::readParameters(EngineParams& p) const
     p.fmFeedback = r.fmFeedback->load(); p.fmEnv = juce::jlimit(0, 3, (int) r.fmEnv->load());
     p.unisonMode = (UnisonMode) juce::jlimit(0, 3, (int) r.unisonMode->load());
     p.legato = r.legato->load() > 0.5f;
-    p.wavePosition = r.wavePosition->load();
+    p.position = r.position->load();
+    p.positionScan = r.positionMode->load() > 0.5f;
+    p.grainSize = r.grainSize->load();
     p.parallel = r.routing->load() > 0.5f;
     p.driveAfterAmp = r.drivePosition->load() > 0.5f; p.balance = r.balance->load();
     for (size_t f = 0; f < 2; ++f)
