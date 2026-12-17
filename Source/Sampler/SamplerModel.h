@@ -48,6 +48,7 @@ struct Zone
 {
     std::shared_ptr<const SampleData> sample;
     juce::String name;
+    juce::String sourceFile;        // the audio file it was loaded from (empty: from an instrument): where its file arrows step from
     int keyLow = 0, keyHigh = 127;
     int velLow = 1, velHigh = 127;
     int root = 60;                  // key at which the sample plays at its recorded pitch

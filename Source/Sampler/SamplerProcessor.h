@@ -81,6 +81,9 @@ public:
     void loadFile(const juce::File& file, int slot, std::function<void(juce::Result)> done);
     /** Adds audio files to a slot's program as zones. */
     void addFiles(const juce::Array<juce::File>& files, int slot, std::function<void(juce::Result)> done);
+    /** Swaps one zone's sample for an audio file, keeping the zone's keys,
+        velocities, root and settings; the other zones are left as they are. */
+    void replaceZoneSample(const juce::File& file, int slot, int zone, std::function<void(juce::Result)> done);
 
     bool isLoading() const { return m_loading.load(); }
     float getLoadProgress() const { return m_loadProgress.load(); }

@@ -109,8 +109,8 @@ SamplerEditor::SamplerEditor(SamplerProcessor& p)
         addAndMakeVisible(*b);
         b->onClick = [this, b] { stepFile(b == &m_prevFile ? -1 : 1); };
     }
-    m_prevFile.setTooltip("Load the previous sample or instrument in the loaded file's folder");
-    m_nextFile.setTooltip("Load the next sample or instrument in the loaded file's folder");
+    m_prevFile.setTooltip("Load the previous sample or instrument in the loaded file's folder (with several zones: only the selected zone's sample changes)");
+    m_nextFile.setTooltip("Load the next sample or instrument in the loaded file's folder (with several zones: only the selected zone's sample changes)");
     for (auto* b : { &m_prevZone, &m_nextZone, &m_findLoop, &m_deleteZone, &m_cutLoop, &m_resetLoop, &m_seam })
         addAndMakeVisible(*b);
     m_findLoop.setTooltip("Find the best loop around the current one (or in the second half of the sample). Press again for the next one");
@@ -969,7 +969,8 @@ void SamplerEditor::refresh()
     m_programButton.setButtonText(juce::String(currentSlot() + 1).paddedLeft('0', 3) + juce::String::fromUTF8("  \xc2\xb7  ") + name);
     m_zoneMap.setProgram(m_program, m_selectedZone);
     m_wave.setZone(selectedZone(), m_selectedZone);
-    const bool fromFile = m_program != nullptr && m_program->sourceFile.isNotEmpty();
+    const bool fromFile = m_program != nullptr
+                          && (m_program->sourceFile.isNotEmpty() || (selectedZone() != nullptr && selectedZone()->sourceFile.isNotEmpty()));
     m_prevFile.setEnabled(fromFile);
     m_nextFile.setEnabled(fromFile);
     refreshZoneFields();
@@ -1270,9 +1271,29 @@ void SamplerEditor::showProgramMenu()
 
 void SamplerEditor::stepFile(int direction)
 {
-    // Replaces the program with the next (or previous) sample or instrument
-    // beside the one it was loaded from
-    if (m_program == nullptr || m_program->sourceFile.isEmpty() || m_processor.isLoading())
+    if (m_program == nullptr || m_processor.isLoading())
+        return;
+    // Several zones, the selected one from an audio file: only that zone's
+    // sample steps to the next (or previous) one in its folder, so the other
+    // zones (a duplicate, a layer) stay as they are
+    if (const auto* zone = selectedZone(); zone != nullptr && m_program->zones.size() > 1 && zone->sourceFile.isNotEmpty())
+    {
+        const auto next = siblingFile(juce::File(zone->sourceFile), direction);
+        if (next == juce::File())
+        {
+            setMessage("No other sample in this folder");
+            return;
+        }
+        m_processor.replaceZoneSample(next, currentSlot(), m_selectedZone, [this, name = next.getFileName()](juce::Result r)
+        {
+            setMessage(r.wasOk() ? "ZONE: " + name.toUpperCase() : r.getErrorMessage());
+            refresh();
+        });
+        return;
+    }
+    // Otherwise the program is replaced with the next (or previous) sample or
+    // instrument beside the one it was loaded from
+    if (m_program->sourceFile.isEmpty())
         return;
     const auto next = siblingFile(juce::File(m_program->sourceFile), direction);
     if (next == juce::File())

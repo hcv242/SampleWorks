@@ -295,6 +295,46 @@ void SamplerProcessor::addFiles(const juce::Array<juce::File>& files, int slot, 
     });
 }
 
+void SamplerProcessor::replaceZoneSample(const juce::File& file, int slot, int zone, std::function<void(juce::Result)> done)
+{
+    m_loading = true;
+    m_loader.addJob([this, file, slot, zone, done]
+    {
+        auto loaded = std::make_shared<Program>();
+        auto result = addAudioFiles({ file }, *loaded);
+        juce::MessageManager::callAsync([this, alive = m_alive, loaded, slot, zone, result, done]
+        {
+            if (! *alive)
+                return;
+            m_loading = false;
+            auto current = getProgram(slot);
+            auto outcome = result;
+            if (outcome.wasOk() && (current == nullptr || zone < 0 || zone >= (int) current->zones.size() || loaded->zones.empty()))
+                outcome = juce::Result::fail("The zone is gone");
+            if (outcome.wasOk())
+            {
+                auto program = std::make_shared<Program>(*current);
+                auto& z = program->zones[(size_t) zone];
+                const auto& from = loaded->zones.front();
+                // The new sample, its name, loop and tempo; the zone's mapping and settings stay
+                z.sample = from.sample;
+                z.name = from.name;
+                z.sourceFile = from.sourceFile;
+                z.loop = from.loop;
+                z.original = from.original;
+                z.bpm = from.bpm;
+                z.wavetableFrame = from.wavetableFrame;
+                z.crossfade = nullptr;
+                z.wavetable = nullptr;
+                z.prepare();
+                setProgram(slot, program);
+            }
+            if (done)
+                done(outcome);
+        });
+    });
+}
+
 void SamplerProcessor::timerCallback()
 {
     // Programs and banks the audio thread no longer holds are freed here

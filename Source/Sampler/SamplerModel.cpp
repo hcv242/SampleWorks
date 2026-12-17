@@ -255,6 +255,7 @@ juce::Result addAudioFiles(const juce::Array<juce::File>& files, Program& progra
         // The tempo the file states (ACID, iXML, tags) or its name gives
         const auto tempo = sampleworks::readTempoInfo(file, data->audio.getNumSamples() / data->sampleRate);
         // A wavetable (its frame size in the file): single cycles, no tempo, no loop
+        z.sourceFile = file.getFullPathName();
         z.wavetableFrame = wavetableFrameSizeOf(file);
         if (z.wavetableFrame > 0)
             z.loop.loopOn = false;
@@ -398,6 +399,7 @@ juce::ValueTree toValueTree(const Program& program)
         v.setProperty("stretch", z.stretch, nullptr);
         v.setProperty("bpm", z.bpm, nullptr);
         v.setProperty("wavetable", z.wavetableFrame, nullptr);
+        v.setProperty("source", z.sourceFile, nullptr);
         zones.appendChild(v, nullptr);
     }
     tree.appendChild(zones, nullptr);
@@ -460,6 +462,7 @@ std::shared_ptr<Program> fromValueTree(const juce::ValueTree& tree)
         z.stretch = (bool) v["stretch"];
         z.bpm = (float) (double) v["bpm"];
         z.wavetableFrame = (int) v.getProperty("wavetable", 0);
+        z.sourceFile = v.getProperty("source", {}).toString();
         z.prepare();
         program->zones.push_back(std::move(z));
     }
