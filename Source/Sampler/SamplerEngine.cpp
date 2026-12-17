@@ -161,7 +161,7 @@ namespace
     /** The modulations of a sub-block. */
     struct Mods
     {
-        float pitch = 0, position = 0, cutoff[2] {}, resonance[2] {}, drive = 0, volume = 1, pan = 0, fm = 0;
+        float pitch = 0, position = 0, cutoff[2] {}, resonance[2] {}, envDepth[2] {}, shape[2] {}, keyTrack[2] {}, drive = 0, volume = 1, pan = 0, fm = 0;
     };
 }
 
@@ -873,6 +873,12 @@ void SamplerEngine::renderVoices(juce::AudioBuffer<float>& buffer, int start, in
                 break;
             case ModDest::Pan:        lfoMods.pan += p.amount * (m_lfos[(size_t) l].value * 2.0f - 1.0f); break;
             case ModDest::FmAmount:   lfoMods.fm += value; break;
+            case ModDest::EnvDepth1:  lfoMods.envDepth[0] += value * 4.0f; break;
+            case ModDest::EnvDepth2:  lfoMods.envDepth[1] += value * 4.0f; break;
+            case ModDest::Shape1:     lfoMods.shape[0] += value; break;
+            case ModDest::Shape2:     lfoMods.shape[1] += value; break;
+            case ModDest::KeyTrack1:  lfoMods.keyTrack[0] += value; break;
+            case ModDest::KeyTrack2:  lfoMods.keyTrack[1] += value; break;
             default: break;
         }
     }
@@ -938,6 +944,12 @@ void SamplerEngine::renderVoices(juce::AudioBuffer<float>& buffer, int start, in
                     break;
                 case ModDest::Pan:        mods.pan += value; break;
                 case ModDest::FmAmount:   mods.fm += value; break;
+                case ModDest::EnvDepth1:  mods.envDepth[0] += value * 4.0f; break;   // octaves at the envelope's peak
+                case ModDest::EnvDepth2:  mods.envDepth[1] += value * 4.0f; break;
+                case ModDest::Shape1:     mods.shape[0] += value; break;
+                case ModDest::Shape2:     mods.shape[1] += value; break;
+                case ModDest::KeyTrack1:  mods.keyTrack[0] += value; break;
+                case ModDest::KeyTrack2:  mods.keyTrack[1] += value; break;
                 default: break;
             }
         }
@@ -1073,9 +1085,10 @@ void SamplerEngine::renderVoices(juce::AudioBuffer<float>& buffer, int start, in
         for (int f = 0; f < 2; ++f)
         {
             const auto& fp = params.filters[(size_t) f];
-            const float octaves = fp.keyTrack * (float) (v.note - 60) / 12.0f + fp.envAmount * filterEnvValue + mods.cutoff[f];
+            const float keyTrack = juce::jlimit(0.0f, 1.0f, fp.keyTrack + mods.keyTrack[f]);
+            const float octaves = keyTrack * (float) (v.note - 60) / 12.0f + (fp.envAmount + mods.envDepth[f]) * filterEnvValue + mods.cutoff[f];
             v.filters[(size_t) f].setup(fp.kind, fp.cutoff * std::pow(2.0f, octaves),
-                                        fp.resonance + mods.resonance[f], fp.shape,
+                                        fp.resonance + mods.resonance[f], juce::jlimit(0.0f, 1.0f, fp.shape + mods.shape[f]),
                                         params.driveAfterAmp ? 0.0f : juce::jmax(0.0f, fp.drive + mods.drive));
         }
         if (! params.parallel)

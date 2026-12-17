@@ -136,11 +136,15 @@ inline const std::array<SyncDivision, 19>& syncDivisions()
     return d;
 }
 
-enum class ModDest { Off, Pitch, Position, Cutoff1, Cutoff2, CutoffBoth, Resonance1, Resonance2, Drive, Volume, Pan, FmAmount, Count };
+enum class ModDest { Off, Pitch, Position, Cutoff1, Cutoff2, CutoffBoth, Resonance1, Resonance2, Drive, Volume, Pan, FmAmount,
+                     EnvDepth1, EnvDepth2, Shape1, Shape2, KeyTrack1, KeyTrack2, Count };
 inline juce::StringArray modDestNames()
 {
     return { "Off", "Pitch", "Position", "Filter 1 Cutoff", "Filter 2 Cutoff", "Both Cutoffs",
-             "Filter 1 Resonance", "Filter 2 Resonance", "Drive", "Volume", "Pan", "FM Amount" };
+             "Filter 1 Resonance", "Filter 2 Resonance", "Drive", "Volume", "Pan", "FM Amount",
+             "Filter 1 Env Depth", "Filter 2 Env Depth",
+             "Filter 1 Shape", "Filter 2 Shape",   // what the filter type's Shape knob is: vowel, phaser stages, flanger mix, bell / shelf gain
+             "Filter 1 Key Track", "Filter 2 Key Track" };
 }
 
 /** The modulation matrix's sources. Envelopes, velocity, mod wheel and
