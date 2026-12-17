@@ -69,8 +69,34 @@ juce::StringArray loadableExtensions()
 bool canLoad(const juce::File& file)
 {
     if (file.hasFileExtension("bin"))
-        return file.getFileName().equalsIgnoreCase("PADCONF.BIN");
+        return file.getFileName().equalsIgnoreCase("PADCONF.BIN") || ins::isSrJv80Rom(file);
     return loadableExtensions().contains(file.getFileExtension().substring(1), true);
+}
+
+bool isWaveRom(const juce::File& file)
+{
+    return ins::isSrJv80Rom(file);
+}
+
+std::vector<std::shared_ptr<const Program>> splitByGroup(const Program& program, int limit)
+{
+    std::vector<std::shared_ptr<Program>> out;
+    std::map<juce::String, Program*> byGroup;
+    for (const auto& z : program.zones)
+    {
+        auto& p = byGroup[z.group];
+        if (p == nullptr)
+        {
+            if ((int) out.size() >= limit)
+                continue;
+            out.push_back(std::make_shared<Program>());
+            p = out.back().get();
+            p->name = (program.name + " " + z.group).trim();
+            p->sourceFile = program.sourceFile;
+        }
+        p->zones.push_back(z);
+    }
+    return { out.begin(), out.end() };
 }
 
 bool isAudioFile(const juce::File& file)

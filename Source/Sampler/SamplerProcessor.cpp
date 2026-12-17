@@ -257,13 +257,21 @@ void SamplerProcessor::loadFile(const juce::File& file, int slot, std::function<
         auto program = std::make_shared<Program>();
         auto result = loadProgram(file, *program, [this](double p) { m_loadProgress = (float) p; });
         program->sourceFile = file.getFullPathName();
-        juce::MessageManager::callAsync([this, alive = m_alive, program, slot, result, done]
+        // A wave ROM holds many multisamples: one per slot from this one on
+        auto programs = isWaveRom(file) ? splitByGroup(*program, 128 - juce::jlimit(0, 127, slot))
+                                        : std::vector<std::shared_ptr<const Program>> { program };
+        juce::MessageManager::callAsync([this, alive = m_alive, programs, slot, result, done]
         {
             if (! *alive)
                 return;
             m_loading = false;
             if (result.wasOk())
-                setProgram(slot, program);
+            {
+                auto bank = std::make_shared<Bank>(*m_bank);
+                for (size_t i = 0; i < programs.size(); ++i)
+                    bank->programs[(size_t) juce::jlimit(0, 127, slot) + i] = programs[i];
+                publishBank(bank);
+            }
             if (done)
                 done(result);
         });

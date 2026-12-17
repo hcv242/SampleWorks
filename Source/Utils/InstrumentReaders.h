@@ -121,6 +121,18 @@ juce::Result readSp404(const juce::File& file, const SampleSink& sink, const Pro
 juce::Result readMc707(const juce::File& file, const SampleSink& sink, const ProgressCallback& progress);
 juce::Result readZenCore(const juce::File& file, const SampleSink& sink, const ProgressCallback& progress);
 
+// Reader of InstrumentReadersRoland.cpp
+/** Roland SR-JV80 expansion board wave ROM dumps (.bin, .rom; scrambled or
+    already descrambled): every sample, each multisample as a group. */
+juce::Result readSrJv80(const juce::File& file, const SampleSink& sink, const ProgressCallback& progress);
+/** A .bin or .rom file of whole 1 MB blocks (what an SR-JV80 dump is). */
+bool isSrJv80Rom(const juce::File& file);
+/** The ROM's address and data line scrambling (exposed for tests). */
+std::vector<juce::uint8> descrambleSrJv80(const juce::uint8* rom, size_t size);
+std::vector<juce::uint8> scrambleSrJv80(const juce::uint8* plain, size_t size);
+/** Decodes `length` samples of differential PCM from `start` of a plain image. */
+void decodeSrJv80(const std::vector<juce::uint8>& image, int start, int length, float* out);
+
 /** A note given as a MIDI number or a name with sharps or flats (C3 = 60);
     -1 if it is neither. */
 int parseNoteC3(const juce::String& text);

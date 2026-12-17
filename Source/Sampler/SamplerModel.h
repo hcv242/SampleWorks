@@ -102,6 +102,12 @@ bool isAudioFile(const juce::File& file);
     in name order, wrapping around. None when it is the only one. */
 juce::File siblingFile(const juce::File& file, int direction);
 
+/** A ROM dump of many multisamples (Roland SR-JV80), loaded one per slot. */
+bool isWaveRom(const juce::File& file);
+/** One program per zone group of `program`, in order, at most `limit`;
+    named "<program> <group>". */
+std::vector<std::shared_ptr<const Program>> splitByGroup(const Program& program, int limit);
+
 /** Reads an instrument (any format SampleWorks reads) or an audio file. */
 juce::Result loadProgram(const juce::File& file, Program& program,
                          const std::function<void(double)>& progress = nullptr);
