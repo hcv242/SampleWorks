@@ -328,7 +328,7 @@ void SamplerLook::drawButtonBackground(juce::Graphics& g, juce::Button& button, 
 void SamplerLook::drawButtonText(juce::Graphics& g, juce::TextButton& button, bool, bool)
 {
     g.setFont(valueFont(12.0f));
-    g.setColour(! button.isEnabled() ? engraved.withAlpha(0.5f) : button.getToggleState() ? juce::Colour(0xff26282c) : silk);
+    g.setColour(! button.isEnabled() ? engraved.withAlpha(0.5f) : button.getToggleState() && ! (bool) button.getProperties().getWithDefault("lightText", false) ? juce::Colour(0xff26282c) : silk);
     g.drawFittedText(button.getButtonText(), button.getLocalBounds().reduced(6, 0), juce::Justification::centred, 1, 0.8f);
 }
 

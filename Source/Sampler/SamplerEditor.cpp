@@ -615,8 +615,12 @@ void SamplerEditor::applyAccents()
     SamplerLook::setAccent(m_seam, loop);
     SamplerLook::setAccent(m_zoneMap, amber);
     SamplerLook::setAccent(m_keysButton, amber);
-    SamplerLook::setAccent(m_matrixButton, amber);
-    SamplerLook::setAccent(m_zoneButton, amber);
+    // The zone box's tabs: a deep blue when selected, its name white
+    for (auto* b : { &m_zoneButton, &m_matrixButton })
+    {
+        SamplerLook::setAccent(*b, (palette::theme == palette::Theme::Print ? palette::loop : palette::lavender).darker(0.7f));
+        b->getProperties().set("lightText", true);
+    }
     for (auto& row : m_matrix)
         for (juce::Component* comp : std::initializer_list<juce::Component*> { row.source.get(), row.dest.get(), row.amount.get() })
             SamplerLook::setAccent(*comp, amber);
