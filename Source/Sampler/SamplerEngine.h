@@ -71,6 +71,9 @@ struct EngineParams
         ModDest dest = ModDest::Off;
     };
     std::array<Lfo, kNumLfos> lfos;
+
+    struct MatrixSlot { ModSource source = ModSource::Off; ModDest dest = ModDest::Off; float amount = 0.0f; };
+    std::array<MatrixSlot, kMatrixSlots> matrix;
 };
 
 /** The host's transport for a block. */
@@ -145,6 +148,10 @@ private:
     float m_mpeBendRange = 48.0f;               // semitones (RPN 0 on a member channel sets it)
     std::array<int, 17> m_rpnMsb, m_rpnLsb;     // the RPN each channel selected (CC 101/100; 127: none)
     bool m_sustainPedal = false;
+    float m_modWheel = 0.0f;                    // CC 1 (any channel), 0..1
+    float m_pressure = 0.0f;                    // channel pressure (channel 1, or any channel with MPE off)
+    std::array<float, 17> m_channelPressure {}; // MPE: each member channel's pressure
+    std::array<float, 128> m_polyPressure {};   // polyphonic aftertouch, per key
     float m_lastNotePitch = -1.0f;
     std::array<bool, 128> m_keysDown {};
     std::array<int, 128> m_held {};             // the keys held, in the order they were pressed (legato goes back to the last)

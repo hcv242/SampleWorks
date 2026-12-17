@@ -28,6 +28,8 @@ namespace sampler
 
 /** The number of LFOs. */
 constexpr int kNumLfos = 3;
+/** The modulation matrix's slots (source -> destination -> amount). */
+constexpr int kMatrixSlots = 8;
 
 
 //==============================================================================
@@ -141,6 +143,16 @@ inline juce::StringArray modDestNames()
              "Filter 1 Resonance", "Filter 2 Resonance", "Drive", "Volume", "Pan", "FM Amount" };
 }
 
+/** The modulation matrix's sources. Envelopes, velocity, mod wheel and
+    aftertouch are unipolar (0..1); the LFOs and Key are bipolar (-1..1:
+    Key is +-1 five octaves from C3). */
+enum class ModSource { Off, AmpEnv, FilterEnv, PitchEnv, PositionEnv, Lfo1, Lfo2, Lfo3, Velocity, Key, ModWheel, Aftertouch, Count };
+inline juce::StringArray modSourceNames()
+{
+    return { "Off", "Amp Env", "Filter Env", "Pitch Env", "Position Env", "LFO 1", "LFO 2", "LFO 3",
+             "Velocity", "Key", "Mod Wheel", "Aftertouch" };
+}
+
 //==============================================================================
 // IDs
 
@@ -164,6 +176,9 @@ namespace id
 
     // LFOs: "lfo1Shape", ...
     inline juce::String lfo(int index, const char* name) { return "lfo" + juce::String(index + 1) + name; }
+
+    // Modulation matrix: "mm1Source", "mm1Dest", "mm1Amount", ...
+    inline juce::String matrix(int slot, const char* name) { return "mm" + juce::String(slot + 1) + name; }
 }
 
 /** Shared with the parameters' text functions, so the Shape knob of each

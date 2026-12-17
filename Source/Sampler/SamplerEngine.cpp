@@ -393,6 +393,18 @@ void SamplerEngine::handleMidi(const juce::MidiMessage& m, const EngineParams& p
         else if (member && m_rpnMsb[(size_t) channel] == 0 && m_rpnLsb[(size_t) channel] == 0)
             m_mpeBendRange = (float) juce::jlimit(1, 96, value);
     }
+    else if (m.isController() && m.getControllerNumber() == 1)
+        m_modWheel = (float) m.getControllerValue() / 127.0f;
+    else if (m.isChannelPressure())
+    {
+        const float pressure = (float) m.getChannelPressureValue() / 127.0f;
+        if (member)
+            m_channelPressure[(size_t) channel] = pressure;
+        else
+            m_pressure = pressure;
+    }
+    else if (m.isAftertouch())
+        m_polyPressure[(size_t) juce::jlimit(0, 127, m.getNoteNumber())] = (float) m.getAfterTouchValue() / 127.0f;
     else if (m.isSustainPedalOn())
         m_sustainPedal = true;
     else if (m.isSustainPedalOff())
@@ -837,28 +849,28 @@ void SamplerEngine::process(juce::AudioBuffer<float>& buffer, const juce::MidiBu
 void SamplerEngine::renderVoices(juce::AudioBuffer<float>& buffer, int start, int n,
                                  const EngineParams& params, const Transport& transport)
 {
-    // LFO modulations
-    Mods mods;
+    // LFO modulations (the same for every voice; the matrix adds each voice's own below)
+    Mods lfoMods;
     for (int l = 0; l < kNumLfos; ++l)
     {
         const auto& p = params.lfos[(size_t) l];
         const float value = m_lfos[(size_t) l].value * p.amount;
         switch (p.dest)
         {
-            case ModDest::Pitch:      mods.pitch += value * 12.0f; break;
-            case ModDest::Position:   mods.position += value; break;
-            case ModDest::Cutoff1:    mods.cutoff[0] += value * 4.0f; break;
-            case ModDest::Cutoff2:    mods.cutoff[1] += value * 4.0f; break;
-            case ModDest::CutoffBoth: mods.cutoff[0] += value * 4.0f; mods.cutoff[1] += value * 4.0f; break;
-            case ModDest::Resonance1: mods.resonance[0] += value; break;
-            case ModDest::Resonance2: mods.resonance[1] += value; break;
-            case ModDest::Drive:      mods.drive += value * 24.0f; break;
+            case ModDest::Pitch:      lfoMods.pitch += value * 12.0f; break;
+            case ModDest::Position:   lfoMods.position += value; break;
+            case ModDest::Cutoff1:    lfoMods.cutoff[0] += value * 4.0f; break;
+            case ModDest::Cutoff2:    lfoMods.cutoff[1] += value * 4.0f; break;
+            case ModDest::CutoffBoth: lfoMods.cutoff[0] += value * 4.0f; lfoMods.cutoff[1] += value * 4.0f; break;
+            case ModDest::Resonance1: lfoMods.resonance[0] += value; break;
+            case ModDest::Resonance2: lfoMods.resonance[1] += value; break;
+            case ModDest::Drive:      lfoMods.drive += value * 24.0f; break;
             case ModDest::Volume:
-                mods.volume *= p.amount >= 0.0f ? 1.0f - p.amount * m_lfos[(size_t) l].value
+                lfoMods.volume *= p.amount >= 0.0f ? 1.0f - p.amount * m_lfos[(size_t) l].value
                                                 : 1.0f + p.amount * (1.0f - m_lfos[(size_t) l].value);
                 break;
-            case ModDest::Pan:        mods.pan += p.amount * (m_lfos[(size_t) l].value * 2.0f - 1.0f); break;
-            case ModDest::FmAmount:   mods.fm += value; break;
+            case ModDest::Pan:        lfoMods.pan += p.amount * (m_lfos[(size_t) l].value * 2.0f - 1.0f); break;
+            case ModDest::FmAmount:   lfoMods.fm += value; break;
             default: break;
         }
     }
@@ -879,6 +891,53 @@ void SamplerEngine::renderVoices(juce::AudioBuffer<float>& buffer, int start, in
         v.filterEnv.set(params.filterEnv);
         v.pitchEnv.set(params.pitchEnv);
         v.positionEnv.set(params.positionEnv);
+
+        // The modulation matrix: each slot's source, for this voice, scaled by its amount
+        Mods mods = lfoMods;
+        for (const auto& slot : params.matrix)
+        {
+            if (slot.source == ModSource::Off || slot.dest == ModDest::Off || slot.amount == 0.0f)
+                continue;
+            const bool lfo = slot.source >= ModSource::Lfo1 && slot.source <= ModSource::Lfo3;
+            float source = 0.0f;      // as the source runs: 0..1, or -1..1 for the LFOs and Key
+            switch (slot.source)
+            {
+                case ModSource::AmpEnv:      source = v.amp.level(); break;
+                case ModSource::FilterEnv:   source = v.filterEnv.level(); break;
+                case ModSource::PitchEnv:    source = v.pitchEnv.level(); break;
+                case ModSource::PositionEnv: source = v.positionEnv.level(); break;
+                case ModSource::Lfo1: case ModSource::Lfo2: case ModSource::Lfo3:
+                    source = m_lfos[(size_t) ((int) slot.source - (int) ModSource::Lfo1)].value * 2.0f - 1.0f;
+                    break;
+                case ModSource::Velocity:    source = v.velocity; break;
+                case ModSource::Key:         source = juce::jlimit(-1.0f, 1.0f, (float) (v.note - 60) / 60.0f); break;
+                case ModSource::ModWheel:    source = m_modWheel; break;
+                case ModSource::Aftertouch:
+                    source = juce::jmax(params.mpe && v.channel != 1 ? m_channelPressure[(size_t) v.channel] : m_pressure,
+                                        m_polyPressure[(size_t) juce::jlimit(0, 127, v.note)]);
+                    break;
+                default: break;
+            }
+            const float unipolar = lfo || slot.source == ModSource::Key ? source * 0.5f + 0.5f : source;   // 0..1 (for Volume)
+            const float value = source * slot.amount;
+            switch (slot.dest)
+            {
+                case ModDest::Pitch:      mods.pitch += value * 12.0f; break;
+                case ModDest::Position:   mods.position += value; break;
+                case ModDest::Cutoff1:    mods.cutoff[0] += value * 4.0f; break;
+                case ModDest::Cutoff2:    mods.cutoff[1] += value * 4.0f; break;
+                case ModDest::CutoffBoth: mods.cutoff[0] += value * 4.0f; mods.cutoff[1] += value * 4.0f; break;
+                case ModDest::Resonance1: mods.resonance[0] += value; break;
+                case ModDest::Resonance2: mods.resonance[1] += value; break;
+                case ModDest::Drive:      mods.drive += value * 24.0f; break;
+                case ModDest::Volume:     // +: the source opens the level (silent at 0); -: it closes it
+                    mods.volume *= slot.amount >= 0.0f ? 1.0f - slot.amount * (1.0f - unipolar) : 1.0f + slot.amount * unipolar;
+                    break;
+                case ModDest::Pan:        mods.pan += value; break;
+                case ModDest::FmAmount:   mods.fm += value; break;
+                default: break;
+            }
+        }
 
         // Unison: detune, pan and level glide to where the knobs put them (about 15 ms)
         const float unisonPanFrom = v.unisonPan, unisonGainFrom = v.unisonGain;   // (eased across the sub-block)

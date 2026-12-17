@@ -29,6 +29,8 @@ struct SamplerProcessor::Raw
     std::atomic<float> *pitchEnvPitch, *positionEnvAmount;
     struct L { std::atomic<float> *shape, *sync, *rate, *division, *phase, *songPos, *retrigger, *dest, *amount; };
     std::array<L, kNumLfos> lfos;
+    struct M { std::atomic<float> *source, *dest, *amount; };
+    std::array<M, kMatrixSlots> matrix;
 };
 
 SamplerProcessor::SamplerProcessor()
@@ -71,6 +73,9 @@ SamplerProcessor::SamplerProcessor()
                                get(id::lfo(l, "Dest")), get(id::lfo(l, "Amount")) };
     for (int f = 0; f < 2; ++f)
         m_context->filterKinds[(size_t) f].store((int) r.filters[(size_t) f].type->load());
+
+    for (int m = 0; m < kMatrixSlots; ++m)
+        r.matrix[(size_t) m] = { get(id::matrix(m, "Source")), get(id::matrix(m, "Dest")), get(id::matrix(m, "Amount")) };
 
     publishBank(std::make_shared<Bank>());
     startTimerHz(10);
@@ -136,6 +141,14 @@ void SamplerProcessor::readParameters(EngineParams& p) const
         d.shape = (LfoShape) juce::jlimit(0, (int) LfoShape::Count - 1, (int) s.shape->load());
         d.sync = s.sync->load() > 0.5f; d.rate = s.rate->load(); d.division = (int) s.division->load();
         d.phase = s.phase->load(); d.songPosition = s.songPos->load() > 0.5f; d.retrigger = s.retrigger->load() > 0.5f;
+        d.dest = (ModDest) juce::jlimit(0, (int) ModDest::Count - 1, (int) s.dest->load());
+        d.amount = s.amount->load();
+    }
+    for (size_t m = 0; m < (size_t) kMatrixSlots; ++m)
+    {
+        auto& d = p.matrix[m];
+        const auto& s = r.matrix[m];
+        d.source = (ModSource) juce::jlimit(0, (int) ModSource::Count - 1, (int) s.source->load());
         d.dest = (ModDest) juce::jlimit(0, (int) ModDest::Count - 1, (int) s.dest->load());
         d.amount = s.amount->load();
     }

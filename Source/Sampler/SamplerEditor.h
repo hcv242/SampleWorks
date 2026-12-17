@@ -83,6 +83,17 @@ private:
                *m_curve = nullptr, *m_lengthLock = nullptr;
     bool m_lockLength = false;
 
+    // The modulation matrix, shown in the zone box in place of the zone's settings
+    // by the Matrix button in its title strip: each slot's source, destination and amount
+    juce::TextButton m_matrixButton { "Matrix" };
+    struct MatrixRow
+    {
+        std::unique_ptr<ParamChoice> source, dest;
+        std::unique_ptr<ParamField> amount;
+    };
+    std::array<MatrixRow, kMatrixSlots> m_matrix;
+    void setMatrixShown(bool shown);
+
     // Auto Loop: the loops found, best first; pressing again steps through them
     std::vector<LoopCandidate> m_candidates;
     int m_candidateIndex = -1;

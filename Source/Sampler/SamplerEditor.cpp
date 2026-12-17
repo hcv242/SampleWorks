@@ -364,6 +364,24 @@ SamplerEditor::SamplerEditor(SamplerProcessor& p)
             addChildComponent(comp);
     }
 
+    // Modulation matrix (in the zone box, by its Matrix button)
+    for (int m = 0; m < kMatrixSlots; ++m)
+    {
+        auto& row = m_matrix[(size_t) m];
+        row.source = std::make_unique<ParamChoice>(state, id::matrix(m, "Source"), juce::String());
+        row.dest = std::make_unique<ParamChoice>(state, id::matrix(m, "Dest"), juce::String());
+        row.amount = std::make_unique<ParamField>(state, id::matrix(m, "Amount"), juce::String(m + 1));
+        row.source->box().setTooltip("Slot " + juce::String(m + 1) + ": the source");
+        row.dest->box().setTooltip("Slot " + juce::String(m + 1) + ": what it moves");
+        row.amount->setTooltip("How far (and which way) the source moves it: drag, double-click to type, alt-click for 0");
+        for (juce::Component* comp : std::initializer_list<juce::Component*> { row.source.get(), row.dest.get(), row.amount.get() })
+            addChildComponent(comp);
+    }
+    m_matrixButton.setClickingTogglesState(true);
+    m_matrixButton.setTooltip("Show the modulation matrix in the zone box (sources to destinations), or the zone's settings");
+    m_matrixButton.onClick = [this] { setMatrixShown(m_matrixButton.getToggleState()); };
+    addAndMakeVisible(m_matrixButton);
+
     // Master
     struct M { const juce::String& paramId; const char* label; bool bipolar; };
     for (auto m : { M { id::volume, "Volume", false }, M { id::tune, "Tune", true }, M { id::fine, "Fine", true },
@@ -447,6 +465,22 @@ void SamplerEditor::applySizeLimits()
     getConstrainer()->setFixedAspectRatio(aspect);
     setResizeLimits(juce::roundToInt(kWidth * kMinScale), juce::roundToInt(logicalHeight() * kMinScale),
                     juce::roundToInt(kWidth * kMaxScale), juce::roundToInt(logicalHeight() * kMaxScale));
+}
+
+void SamplerEditor::setMatrixShown(bool shown)
+{
+    m_matrixButton.setToggleState(shown, juce::dontSendNotification);
+    for (auto& f : m_fields)
+        f->setVisible(! shown);
+    for (auto* b : { &m_prevZone, &m_nextZone, &m_findLoop, &m_deleteZone, &m_cutLoop, &m_resetLoop, &m_seam })
+        b->setVisible(! shown);
+    for (auto& row : m_matrix)
+    {
+        row.source->setVisible(shown);
+        row.dest->setVisible(shown);
+        row.amount->setVisible(shown);
+    }
+    repaint();
 }
 
 void SamplerEditor::setKeysShown(bool shown)
@@ -577,6 +611,10 @@ void SamplerEditor::applyAccents()
     SamplerLook::setAccent(m_seam, loop);
     SamplerLook::setAccent(m_zoneMap, amber);
     SamplerLook::setAccent(m_keysButton, amber);
+    SamplerLook::setAccent(m_matrixButton, amber);
+    for (auto& row : m_matrix)
+        for (juce::Component* comp : std::initializer_list<juce::Component*> { row.source.get(), row.dest.get(), row.amount.get() })
+            SamplerLook::setAccent(*comp, amber);
 }
 
 void SamplerEditor::resized()
@@ -658,7 +696,24 @@ void SamplerEditor::layout(juce::Rectangle<int> bounds)
         m_prevFile.setBounds(head.removeFromRight(24));
     }
     {
+        // In the zone's title strip, after its name: the Matrix button
+        m_matrixButton.setBounds(m_zoneArea.withHeight(header).reduced(0, 3).withTrimmedLeft(58).withWidth(64));
         auto z = m_zoneArea.withTrimmedTop(header).reduced(10, 8);
+        {
+            // The matrix: a slot per row (source, destination, amount)
+            const int rowH = z.getHeight() / kMatrixSlots;
+            const int amountW = 84, sourceW = (z.getWidth() - amountW - 12) * 9 / 20;
+            for (int m = 0; m < kMatrixSlots; ++m)
+            {
+                auto row = juce::Rectangle<int>(z.getX(), z.getY() + m * rowH, z.getWidth(), juce::jmin(24, rowH - 2));
+                auto& slot = m_matrix[(size_t) m];
+                slot.source->setBounds(row.removeFromLeft(sourceW));
+                row.removeFromLeft(6);
+                slot.amount->setBounds(row.removeFromRight(amountW));
+                row.removeFromRight(6);
+                slot.dest->setBounds(row);
+            }
+        }
         auto buttons = z.removeFromBottom(buttonH);
         const int columnW = z.getWidth() / 3;
         for (size_t i = 0; i < m_fields.size(); ++i)

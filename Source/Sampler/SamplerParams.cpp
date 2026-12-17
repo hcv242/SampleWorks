@@ -286,6 +286,15 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout(std::s
                                                                 l == 0 ? (int) ModDest::Cutoff1 : (int) ModDest::Off));
         layout.add(floatParam(id::lfo(l, "Amount"), n + "Amount", { -1.0f, 1.0f }, 0.0f, percent(true), parsePercent()));
     }
+
+    // Modulation matrix
+    for (int m = 0; m < kMatrixSlots; ++m)
+    {
+        const juce::String n = "Matrix " + juce::String(m + 1) + " ";
+        layout.add(std::make_unique<juce::AudioParameterChoice>(juce::ParameterID { id::matrix(m, "Source"), 1 }, n + "Source", modSourceNames(), 0));
+        layout.add(std::make_unique<juce::AudioParameterChoice>(juce::ParameterID { id::matrix(m, "Dest"), 1 }, n + "Destination", modDestNames(), 0));
+        layout.add(floatParam(id::matrix(m, "Amount"), n + "Amount", { -1.0f, 1.0f, 0.01f }, 0.0f, percent(true), parsePercent()));
+    }
     return layout;
 }
 
