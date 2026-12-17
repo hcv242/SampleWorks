@@ -190,8 +190,11 @@ private:
 
 //==============================================================================
 /** The zones over the keyboard: across, the keys; up, the velocities.
-    Click a zone to select it; drag it to move, its edges to resize. */
-class ZoneMap : public juce::Component, public juce::FileDragAndDropTarget
+    Click a zone to select it; drag it to move, its edges to resize.
+    Zones stacked on top of each other: click the selected one again (without
+    dragging) to select the next one under the mouse; right-click for the
+    zone's commands, with the stacked zones listed to pick from. */
+class ZoneMap : public juce::Component, public juce::FileDragAndDropTarget, public juce::SettableTooltipClient
 {
 public:
     explicit ZoneMap(juce::MidiKeyboardComponent& keyboard);
@@ -201,6 +204,9 @@ public:
     std::function<void(int, const Zone&)> onZoneChanged;
     std::function<void(const juce::StringArray&, int key)> onFilesDropped;
     std::function<std::vector<int>()> getSoundingZones;
+    /** Right-click: the zone clicked (-1: none), the zones under the mouse
+        (smallest first), and the key and velocity there. */
+    std::function<void(int zone, const std::vector<int>& stacked, int key, int vel)> onZoneMenu;
 
     void paint(juce::Graphics&) override;
     void mouseMove(const juce::MouseEvent&) override;
@@ -226,8 +232,12 @@ private:
     Zone m_dragZone;
     int m_dragKey = 0, m_dragVel = 0;
     bool m_dropHover = false;
+    bool m_cycleOnUp = false;        // a click on the selected zone: on release, select the next one under it
+    std::vector<int> m_stack;        // the zones under the last click (smallest first), for the "2/3" badge
 
     juce::Rectangle<float> zoneRect(const Zone& z) const;
+    std::vector<int> zonesAt(juce::Point<float> p) const;
+    void select(int zone);
     int velocityAt(float y) const;
     Edge edgeAt(const Zone& z, juce::Point<float> p) const;
 };

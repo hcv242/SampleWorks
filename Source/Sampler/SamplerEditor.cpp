@@ -293,6 +293,7 @@ SamplerEditor::SamplerEditor(SamplerProcessor& p)
         });
     };
     m_zoneMap.onFilesDropped = [this](const juce::StringArray& files, int key) { loadFiles(files, key); };
+    m_zoneMap.onZoneMenu = [this](int zone, const std::vector<int>& stacked, int key, int vel) { showZoneMenu(zone, stacked, key, vel); };
     m_zoneMap.getSoundingZones = [this]
     {
         std::vector<int> zones;
@@ -960,6 +961,146 @@ void SamplerEditor::editZone(const std::function<void(Zone&)>& change)
     zone.velHigh = juce::jlimit(zone.velLow, 127, zone.velHigh);
     zone.prepare();
     m_processor.setProgram(currentSlot(), program);
+}
+
+void SamplerEditor::editZones(const std::function<void(std::vector<Zone>&)>& change, int select)
+{
+    if (m_program == nullptr)
+        return;
+    auto program = std::make_shared<Program>(*m_program);
+    change(program->zones);
+    for (auto& zone : program->zones)
+    {
+        zone.keyLow = juce::jlimit(0, 127, zone.keyLow);
+        zone.keyHigh = juce::jlimit(zone.keyLow, 127, zone.keyHigh);
+        zone.velLow = juce::jlimit(1, 127, zone.velLow);
+        zone.velHigh = juce::jlimit(zone.velLow, 127, zone.velHigh);
+    }
+    m_selectedZone = program->zones.empty() ? 0 : juce::jlimit(0, (int) program->zones.size() - 1, select);
+    m_processor.setProgram(currentSlot(), program);
+}
+
+void SamplerEditor::showZoneMenu(int zoneIndex, const std::vector<int>& stacked, int key, int vel)
+{
+    if (m_program == nullptr || zoneIndex < 0 || zoneIndex >= (int) m_program->zones.size())
+        return;
+    const auto& zone = m_program->zones[(size_t) zoneIndex];
+    auto rangeText = [](const Zone& z)
+    {
+        return sampleworks::noteName(z.keyLow) + "-" + sampleworks::noteName(z.keyHigh)
+               + "  v" + juce::String(z.velLow) + "-" + juce::String(z.velHigh);
+    };
+    enum { duplicate = 1, duplicateUp, duplicateDown, remove, splitKey, splitVel, setRoot, allVels, allKeys,
+           copySettings, pasteSettings, pasteSettingsAll, resetLoop, stackBase = 1000 };
+
+    juce::PopupMenu menu;
+    menu.addSectionHeader(zone.name.isNotEmpty() ? zone.name : juce::String("Zone ") + juce::String(zoneIndex + 1));
+    if (stacked.size() > 1)
+    {
+        juce::PopupMenu here;
+        for (int i : stacked)
+        {
+            const auto& z = m_program->zones[(size_t) i];
+            here.addItem(stackBase + i, (z.name.isNotEmpty() ? z.name : "Zone " + juce::String(i + 1)) + "   " + rangeText(z), true, i == zoneIndex);
+        }
+        menu.addSubMenu("Select Zone Here (" + juce::String((int) stacked.size()) + " stacked)", here);
+        menu.addSeparator();
+    }
+    menu.addItem(duplicate, "Duplicate");
+    menu.addItem(duplicateUp, "Duplicate an Octave Up", zone.keyHigh + 12 <= 127);
+    menu.addItem(duplicateDown, "Duplicate an Octave Down", zone.keyLow - 12 >= 0);
+    menu.addItem(remove, "Delete");
+    menu.addSeparator();
+    menu.addItem(splitKey, "Split at " + sampleworks::noteName(key), key > zone.keyLow && key <= zone.keyHigh);
+    menu.addItem(splitVel, "Split at Velocity " + juce::String(vel), vel > zone.velLow && vel <= zone.velHigh);
+    menu.addItem(setRoot, "Set Root Key to " + sampleworks::noteName(key), key != zone.root);
+    menu.addItem(allVels, "Span All Velocities", zone.velLow != 1 || zone.velHigh != 127);
+    menu.addItem(allKeys, "Span All Keys", zone.keyLow != 0 || zone.keyHigh != 127);
+    menu.addSeparator();
+    menu.addItem(copySettings, "Copy Settings");
+    menu.addItem(pasteSettings, "Paste Settings", m_zoneClipboard.has_value());
+    menu.addItem(pasteSettingsAll, "Paste Settings to All Zones", m_zoneClipboard.has_value());
+    menu.addItem(resetLoop, "Reset Loop to As Loaded");
+
+    menu.showMenuAsync(juce::PopupMenu::Options().withMousePosition(),
+        [safe = juce::Component::SafePointer<SamplerEditor>(this), zoneIndex, key, vel](int result)
+        {
+            if (safe == nullptr || result <= 0)
+                return;
+            auto& ed = *safe;
+            if (ed.m_program == nullptr || zoneIndex >= (int) ed.m_program->zones.size())
+                return;
+            const auto i = (size_t) zoneIndex;
+            // Tune, level, pan and how it plays: not the sample, its keys or its loop points
+            auto applySettings = [](Zone& to, const Zone& from)
+            {
+                to.tuneCents = from.tuneCents; to.volumeDb = from.volumeDb; to.pan = from.pan;
+                to.roundRobin = from.roundRobin; to.group = from.group; to.loopMode = from.loopMode;
+                to.stretch = from.stretch; to.formant = from.formant; to.bpm = from.bpm;
+            };
+            auto shifted = [&ed, i, zoneIndex](int semis)
+            {
+                ed.editZones([=](std::vector<Zone>& zones)
+                {
+                    auto copy = zones[i];
+                    copy.keyLow += semis; copy.keyHigh += semis;
+                    copy.root = juce::jlimit(0, 127, copy.root + semis);
+                    zones.insert(zones.begin() + (std::ptrdiff_t) i + 1, copy);
+                }, zoneIndex + 1);
+            };
+            switch (result)
+            {
+                case duplicate: shifted(0); break;
+                case duplicateUp: shifted(12); break;
+                case duplicateDown: shifted(-12); break;
+                case remove:
+                    ed.editZones([i](std::vector<Zone>& zones) { zones.erase(zones.begin() + (std::ptrdiff_t) i); }, zoneIndex - 1);
+                    break;
+                case splitKey:
+                    ed.editZones([=](std::vector<Zone>& zones)
+                    {
+                        auto upper = zones[i];
+                        zones[i].keyHigh = key - 1;
+                        upper.keyLow = key;
+                        zones.insert(zones.begin() + (std::ptrdiff_t) i + 1, upper);
+                    }, zoneIndex + 1);
+                    break;
+                case splitVel:
+                    ed.editZones([=](std::vector<Zone>& zones)
+                    {
+                        auto upper = zones[i];
+                        zones[i].velHigh = vel - 1;
+                        upper.velLow = vel;
+                        zones.insert(zones.begin() + (std::ptrdiff_t) i + 1, upper);
+                    }, zoneIndex + 1);
+                    break;
+                case setRoot: ed.editZones([=](std::vector<Zone>& zones) { zones[i].root = key; }, zoneIndex); break;
+                case allVels: ed.editZones([=](std::vector<Zone>& zones) { zones[i].velLow = 1; zones[i].velHigh = 127; }, zoneIndex); break;
+                case allKeys: ed.editZones([=](std::vector<Zone>& zones) { zones[i].keyLow = 0; zones[i].keyHigh = 127; }, zoneIndex); break;
+                case copySettings:
+                    ed.m_zoneClipboard = ed.m_program->zones[i];
+                    ed.setMessage("Copied the settings of " + ed.m_program->zones[i].name);
+                    break;
+                case pasteSettings:
+                    if (ed.m_zoneClipboard)
+                        ed.editZones([&](std::vector<Zone>& zones) { applySettings(zones[i], *ed.m_zoneClipboard); }, zoneIndex);
+                    break;
+                case pasteSettingsAll:
+                    if (ed.m_zoneClipboard)
+                        ed.editZones([&](std::vector<Zone>& zones) { for (auto& z : zones) applySettings(z, *ed.m_zoneClipboard); }, zoneIndex);
+                    break;
+                case resetLoop:
+                    ed.editZones([=](std::vector<Zone>& zones) { zones[i].loop = zones[i].original; zones[i].prepare(); }, zoneIndex);
+                    break;
+                default:
+                    if (result >= stackBase)
+                    {
+                        ed.m_selectedZone = result - stackBase;
+                        ed.refresh();
+                    }
+                    break;
+            }
+        });
 }
 
 void SamplerEditor::findLoop()

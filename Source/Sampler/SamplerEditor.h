@@ -22,6 +22,7 @@
 #include "SamplerProcessor.h"
 #include "SamplerComponents.h"
 #include "../DSP/LoopRecipe.h"
+#include <optional>
 
 namespace sampler
 {
@@ -157,6 +158,10 @@ private:
     void stepFile(int direction);
     const Zone* selectedZone() const;
     void editZone(const std::function<void(Zone&)>& change);
+    /** Changes the program's zones (a copy), then selects the zone given. */
+    void editZones(const std::function<void(std::vector<Zone>&)>& change, int select);
+    void showZoneMenu(int zone, const std::vector<int>& stacked, int key, int vel);
+    std::optional<Zone> m_zoneClipboard;   // Copy Settings: what Paste Settings applies
     void findLoop();
     ValueField* addField(const juce::String& label);
     void setMessage(const juce::String& message);

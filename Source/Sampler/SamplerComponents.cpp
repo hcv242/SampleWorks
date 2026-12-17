@@ -694,12 +694,40 @@ void WaveView::timerCallback()
 //==============================================================================
 // ZoneMap
 
-ZoneMap::ZoneMap(juce::MidiKeyboardComponent& keyboard) : m_keyboard(keyboard) {}
+ZoneMap::ZoneMap(juce::MidiKeyboardComponent& keyboard) : m_keyboard(keyboard)
+{
+    setTooltip("Click a zone to select it, drag to move, drag its edges to resize. Stacked zones: click again to reach the one under it. Right-click for zone commands.");
+}
 
 void ZoneMap::setProgram(std::shared_ptr<const Program> program, int selected)
 {
+    if (std::find(m_stack.begin(), m_stack.end(), selected) == m_stack.end())
+        m_stack.clear();   // selected elsewhere: the badge no longer applies
     m_program = std::move(program);
     m_selected = selected;
+    repaint();
+}
+
+std::vector<int> ZoneMap::zonesAt(juce::Point<float> p) const
+{
+    std::vector<int> zones;
+    if (m_program == nullptr)
+        return zones;
+    for (int i = 0; i < (int) m_program->zones.size(); ++i)
+        if (zoneRect(m_program->zones[(size_t) i]).contains(p))
+            zones.push_back(i);
+    auto area = [this](int i) { const auto r = zoneRect(m_program->zones[(size_t) i]); return r.getWidth() * r.getHeight(); };
+    std::stable_sort(zones.begin(), zones.end(), [&](int a, int b) { return area(a) < area(b); });
+    return zones;
+}
+
+void ZoneMap::select(int zone)
+{
+    if (zone == m_selected)
+        return;
+    m_selected = zone;
+    if (onSelect)
+        onSelect(zone);
     repaint();
 }
 
@@ -796,6 +824,15 @@ void ZoneMap::paint(juce::Graphics& g)
                     g.setFont(SamplerLook::valueFont(10.0f));
                     g.drawText(z.name, r.reduced(4.0f, 2.0f), juce::Justification::topLeft, true);
                 }
+                // Stacked zones: which of the zones under the last click this is
+                const auto at = std::find(m_stack.begin(), m_stack.end(), i);
+                if (selected && m_stack.size() > 1 && at != m_stack.end())
+                {
+                    g.setColour(amber);
+                    g.setFont(SamplerLook::valueFont(10.0f));
+                    g.drawText(juce::String((int) (at - m_stack.begin()) + 1) + "/" + juce::String((int) m_stack.size()),
+                               r.reduced(4.0f, 2.0f), juce::Justification::topRight, false);
+                }
             }
     }
     if (m_dropHover)
@@ -831,31 +868,41 @@ void ZoneMap::mouseMove(const juce::MouseEvent& e)
 void ZoneMap::mouseDown(const juce::MouseEvent& e)
 {
     m_edge = Edge::None;
+    m_cycleOnUp = false;
     if (m_program == nullptr)
         return;
+    const auto stacked = zonesAt(e.position);
+    const bool onSelected = std::find(stacked.begin(), stacked.end(), m_selected) != stacked.end();
+
+    if (e.mods.isPopupMenu())
+    {
+        // The selected zone if it is under the mouse, else the smallest there
+        const int zone = onSelected ? m_selected : stacked.empty() ? -1 : stacked.front();
+        if (zone >= 0)
+        {
+            m_stack = stacked;
+            select(zone);
+            repaint();
+        }
+        if (onZoneMenu)
+            onZoneMenu(zone, stacked, keyAt(e.position.x), velocityAt(e.position.y));
+        return;
+    }
+
     // The selected zone's edges first, then the smallest zone under the mouse
     if (m_selected >= 0 && m_selected < (int) m_program->zones.size())
         m_edge = edgeAt(m_program->zones[(size_t) m_selected], e.position);
+    if (m_edge == Edge::Body && onSelected && stacked.size() > 1)
+        m_cycleOnUp = true;   // a click (no drag) goes to the next zone under it
     if (m_edge == Edge::None)
     {
-        int best = -1;
-        float bestArea = 0.0f;
-        for (int i = 0; i < (int) m_program->zones.size(); ++i)
-        {
-            const auto r = zoneRect(m_program->zones[(size_t) i]);
-            if (r.contains(e.position) && (best < 0 || r.getWidth() * r.getHeight() < bestArea))
-            {
-                best = i;
-                bestArea = r.getWidth() * r.getHeight();
-            }
-        }
-        if (best < 0)
+        if (stacked.empty())
             return;
-        m_selected = best;
-        if (onSelect)
-            onSelect(best);
+        select(stacked.front());
         m_edge = Edge::Body;
     }
+    if (! stacked.empty())
+        m_stack = stacked;
     m_dragZone = m_program->zones[(size_t) m_selected];
     m_dragKey = keyAt(e.position.x);
     m_dragVel = velocityAt(e.position.y);
@@ -892,7 +939,17 @@ void ZoneMap::mouseDrag(const juce::MouseEvent& e)
             onZoneChanged(m_selected, z);
 }
 
-void ZoneMap::mouseUp(const juce::MouseEvent&) { m_edge = Edge::None; }
+void ZoneMap::mouseUp(const juce::MouseEvent& e)
+{
+    m_edge = Edge::None;
+    if (! m_cycleOnUp || e.mouseWasDraggedSinceMouseDown())
+        return;
+    m_cycleOnUp = false;
+    m_stack = zonesAt(e.position);
+    const auto at = std::find(m_stack.begin(), m_stack.end(), m_selected);
+    if (m_stack.size() > 1 && at != m_stack.end())
+        select(m_stack[(size_t) ((at - m_stack.begin() + 1) % (int) m_stack.size())]);
+}
 
 bool ZoneMap::isInterestedInFileDrag(const juce::StringArray& files)
 {
