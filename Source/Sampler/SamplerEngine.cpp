@@ -198,7 +198,7 @@ struct SamplerEngine::Voice
     static constexpr int kStealLength = 96;
     int fadeInSamples = 0, fadeInLength = 1;   // > 0: fading in (added to a unison stack while sounding)
 
-    Envelope amp, filterEnv, pitchEnv;
+    Envelope amp, filterEnv, pitchEnv, positionEnv;
     std::array<FilterSlot, 2> filters;
 
     // Time-stretch / formant
@@ -311,6 +311,7 @@ void SamplerEngine::prepare(double sampleRate, int maxBlockSize)
         v->amp.setSampleRate(sampleRate);
         v->filterEnv.setSampleRate(sampleRate);
         v->pitchEnv.setSampleRate(sampleRate);
+        v->positionEnv.setSampleRate(sampleRate);
         for (auto& f : v->filters)
             f.prepare(sampleRate);
         v->left.assign(FilterSlot::kSubBlock, 0.0f);
@@ -340,6 +341,7 @@ void SamplerEngine::allNotesOff()
             v->amp.noteOff();
             v->filterEnv.noteOff();
             v->pitchEnv.noteOff();
+            v->positionEnv.noteOff();
         }
     m_keysDown.fill(false);
     m_heldCount = 0;
@@ -404,6 +406,7 @@ void SamplerEngine::handleMidi(const juce::MidiMessage& m, const EngineParams& p
                 v->amp.noteOff();
                 v->filterEnv.noteOff();
                 v->pitchEnv.noteOff();
+                v->positionEnv.noteOff();
             }
     }
     else if (m.isProgramChange())
@@ -550,12 +553,15 @@ void SamplerEngine::noteOn(int note, float velocity, const EngineParams& params,
         v.amp.set(params.amp);
         v.filterEnv.set(params.filterEnv);
         v.pitchEnv.set(params.pitchEnv);
+        v.positionEnv.set(params.positionEnv);
         v.amp.kill();
         v.filterEnv.kill();
         v.pitchEnv.kill();
+        v.positionEnv.kill();
         v.amp.noteOn();
         v.filterEnv.noteOn();
         v.pitchEnv.noteOn();
+        v.positionEnv.noteOn();
         for (auto& f : v.filters)
             f.reset();
 
@@ -618,6 +624,7 @@ void SamplerEngine::noteOff(int note, int channel, const EngineParams& params)
             v->amp.noteOff();
             v->filterEnv.noteOff();
             v->pitchEnv.noteOff();
+            v->positionEnv.noteOff();
         }
 }
 
@@ -692,6 +699,7 @@ void SamplerEngine::updateUnison(const EngineParams& params)
                 v.amp = leader->amp;
                 v.filterEnv = leader->filterEnv;
                 v.pitchEnv = leader->pitchEnv;
+                v.positionEnv = leader->positionEnv;
                 for (auto& f : v.filters)
                     f.reset();
                 v.stretchesTime = leader->stretchesTime;
@@ -870,6 +878,7 @@ void SamplerEngine::renderVoices(juce::AudioBuffer<float>& buffer, int start, in
         v.amp.set(params.amp);
         v.filterEnv.set(params.filterEnv);
         v.pitchEnv.set(params.pitchEnv);
+        v.positionEnv.set(params.positionEnv);
 
         // Unison: detune, pan and level glide to where the knobs put them (about 15 ms)
         const float unisonPanFrom = v.unisonPan, unisonGainFrom = v.unisonGain;   // (eased across the sub-block)
@@ -885,11 +894,13 @@ void SamplerEngine::renderVoices(juce::AudioBuffer<float>& buffer, int start, in
                               + (params.mpe && v.channel != 1 ? m_channelBend[(size_t) v.channel] * m_mpeBendRange : 0.0f)
                               + pitchEnvValue * params.pitchEnvPitch + mods.pitch + v.unisonDetune;
         const double frames = (double) juce::jmax<juce::int64>(1, zone.loop.sampleEnd - zone.loop.sampleStart);
-        const double offset = (double) (pitchEnvValue * params.pitchEnvPosition + mods.position) * frames;
+        const float positionEnvValue = v.positionEnv.level();
+        const double offset = (double) (positionEnvValue * params.positionEnvAmount + mods.position) * frames;
 
         // FM: the modulator's depth (an index up to 8 radians), its step per sample,
         // and the sample's cycle at its root note (frames), which the index is a part of
-        const float fmEnvValue = params.fmEnv == 1 ? v.filterEnv.level() : params.fmEnv == 2 ? pitchEnvValue : 1.0f;
+        const float fmEnvValue = params.fmEnv == 1 ? v.filterEnv.level() : params.fmEnv == 2 ? pitchEnvValue
+                               : params.fmEnv == 3 ? positionEnvValue : 1.0f;
         const float fmIndex = 8.0f * juce::jlimit(0.0f, 1.0f, params.fmAmount + mods.fm) * fmEnvValue;
         const bool fm = fmIndex > 0.0001f && ! v.stretched;
         const double noteFrequency = 440.0 * std::pow(2.0, ((double) zone.root + semitones - 69.0) / 12.0);
@@ -917,7 +928,7 @@ void SamplerEngine::renderVoices(juce::AudioBuffer<float>& buffer, int start, in
             const double frequency = 440.0 * std::pow(2.0, ((double) zone.root + semitones - 69.0) / 12.0);
             const double increment = frequency / m_sampleRate;
             const int level = table.levelFor(frequency, m_sampleRate);
-            const float target = juce::jlimit(0.0f, 1.0f, params.wavePosition + pitchEnvValue * params.pitchEnvPosition + mods.position);
+            const float target = juce::jlimit(0.0f, 1.0f, params.wavePosition + positionEnvValue * params.positionEnvAmount + mods.position);
             const float from = v.wavePosition < 0.0f ? target : v.wavePosition;
             for (int i = 0; i < n; ++i)
             {
@@ -1051,6 +1062,7 @@ void SamplerEngine::renderVoices(juce::AudioBuffer<float>& buffer, int start, in
             }
             v.filterEnv.next();
             v.pitchEnv.next();
+            v.positionEnv.next();
             if (v.fadeInSamples > 0)
                 g *= 1.0f - (float) v.fadeInSamples-- / (float) v.fadeInLength;
             if (v.stealSamples > 0)

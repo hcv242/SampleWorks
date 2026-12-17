@@ -159,7 +159,8 @@ namespace id
 
     // Envelopes: "ampAttack", "filterDecay", "pitchSustain", ...
     inline juce::String env(const char* envelope, const char* stage) { return juce::String(envelope) + stage; }
-    inline const juce::String pitchEnvPitch = "pitchEnvPitch", pitchEnvPosition = "pitchEnvPosition";
+    inline const juce::String pitchEnvPitch = "pitchEnvPitch", positionEnvAmount = "positionEnvAmount";
+    inline const juce::String legacyPitchEnvPosition = "pitchEnvPosition";   // before the Position envelope: the pitch envelope's depth to position (old states)
 
     // LFOs: "lfo1Shape", ...
     inline juce::String lfo(int index, const char* name) { return "lfo" + juce::String(index + 1) + name; }

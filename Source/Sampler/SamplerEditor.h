@@ -99,11 +99,12 @@ private:
     ParamKnob m_balance;
 
     // Modulation tabs
-    enum Tab { AmpTab, FilterTab, PitchTab, Lfo1Tab, Lfo2Tab, Lfo3Tab, FmTab };
-    std::array<juce::TextButton, 3 + kNumLfos + 1> m_tabs;   // the envelopes' (in their card), the LFOs' and FM (in theirs)
+    static constexpr int kNumEnvs = 4;
+    enum Tab { AmpTab, FilterTab, PitchTab, PositionTab, Lfo1Tab, Lfo2Tab, Lfo3Tab, FmTab };
+    std::array<juce::TextButton, kNumEnvs + kNumLfos + 1> m_tabs;   // the envelopes' (in their card), the LFOs' and FM (in theirs)
     int m_envTab = AmpTab, m_lfoTab = Lfo1Tab;
-    std::array<std::unique_ptr<EnvelopeView>, 3> m_envViews;
-    std::array<std::array<std::unique_ptr<ParamKnob>, 4>, 3> m_envKnobs;
+    std::array<std::unique_ptr<EnvelopeView>, kNumEnvs> m_envViews;
+    std::array<std::array<std::unique_ptr<ParamKnob>, 4>, kNumEnvs> m_envKnobs;
     ParamKnob m_pitchAmount, m_positionAmount;
     struct LfoControls
     {

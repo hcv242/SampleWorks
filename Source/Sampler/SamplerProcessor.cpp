@@ -25,8 +25,8 @@ struct SamplerProcessor::Raw
     struct F { std::atomic<float> *type, *cutoff, *resonance, *drive, *keyTrack, *envAmount, *shape; };
     std::array<F, 2> filters;
     struct E { std::atomic<float> *attack, *decay, *sustain, *release, *attackCurve, *decayCurve, *releaseCurve; };
-    E amp, filterEnv, pitchEnv;
-    std::atomic<float> *pitchEnvPitch, *pitchEnvPosition;
+    E amp, filterEnv, pitchEnv, positionEnv;
+    std::atomic<float> *pitchEnvPitch, *positionEnvAmount;
     struct L { std::atomic<float> *shape, *sync, *rate, *division, *phase, *songPos, *retrigger, *dest, *amount; };
     std::array<L, kNumLfos> lfos;
 };
@@ -63,7 +63,8 @@ SamplerProcessor::SamplerProcessor()
     r.filterEnv = env("filter");
     r.pitchEnv = env("pitch");
     r.pitchEnvPitch = get(id::pitchEnvPitch);
-    r.pitchEnvPosition = get(id::pitchEnvPosition);
+    r.positionEnv = env("position");
+    r.positionEnvAmount = get(id::positionEnvAmount);
     for (int l = 0; l < kNumLfos; ++l)
         r.lfos[(size_t) l] = { get(id::lfo(l, "Shape")), get(id::lfo(l, "Sync")), get(id::lfo(l, "Rate")), get(id::lfo(l, "Division")),
                                get(id::lfo(l, "Phase")), get(id::lfo(l, "SongPos")), get(id::lfo(l, "Retrigger")),
@@ -105,7 +106,7 @@ void SamplerProcessor::readParameters(EngineParams& p) const
     p.unisonDetune = r.unisonDetune->load();
     p.unisonSpread = r.unisonSpread->load();
     p.fmAmount = r.fmAmount->load(); p.fmRatio = r.fmRatio->load(); p.fmFine = r.fmFine->load();
-    p.fmFeedback = r.fmFeedback->load(); p.fmEnv = juce::jlimit(0, 2, (int) r.fmEnv->load());
+    p.fmFeedback = r.fmFeedback->load(); p.fmEnv = juce::jlimit(0, 3, (int) r.fmEnv->load());
     p.unisonMode = (UnisonMode) juce::jlimit(0, 3, (int) r.unisonMode->load());
     p.mpe = r.mpe->load() > 0.5f;
     p.legato = r.legato->load() > 0.5f;
@@ -126,7 +127,8 @@ void SamplerProcessor::readParameters(EngineParams& p) const
     p.filterEnv = env(r.filterEnv);
     p.pitchEnv = env(r.pitchEnv);
     p.pitchEnvPitch = r.pitchEnvPitch->load();
-    p.pitchEnvPosition = r.pitchEnvPosition->load();
+    p.positionEnv = env(r.positionEnv);
+    p.positionEnvAmount = r.positionEnvAmount->load();
     for (size_t l = 0; l < (size_t) kNumLfos; ++l)
     {
         auto& d = p.lfos[l];
@@ -349,6 +351,37 @@ void SamplerProcessor::setStateInformation(const void* data, int sizeInBytes)
                     parameters.appendChild(p, nullptr);
                 }
             parameters.removeChild(i, nullptr);
+        }
+
+        // Before the Position envelope the pitch envelope had a depth to position: when
+        // it was in use, the position envelope takes the pitch envelope's shape and that depth
+        for (int i = parameters.getNumChildren(); --i >= 0;)
+        {
+            auto child = parameters.getChild(i);
+            if (child["id"].toString() != id::legacyPitchEnvPosition)
+                continue;
+            const float depth = child["value"];
+            if (depth != 0.0f && ! parameters.getChildWithProperty("id", id::positionEnvAmount).isValid())
+            {
+                auto add = [&](const juce::String& newId, const juce::var& value)
+                {
+                    auto existing = parameters.getChildWithProperty("id", newId);
+                    if (existing.isValid())
+                        parameters.removeChild(existing, nullptr);
+                    juce::ValueTree p(child.getType());
+                    p.setProperty("id", newId, nullptr);
+                    p.setProperty("value", value, nullptr);
+                    parameters.appendChild(p, nullptr);
+                };
+                for (auto* stage : { "Attack", "Decay", "Sustain", "Release", "AttackCurve", "DecayCurve", "ReleaseCurve" })
+                {
+                    auto old = parameters.getChildWithProperty("id", id::env("pitch", stage));
+                    if (old.isValid())
+                        add(id::env("position", stage), old["value"]);
+                }
+                add(id::positionEnvAmount, depth);
+            }
+            parameters.removeChild(child, nullptr);
         }
         m_parameters.replaceState(parameters);
     }

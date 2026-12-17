@@ -47,7 +47,7 @@ SamplerEditor::SamplerEditor(SamplerProcessor& p)
       m_drivePosition(p.getParameters(), id::drivePosition, "Drive"),
       m_balance(p.getParameters(), id::balance, "Balance", true),
       m_pitchAmount(p.getParameters(), id::pitchEnvPitch, "To Pitch", true),
-      m_positionAmount(p.getParameters(), id::pitchEnvPosition, "To Position", true),
+      m_positionAmount(p.getParameters(), id::positionEnvAmount, "To Position", true),
       m_speedSync(p.getParameters(), id::speedSync, "Sync to Tempo"),
       m_mpe(p.getParameters(), id::mpe, "MPE"),
       m_legato(p.getParameters(), id::legato, "Legato"),
@@ -320,7 +320,7 @@ SamplerEditor::SamplerEditor(SamplerProcessor& p)
     addAndMakeVisible(m_balance);
 
     // Modulation
-    const char* tabNames[] = { "Amp", "Filter", "Pitch", "LFO 1", "LFO 2", "LFO 3", "FM" };
+    const char* tabNames[] = { "Amp", "Filter", "Pitch", "Position", "LFO 1", "LFO 2", "LFO 3", "FM" };
     for (juce::Component* c : std::initializer_list<juce::Component*> { &m_fmView, &m_fmRatio, &m_fmFine, &m_fmAmount, &m_fmFeedback, &m_fmEnv })
         addChildComponent(c);
     m_fmEnv.box().setTooltip("The envelope that shapes the FM depth over each note (None: the Amount as it is)");
@@ -331,9 +331,9 @@ SamplerEditor::SamplerEditor(SamplerProcessor& p)
         m_tabs[(size_t) t].onClick = [this, t] { showTab(t); };
         addAndMakeVisible(m_tabs[(size_t) t]);
     }
-    const char* envKeys[] = { "amp", "filter", "pitch" };
+    const char* envKeys[] = { "amp", "filter", "pitch", "position" };
     const char* stages[4][2] = { { "Attack", "Attack" }, { "Decay", "Decay" }, { "Sustain", "Sustain" }, { "Release", "Release" } };
-    for (int e = 0; e < 3; ++e)
+    for (int e = 0; e < kNumEnvs; ++e)
     {
         m_envViews[(size_t) e] = std::make_unique<EnvelopeView>(state, envKeys[e]);
         addChildComponent(*m_envViews[(size_t) e]);
@@ -557,7 +557,7 @@ void SamplerEditor::setTheme(palette::Theme t)
 void SamplerEditor::applyAccents()
 {
     // One accent for most things; the envelopes blue, the LFOs teal
-    for (int e = 0; e < 3; ++e)
+    for (int e = 0; e < kNumEnvs; ++e)
     {
         SamplerLook::setAccent(*m_envViews[(size_t) e], lavender);
         for (auto& k : m_envKnobs[(size_t) e])
@@ -566,7 +566,7 @@ void SamplerEditor::applyAccents()
     SamplerLook::setAccent(m_pitchAmount, lavender);
     SamplerLook::setAccent(m_positionAmount, lavender);
     for (int t = 0; t < (int) m_tabs.size(); ++t)
-        SamplerLook::setAccent(m_tabs[(size_t) t], t < 3 ? lavender : t == FmTab ? amber : loop);
+        SamplerLook::setAccent(m_tabs[(size_t) t], t < kNumEnvs ? lavender : t == FmTab ? amber : loop);
     for (juce::Component* c : std::initializer_list<juce::Component*> { &m_fmView, &m_fmRatio, &m_fmFine, &m_fmAmount, &m_fmFeedback, &m_fmEnv })
         SamplerLook::setAccent(*c, amber);
     for (auto& c : m_lfos)
@@ -691,23 +691,22 @@ void SamplerEditor::layout(juce::Rectangle<int> bounds)
     m_envArea = span(rowC, 0, 8);
     {
         auto head = m_envArea.withHeight(header).withTrimmedRight(6).reduced(0, 3);
-        for (int t = 2; t >= 0; --t)
+        for (int t = kNumEnvs - 1; t >= 0; --t)
         {
-            m_tabs[(size_t) t].setBounds(head.removeFromRight(52));
+            m_tabs[(size_t) t].setBounds(head.removeFromRight(t == PositionTab ? 62 : 52));
             head.removeFromRight(3);
         }
         const auto graph = span(cell(rowC, 0), 0, 2).reduced(10, 6);
-        for (int env = 0; env < 3; ++env)
+        for (int env = 0; env < kNumEnvs; ++env)
         {
             m_envViews[(size_t) env]->setBounds(graph);
             std::vector<juce::Component*> cells;
             for (auto& k : m_envKnobs[(size_t) env])
                 cells.push_back(k.get());
-            if (env == 2)
-            {
+            if (env == PitchTab)
                 cells.push_back(&m_pitchAmount);
+            if (env == PositionTab)
                 cells.push_back(&m_positionAmount);
-            }
             for (size_t c = 0; c < cells.size(); ++c)
                 cells[c]->setBounds(cell(rowC, 2 + (int) c));
         }
@@ -715,7 +714,7 @@ void SamplerEditor::layout(juce::Rectangle<int> bounds)
     m_lfoArea = span(rowC, 8, 8);
     {
         auto head = m_lfoArea.withHeight(header).withTrimmedRight(6).reduced(0, 3);
-        for (int t = (int) m_tabs.size() - 1; t >= 3; --t)
+        for (int t = (int) m_tabs.size() - 1; t >= kNumEnvs; --t)
         {
             m_tabs[(size_t) t].setBounds(head.removeFromRight(t == FmTab ? 40 : 52));
             head.removeFromRight(t == FmTab ? 8 : 3);   // FM a little apart from the LFOs
@@ -823,14 +822,14 @@ void SamplerEditor::showTab(int tab)
     if (tab < Lfo1Tab) m_envTab = tab; else m_lfoTab = tab;
     for (int t = 0; t < (int) m_tabs.size(); ++t)
         m_tabs[(size_t) t].setToggleState(t == m_envTab || t == m_lfoTab, juce::dontSendNotification);
-    for (int e = 0; e < 3; ++e)
+    for (int e = 0; e < kNumEnvs; ++e)
     {
         m_envViews[(size_t) e]->setVisible(m_envTab == e);
         for (auto& k : m_envKnobs[(size_t) e])
             k->setVisible(m_envTab == e);
     }
     m_pitchAmount.setVisible(m_envTab == PitchTab);
-    m_positionAmount.setVisible(m_envTab == PitchTab);
+    m_positionAmount.setVisible(m_envTab == PositionTab);
     for (int l = 0; l < kNumLfos; ++l)
     {
         auto& c = m_lfos[(size_t) l];

@@ -178,7 +178,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout(std::s
                                                             juce::StringArray { "Per Zone", "All Zones" }, 0));
 
     // Wavetable position (zones that are wavetables): 0 the first frame, 1 the last;
-    // the LFOs' and the pitch envelope's Position move it
+    // the LFOs' Position and the position envelope move it
     layout.add(floatParam(id::wavePosition, "Wavetable Position", { 0.0f, 1.0f }, 0.0f, percent(), parsePercent()));
 
     // MPE: each note on its own channel (2-16) with its own pitch bend (±48 semitones,
@@ -188,14 +188,14 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout(std::s
     // FM: a sine modulator for each voice, at Ratio times the note's frequency (Fine
     // detunes it), phase-modulating the sample or wavetable it plays; Amount is the
     // depth (up to an index of 8), Feedback turns the sine toward a saw, and Envelope
-    // lets the filter or pitch envelope shape the depth over the note
+    // lets the filter, pitch or position envelope shape the depth over the note
     layout.add(floatParam(id::fmAmount, "FM Amount", { 0.0f, 1.0f }, 0.0f, percent(), parsePercent()));
     layout.add(floatParam(id::fmRatio, "FM Ratio", { 0.5f, 16.0f, 0.5f }, 1.0f,
                           [](float v) { return juce::String(v, v == std::floor(v) ? 0 : 1); }));
     layout.add(floatParam(id::fmFine, "FM Fine", { -50.0f, 50.0f, 0.1f }, 0.0f, [](float v) { return signedText(v, 1, " ct"); }));
     layout.add(floatParam(id::fmFeedback, "FM Feedback", { 0.0f, 1.0f }, 0.0f, percent(), parsePercent()));
     layout.add(std::make_unique<juce::AudioParameterChoice>(juce::ParameterID { id::fmEnv, 1 }, "FM Envelope",
-                                                            juce::StringArray { "None", "Filter Env", "Pitch Env" }, 0));
+                                                            juce::StringArray { "None", "Filter Env", "Pitch Env", "Position Env" }, 0));
 
     // Legato: one note at a time; a note played while another is held carries on
     // the sounding one (no new attack), gliding to it by Glide; letting go goes
@@ -245,7 +245,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout(std::s
     struct EnvDefaults { const char* key; const char* name; float a, d, s, r; };
     for (auto e : { EnvDefaults { "amp", "Amp", 0.002f, 0.3f, 1.0f, 0.15f },
                     EnvDefaults { "filter", "Filter", 0.002f, 0.4f, 0.0f, 0.3f },
-                    EnvDefaults { "pitch", "Pitch", 0.0f, 0.2f, 0.0f, 0.2f } })
+                    EnvDefaults { "pitch", "Pitch", 0.0f, 0.2f, 0.0f, 0.2f },
+                    EnvDefaults { "position", "Position", 0.0f, 0.5f, 0.0f, 0.3f } })
     {
         const juce::String n = juce::String(e.name) + " Env ";
         layout.add(floatParam(id::env(e.key, "Attack"), n + "Attack", skewed(0.0f, 10.0f, 0.5f), e.a, timeText, parseTime()));
@@ -263,7 +264,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout(std::s
         layout.add(floatParam(id::env(e.key, "ReleaseCurve"), n + "Release Curve", { -1.0f, 1.0f }, 0.6f, curveText, parseCurve));
     }
     layout.add(floatParam(id::pitchEnvPitch, "Pitch Env to Pitch", { -48.0f, 48.0f, 0.01f }, 0.0f, [](float v) { return signedText(v, 2, " st"); }));
-    layout.add(floatParam(id::pitchEnvPosition, "Pitch Env to Position", { -1.0f, 1.0f }, 0.0f, percent(true), parsePercent()));
+    layout.add(floatParam(id::positionEnvAmount, "Position Env to Position", { -1.0f, 1.0f }, 0.0f, percent(true), parsePercent()));
 
     // LFOs
     juce::StringArray divisions;

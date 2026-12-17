@@ -265,8 +265,8 @@ SampleWorks also builds **Sampler**, a multisampler plugin (VST3). Everything is
 - **Time Stretch section:** Per Zone (the zones set to Time Stretch) or All Zones; Speed
   (25 to 400 %) or Sync, which plays each zone at the host's tempo.
 - **Wavetables** (per zone): the sample played as single-cycle frames, at the note's pitch,
-  moved through by **Position** (beside the sample view; the LFOs' and the pitch envelope's
-  Position move it too), blending smoothly from frame to frame. Each frame is kept band-limited
+  moved through by **Position** (beside the sample view; the LFOs' Position and the position
+  envelope move it too), blending smoothly from frame to frame. Each frame is kept band-limited
   per octave, so high notes do not alias. Serum, Vital, Bitwig and Surge wavetables are found
   from their files (the frame size in a `clm ` or `srge` chunk); for others, set the zone's
   Wavetable field to the frame size (256 to 4096).
@@ -279,8 +279,8 @@ SampleWorks also builds **Sampler**, a multisampler plugin (VST3). Everything is
 - **Filters:** two, in series or parallel, from the Surge synthesizer's filters (sst-filters:
   LP/HP/BP/notch at 12/24 dB, ladder, OB-Xd, K35, diode, bell, shelves, allpass, flanger)
   plus a phaser and a vowel filter. Each has tanh drive, before or after the amp envelope.
-- **Modulation (tabbed):** amp, filter and pitch envelopes (the pitch envelope can also move
-  the playback position, scanning the sample). Each envelope's attack, decay and release has
+- **Modulation (tabbed):** amp, filter, pitch and position envelopes (the position envelope
+  moves the playback position, scanning the sample, or a wavetable's frame). Each envelope's attack, decay and release has
   a curve, logarithmic to linear to exponential: drag the segment up or down on its graph
   (double-click: default). And three unipolar LFOs, free or synced
   (1/64 to 16 bars), whose phase can lock to the song position.

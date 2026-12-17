@@ -59,8 +59,8 @@ struct EngineParams
     std::array<Filter, 2> filters;
 
     struct Env { float attack = 0, decay = 0.3f, sustain = 1, release = 0.1f, attackCurve = 0, decayCurve = 0.6f, releaseCurve = 0.6f; };
-    Env amp, filterEnv, pitchEnv;
-    float pitchEnvPitch = 0.0f, pitchEnvPosition = 0.0f;
+    Env amp, filterEnv, pitchEnv, positionEnv;
+    float pitchEnvPitch = 0.0f, positionEnvAmount = 0.0f;
 
     struct Lfo
     {
