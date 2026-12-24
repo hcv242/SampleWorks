@@ -434,10 +434,24 @@ SamplerEditor::SamplerEditor(SamplerProcessor& p)
     showTab(Lfo1Tab);
     refresh();
     startTimerHz(15);
+
+    m_modKnobs[ModKnob::Volume] = m_master[0].get();
+    m_modKnobs[ModKnob::Tune] = m_master[1].get();
+    m_modKnobs[ModKnob::Position] = &m_position;
+    m_modKnobs[ModKnob::FmAmount] = &m_fmAmount;
+    for (size_t k = 0; k < 6; ++k)
+    {
+        m_modKnobs[ModKnob::Filter1 + k] = m_filterKnobs[0][k].get();
+        m_modKnobs[ModKnob::Filter2 + k] = m_filterKnobs[1][k].get();
+    }
+    for (size_t k = 0; k < 16; ++k)
+        m_modKnobs[ModKnob::Envelopes + k] = m_envKnobs[k / 4][k % 4].get();
+    m_modTimer.startTimerHz(60);
 }
 
 SamplerEditor::~SamplerEditor()
 {
+    m_modTimer.stopTimer();
     m_processor.removeChangeListener(this);
     setLookAndFeel(nullptr);
 }
@@ -911,6 +925,13 @@ void SamplerEditor::showTab(int tab)
     }
     for (juce::Component* c : std::initializer_list<juce::Component*> { &m_fmView, &m_fmRatio, &m_fmFine, &m_fmAmount, &m_fmFeedback, &m_fmEnv })
         c->setVisible(m_lfoTab == FmTab);
+}
+
+void SamplerEditor::showModulation()
+{
+    const auto& values = m_processor.getEngine().knobValues;
+    for (size_t k = 0; k < values.size(); ++k)
+        m_modKnobs[k]->setModulatedValue(values[k].load(std::memory_order_relaxed));
 }
 
 void SamplerEditor::timerCallback()

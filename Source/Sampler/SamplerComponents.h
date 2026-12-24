@@ -45,8 +45,12 @@ public:
     /** For angles (phase): one full turn, 0 at the top, so the pointer shows the angle itself. */
     void setFullCircle() { m_slider.setRotaryParameters(0.0f, juce::MathConstants<float>::twoPi, true); }
     void refreshValue() { repaint(); }
+    /** Where modulation has the knob now, in the parameter's units (NaN: nowhere).
+        Shown while a key is held: a dot at the rim, joined to the knob's own value by an arc. */
+    void setModulatedValue(float value);
 
     void paint(juce::Graphics&) override;
+    void paintOverChildren(juce::Graphics&) override;
     void enablementChanged() override { repaint(); }   // the name and value grey out with it
     void resized() override;
     void mouseDown(const juce::MouseEvent&) override;
@@ -58,6 +62,7 @@ private:
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> m_attachment;
     std::unique_ptr<juce::TextEditor> m_editor;
     juce::Rectangle<int> m_valueArea, m_labelArea;
+    float m_modulated = -1.0f;   // the modulated value along the dial (0..1), -1: none
 
     void sliderValueChanged(juce::Slider*) override { repaint(m_valueArea); }
     void showEditor();

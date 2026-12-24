@@ -17,6 +17,7 @@
 #include <signalsmith-stretch/signalsmith-stretch.h>
 #include <algorithm>
 #include <cmath>
+#include <limits>
 
 namespace sampler
 {
@@ -163,6 +164,21 @@ namespace
     {
         float pitch = 0, position = 0, cutoff[2] {}, resonance[2] {}, envDepth[2] {}, shape[2] {}, keyTrack[2] {}, env[4][4] {}, drive = 0, volume = 1, pan = 0, fm = 0;
     };
+
+    constexpr float kNotModulated = std::numeric_limits<float>::quiet_NaN();
+
+    /** The destinations something is routed to (an LFO or a matrix slot, its amount not 0). */
+    std::array<bool, (size_t) ModDest::Count> routedDestinations(const EngineParams& params)
+    {
+        std::array<bool, (size_t) ModDest::Count> routed {};
+        for (const auto& l : params.lfos)
+            if (l.amount != 0.0f)
+                routed[(size_t) l.dest] = true;
+        for (const auto& s : params.matrix)
+            if (s.source != ModSource::Off && s.amount != 0.0f)
+                routed[(size_t) s.dest] = true;
+        return routed;
+    }
 }
 
 //==============================================================================
@@ -300,6 +316,7 @@ struct SamplerEngine::Voice
 
 SamplerEngine::SamplerEngine()
 {
+    clearKnobValues();
     m_rpnMsb.fill(127);
     m_rpnLsb.fill(127);
     for (int i = 0; i < kMaxVoices; ++i)
@@ -311,6 +328,7 @@ SamplerEngine::~SamplerEngine() = default;
 void SamplerEngine::prepare(double sampleRate, int maxBlockSize)
 {
     m_sampleRate = sampleRate;
+    clearKnobValues();
     m_unisonFadeLength = juce::jmax(32, juce::roundToInt(sampleRate * 0.02));
     m_scratchL.assign((size_t) juce::jmax(maxBlockSize, FilterSlot::kSubBlock), 0.0f);
     m_scratchR = m_scratchL;
@@ -338,6 +356,13 @@ void SamplerEngine::prepare(double sampleRate, int maxBlockSize)
         v->seekL.assign((size_t) seekMax, 0.0f);
         v->seekR.assign((size_t) seekMax, 0.0f);
     }
+}
+
+void SamplerEngine::clearKnobValues()
+{
+    m_knobs.fill(kNotModulated);
+    for (auto& k : knobValues)
+        k.store(kNotModulated);
 }
 
 void SamplerEngine::allNotesOff()
@@ -867,6 +892,8 @@ void SamplerEngine::process(juce::AudioBuffer<float>& buffer, const juce::MidiBu
         }
     for (; shown < playheads.size(); ++shown)
         playheads[shown].zone.store(-1);
+    for (size_t k = 0; k < knobValues.size(); ++k)
+        knobValues[k].store(m_knobs[k], std::memory_order_relaxed);
 }
 
 void SamplerEngine::renderVoices(juce::AudioBuffer<float>& buffer, int start, int n,
@@ -913,11 +940,21 @@ void SamplerEngine::renderVoices(juce::AudioBuffer<float>& buffer, int start, in
     auto* outL = buffer.getWritePointer(0, start);
     auto* outR = buffer.getNumChannels() > 1 ? buffer.getWritePointer(1, start) : nullptr;
 
+    // The voice whose modulation the knobs show: the newest note still held
+    const Voice* shownVoice = nullptr;
+    for (auto& v : m_voices)
+        if (v->active && ! v->released && v->stealSamples == 0 && (shownVoice == nullptr || v->order > shownVoice->order))
+            shownVoice = v.get();
+    m_knobs.fill(kNotModulated);
+    const auto routed = routedDestinations(params);
+    auto isRouted = [&routed](ModDest first, int offset = 0) { return routed[(size_t) first + (size_t) offset]; };
+
     for (auto& voicePtr : m_voices)
     {
         auto& v = *voicePtr;
         if (! v.active)
             continue;
+        const bool shown = &v == shownVoice;
         const auto& zone = *v.zone;
         // The modulation matrix: each slot's source, for this voice, scaled by its amount
         Mods mods = lfoMods;
@@ -989,10 +1026,20 @@ void SamplerEngine::renderVoices(juce::AudioBuffer<float>& buffer, int start, in
                 e.release = time(e.release, m[3]);
                 return e;
             };
-            v.amp.set(modded(params.amp, 0));
-            v.filterEnv.set(modded(params.filterEnv, 1));
-            v.pitchEnv.set(modded(params.pitchEnv, 2));
-            v.positionEnv.set(modded(params.positionEnv, 3));
+            const std::array<EngineParams::Env, 4> envs { modded(params.amp, 0), modded(params.filterEnv, 1),
+                                                          modded(params.pitchEnv, 2), modded(params.positionEnv, 3) };
+            v.amp.set(envs[0]);
+            v.filterEnv.set(envs[1]);
+            v.pitchEnv.set(envs[2]);
+            v.positionEnv.set(envs[3]);
+            if (shown)
+                for (int e = 0; e < 4; ++e)
+                {
+                    const float stages[] = { envs[(size_t) e].attack, envs[(size_t) e].decay, envs[(size_t) e].sustain, envs[(size_t) e].release };
+                    for (int s = 0; s < 4; ++s)
+                        if (isRouted(ModDest::AmpAttack, e * 4 + s))
+                            m_knobs[(size_t) (ModKnob::Envelopes + e * 4 + s)] = stages[s];
+                }
         }
 
         // Unison: detune, pan and level glide to where the knobs put them (about 15 ms)
@@ -1016,7 +1063,8 @@ void SamplerEngine::renderVoices(juce::AudioBuffer<float>& buffer, int start, in
         // and the sample's cycle at its root note (frames), which the index is a part of
         const float fmEnvValue = params.fmEnv == 1 ? v.filterEnv.level() : params.fmEnv == 2 ? pitchEnvValue
                                : params.fmEnv == 3 ? positionEnvValue : 1.0f;
-        const float fmIndex = 8.0f * juce::jlimit(0.0f, 1.0f, params.fmAmount + mods.fm) * fmEnvValue;
+        const float fmDepth = juce::jlimit(0.0f, 1.0f, params.fmAmount + mods.fm) * fmEnvValue;
+        const float fmIndex = 8.0f * fmDepth;
         const bool fm = fmIndex > 0.0001f && ! v.stretched;
         const double noteFrequency = 440.0 * std::pow(2.0, ((double) zone.root + semitones - 69.0) / 12.0);
         const double fmIncrement = noteFrequency * params.fmRatio * std::pow(2.0, params.fmFine / 1200.0) / m_sampleRate;
@@ -1033,6 +1081,18 @@ void SamplerEngine::renderVoices(juce::AudioBuffer<float>& buffer, int start, in
         };
         if (! fm)
             v.fmLast = 0.0f;
+
+        if (shown)
+        {
+            if (isRouted(ModDest::Volume))
+                m_knobs[ModKnob::Volume] = params.volumeDb + juce::Decibels::gainToDecibels(mods.volume, -100.0f);
+            if (isRouted(ModDest::Pitch) || params.pitchEnvPitch != 0.0f)
+                m_knobs[ModKnob::Tune] = params.tune + pitchEnvValue * params.pitchEnvPitch + mods.pitch;
+            if (isRouted(ModDest::Position) || params.positionEnvAmount != 0.0f)
+                m_knobs[ModKnob::Position] = params.position + positionEnvValue * params.positionEnvAmount + mods.position;
+            if (isRouted(ModDest::FmAmount) || (params.fmEnv != 0 && params.fmAmount > 0.0f))
+                m_knobs[ModKnob::FmAmount] = fmDepth;
+        }
 
         bool playing = true;
         if (zone.isWavetable())
@@ -1177,7 +1237,21 @@ void SamplerEngine::renderVoices(juce::AudioBuffer<float>& buffer, int start, in
             const auto& fp = params.filters[(size_t) f];
             const float keyTrack = juce::jlimit(0.0f, 1.0f, fp.keyTrack + mods.keyTrack[f]);
             const float octaves = keyTrack * (float) (v.note - 60) / 12.0f + (fp.envAmount + mods.envDepth[f]) * filterEnvValue + mods.cutoff[f];
-            v.filters[(size_t) f].setup(fp.kind, fp.cutoff * std::pow(2.0f, octaves),
+            const float cutoff = fp.cutoff * std::pow(2.0f, octaves);
+            if (shown)
+            {
+                auto* k = &m_knobs[(size_t) (f == 0 ? ModKnob::Filter1 : ModKnob::Filter2)];
+                const bool depthRouted = isRouted(ModDest::EnvDepth1, f), keyTrackRouted = isRouted(ModDest::KeyTrack1, f);
+                if (isRouted(ModDest::Cutoff1, f) || isRouted(ModDest::CutoffBoth) || depthRouted || keyTrackRouted
+                    || fp.envAmount != 0.0f || fp.keyTrack != 0.0f)
+                    k[0] = cutoff;
+                if (isRouted(ModDest::Resonance1, f)) k[1] = fp.resonance + mods.resonance[f];
+                if (isRouted(ModDest::Drive))         k[2] = fp.drive + mods.drive;
+                if (keyTrackRouted)                   k[3] = keyTrack;
+                if (depthRouted)                      k[4] = fp.envAmount + mods.envDepth[f];
+                if (isRouted(ModDest::Shape1, f))     k[5] = fp.shape + mods.shape[f];
+            }
+            v.filters[(size_t) f].setup(fp.kind, cutoff,
                                         fp.resonance + mods.resonance[f], juce::jlimit(0.0f, 1.0f, fp.shape + mods.shape[f]),
                                         params.driveAfterAmp ? 0.0f : juce::jmax(0.0f, fp.drive + mods.drive));
         }

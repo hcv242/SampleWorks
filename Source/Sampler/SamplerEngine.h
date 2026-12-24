@@ -32,6 +32,19 @@
 namespace sampler
 {
 
+/** The knobs modulation can move, as the engine reports them to the UI. */
+namespace ModKnob
+{
+    enum : int
+    {
+        Volume, Tune, Position, FmAmount,
+        Filter1,                  // six a filter, in the panel's order: cutoff, resonance, drive, key track, env, shape
+        Filter2 = Filter1 + 6,
+        Envelopes = Filter2 + 6,  // four an envelope (amp, filter, pitch, position): attack, decay, sustain, release
+        Count = Envelopes + 16
+    };
+}
+
 enum class UnisonMode { Classic, Spread, Random, Octaves };
 
 /** The parameter values for a block, read from the processor's parameters. */
@@ -134,6 +147,11 @@ public:
     std::array<std::atomic<float>, kNumLfos> lfoValues {};
     struct Playhead { std::atomic<int> zone { -1 }; std::atomic<float> position { 0.0f }; };
     std::array<Playhead, 8> playheads;
+    /** For the UI: where modulation has each knob (ModKnob, in its parameter's
+        units) for the newest note held; NaN for a knob nothing modulates, and
+        for all of them once no key is held. */
+    std::array<std::atomic<float>, ModKnob::Count> knobValues;
+    void clearKnobValues();
 
 private:
     struct Voice;
@@ -167,6 +185,7 @@ private:
     std::mt19937 m_random { 12345 };
 
     std::vector<float> m_scratchL, m_scratchR;
+    std::array<float, ModKnob::Count> m_knobs;  // knobValues, as of the last sub-block
 
     void handleMidi(const juce::MidiMessage& m, const EngineParams& params);
     void noteOn(int note, float velocity, const EngineParams& params, int channel = 1);

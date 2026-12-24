@@ -159,6 +159,11 @@ private:
 
     void changeListenerCallback(juce::ChangeBroadcaster*) override { refresh(); }
     void timerCallback() override;
+    /** The knobs' live modulation, from the engine (ModKnob's order), a few times
+        faster than the rest of the panel refreshes. */
+    std::array<ParamKnob*, ModKnob::Count> m_modKnobs {};
+    juce::TimedCallback m_modTimer { [this] { showModulation(); } };
+    void showModulation();
 
     void refresh();
     void refreshZoneFields();

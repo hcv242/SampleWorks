@@ -39,7 +39,7 @@ public:
 
     //==========================================================================
     void prepareToPlay(double sampleRate, int samplesPerBlock) override;
-    void releaseResources() override {}
+    void releaseResources() override { m_engine.clearKnobValues(); }   // no more blocks: nothing moves the knobs
     bool isBusesLayoutSupported(const BusesLayout& layouts) const override;
     void processBlock(juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
 

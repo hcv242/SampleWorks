@@ -93,6 +93,32 @@ void ParamKnob::paint(juce::Graphics& g)
     }
 }
 
+void ParamKnob::setModulatedValue(float value)
+{
+    const auto& range = m_param->getNormalisableRange();
+    const float along = std::isnan(value) ? -1.0f : range.convertTo0to1(juce::jlimit(range.start, range.end, value));
+    if (std::abs(along - m_modulated) < 0.001f)
+        return;
+    m_modulated = along;
+    repaint(m_slider.getBounds());
+}
+
+void ParamKnob::paintOverChildren(juce::Graphics& g)
+{
+    if (m_modulated < 0.0f || ! isEnabled())
+        return;
+    const auto rotary = m_slider.getRotaryParameters();
+    auto angle = [&rotary](float along) { return rotary.startAngleRadians + along * (rotary.endAngleRadians - rotary.startAngleRadians); };
+    const auto centre = m_slider.getBounds().toFloat().getCentre();
+    const float radius = (float) dial * 0.5f - 3.5f;   // just inside the cap's rim
+    const float to = angle(m_modulated);
+    juce::Path arc;
+    arc.addCentredArc(centre.x, centre.y, radius, radius, 0.0f, angle(m_param->getValue()), to, true);
+    g.setColour(amber);
+    g.strokePath(arc, juce::PathStrokeType(3.0f));
+    g.fillEllipse(juce::Rectangle<float>(6.5f, 6.5f).withCentre(centre.getPointOnCircumference(radius, to)));
+}
+
 void ParamKnob::mouseDown(const juce::MouseEvent& e)
 {
     if (m_valueArea.contains(e.getPosition()))
