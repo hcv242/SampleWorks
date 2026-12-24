@@ -6,8 +6,8 @@
     Copyright (C) 2025 ZQ SFX
 
     Time stretch: the playhead starts at the sample's start and stays with
-    what is heard, at any speed. Wavetables and single cycles: the oscillator's
-    start phase, free-running at 0.
+    what is heard, at any speed. Tuning and time stretch reach held notes.
+    Wavetables and single cycles: the oscillator's start phase, free-running at 0.
 
   ==============================================================================
 */
@@ -34,6 +34,10 @@ public:
         testStartPhaseLegato();
         testSingleCycleFiles();
         testSingleCycleInstrumentZones();
+        testTuningWhileHeld();
+        testStretchWhileHeld();
+        testStretchSwitchIsSmooth();
+        testOtherProgramsLeaveNotes();
     }
 
 private:
@@ -365,6 +369,173 @@ private:
         expectEquals(zoneOf(38, 1, 10).tuneCents, 12);
         expect(! zoneOf(50, 2, 0).isWavetable(), "two cycles");
         expect(! zoneOf(60, 1, 0).isWavetable(), "transposed");
+    }
+
+    /** A held 440 Hz tone (kOnset passed), whose zone is edited as the editor does it. */
+    struct HeldTone : Player
+    {
+        sampler::Zone zone;
+
+        explicit HeldTone(bool stretch, bool stretchAll = false) : Player(1.0f)
+        {
+            auto data = std::make_shared<sampler::SampleData>();
+            data->sampleRate = kRate;
+            data->audio.setSize(1, 10 * (int) kRate);
+            for (int i = 0; i < data->audio.getNumSamples(); ++i)
+                data->audio.setSample(0, i, 0.5f * (float) std::sin(juce::MathConstants<double>::twoPi * 440.0 * i / kRate));
+            zone.sample = data;
+            zone.stretch = stretch;
+            zone.bpm = 120.0f;
+            zone.prepare();
+            params.stretchAll = stretchAll;
+            publish();
+            renderTo(24000);
+        }
+
+        void publish(int extraZones = 0)
+        {
+            auto program = std::make_shared<sampler::Program>();
+            program->zones.assign((size_t) (1 + extraZones), zone);
+            auto bank = std::make_shared<sampler::Bank>();
+            bank->programs[0] = program;
+            engine.setBank(bank);
+        }
+
+        /** The frequency heard, a quarter of a second from now (the stretcher's latency), by its zero crossings. */
+        float frequency()
+        {
+            renderTo(samples + 12000);
+            double first = -1.0, last = 0.0;
+            int crossings = 0;
+            float previous = 0.0f;
+            for (int block = 0; block < 300; ++block)
+            {
+                juce::AudioBuffer<float> buffer(2, kBlock);
+                buffer.clear();
+                engine.process(buffer, {}, params, transport);
+                for (int i = 0; i < kBlock; ++i)
+                {
+                    const float x = buffer.getSample(0, i);
+                    if (previous < 0.0f && x >= 0.0f)
+                    {
+                        last = samples + i + previous / (previous - x);
+                        if (first < 0.0) first = last; else ++crossings;
+                    }
+                    previous = x;
+                }
+                samples += kBlock;
+            }
+            return crossings > 0 ? (float) (crossings * kRate / (last - first)) : 0.0f;
+        }
+
+        /** How fast the playhead moves, in sample frames per output sample. */
+        float rate()
+        {
+            renderTo(samples + 12000);
+            const float from = playhead();
+            const int start = samples;
+            renderTo(samples + 12000);
+            return (playhead() - from) / (float) (samples - start);
+        }
+    };
+
+    void testTuningWhileHeld()
+    {
+        beginTest("Tuning edited while a note is held is heard");
+        for (bool stretch : { false, true })
+        {
+            HeldTone p(stretch);
+            expectWithinAbsoluteError(p.frequency(), 440.0f, 3.0f);
+            p.zone.tuneCents = 700;
+            p.publish();
+            expectWithinAbsoluteError(p.frequency(), 659.3f, 4.0f);
+            p.zone.root = 72;
+            p.publish();
+            expectWithinAbsoluteError(p.frequency(), 329.6f, 3.0f);
+            p.params.tune = 12.0f;
+            expectWithinAbsoluteError(p.frequency(), 659.3f, 4.0f);
+            p.params.fine = 100.0f;
+            expectWithinAbsoluteError(p.frequency(), 698.5f, 4.0f);
+        }
+    }
+
+    void testStretchWhileHeld()
+    {
+        beginTest("Time stretch switched and set while a note is held is heard");
+        for (bool all : { false, true })   // the Time Stretch switch, or the zone's own
+        {
+            HeldTone p(false);
+            p.params.speed = 0.5f;
+            expectWithinAbsoluteError(p.rate(), 1.0f, 0.01f);
+            auto set = [&](bool on)
+            {
+                if (all)
+                    p.params.stretchAll = on;
+                else
+                {
+                    p.zone.stretch = on;
+                    p.publish();
+                }
+            };
+            set(true);
+            expectWithinAbsoluteError(p.rate(), 0.5f, 0.01f);
+            p.params.speed = 0.25f;
+            expectWithinAbsoluteError(p.rate(), 0.25f, 0.01f);
+            expectWithinAbsoluteError(p.frequency(), 440.0f, 3.0f);
+            p.params.speedSync = true;   // 120 BPM in the host
+            p.zone.bpm = 240.0f;
+            p.publish();
+            expectWithinAbsoluteError(p.rate(), 0.5f, 0.01f);
+            set(false);
+            expectWithinAbsoluteError(p.rate(), 1.0f, 0.01f);
+        }
+    }
+
+    void testStretchSwitchIsSmooth()
+    {
+        beginTest("Time stretch switched while a note is held: no gap, jump or click");
+        for (bool on : { true, false })
+        {
+            HeldTone p(! on);
+            const float before = p.playhead();
+            p.zone.stretch = on;
+            p.publish();
+            float previous = 0.0f, step = 0.0f;
+            for (int block = 0; block < 100; ++block)
+            {
+                juce::AudioBuffer<float> buffer(2, kBlock);
+                buffer.clear();
+                p.engine.process(buffer, {}, p.params, p.transport);
+                for (int i = 0; i < kBlock; ++i)
+                {
+                    const float x = buffer.getSample(0, i);
+                    if (block + i > 0)
+                        step = juce::jmax(step, std::abs(x - previous));
+                    previous = x;
+                }
+                if (block > 20)
+                    expect(p.engine.playheads[1].zone.load() == -1, "one voice is left");
+            }
+            // The steepest step of the tone itself, at the level it is played
+            const float level = 0.5f * juce::Decibels::decibelsToGain(p.params.volumeDb);
+            const float steepest = level * juce::MathConstants<float>::twoPi * 440.0f / (float) kRate;
+            logMessage("largest step " + juce::String(step / steepest) + " of the tone's own");
+            expect(step < 1.5f * steepest);
+            expectWithinAbsoluteError(p.playhead(), before + 100.0f * kBlock, 4.0f);
+        }
+    }
+
+    void testOtherProgramsLeaveNotes()
+    {
+        beginTest("A held note keeps its tuning when its program is replaced or its zones change places");
+        HeldTone p(false);
+        p.zone.tuneCents = 700;
+        p.publish(1);
+        expectWithinAbsoluteError(p.frequency(), 440.0f, 3.0f);
+        auto other = std::make_shared<sampler::SampleData>(*p.zone.sample);
+        p.zone.sample = other;
+        p.publish();
+        expectWithinAbsoluteError(p.frequency(), 440.0f, 3.0f);
     }
 };
 

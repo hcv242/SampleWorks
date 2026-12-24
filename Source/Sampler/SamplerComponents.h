@@ -68,11 +68,13 @@ private:
     void showEditor();
 };
 
-/** A selector bound to a choice parameter, its name engraved above. */
+/** A selector bound to a choice parameter, its name engraved above. Given groups
+    (all the parameter's choices, in order), its menu has a submenu for each. */
 class ParamChoice : public juce::Component
 {
 public:
-    ParamChoice(juce::AudioProcessorValueTreeState& state, const juce::String& paramId, const juce::String& label);
+    ParamChoice(juce::AudioProcessorValueTreeState& state, const juce::String& paramId, const juce::String& label,
+                const std::vector<ChoiceGroup>& groups = {});
     void paint(juce::Graphics&) override;
     void resized() override;
     juce::ComboBox& box() { return m_box; }

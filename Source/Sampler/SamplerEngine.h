@@ -132,8 +132,9 @@ public:
     static constexpr int kMaxVoices = 64;
 
     void prepare(double sampleRate, int maxBlockSize);
-    /** The programs, swapped in by the processor (between blocks). */
-    void setBank(std::shared_ptr<const Bank> bank) { m_bank = std::move(bank); }
+    /** The programs, swapped in by the processor (between blocks). Notes already
+        sounding take the edits to their zone's tuning and time stretch. */
+    void setBank(std::shared_ptr<const Bank> bank);
     /** The program that notes play: set by MIDI Program Change or the UI. */
     std::atomic<int> currentProgram { 0 };
 
@@ -163,7 +164,7 @@ private:
     juce::uint64 m_noteCounter = 0;
     juce::uint64 m_stackCounter = 0;            // each note's unison stack (a note and a zone) has its own id
     int m_unisonVoices = 1;                     // the voice count the stacks were last built for
-    int m_unisonFadeLength = 960;               // samples: voices added or taken away by a Voices change fade this long
+    int m_voiceFadeLength = 960;                // samples: voices added or taken away by a Voices or stretch change fade this long
     int m_roundRobin = 0;
     float m_bend = 0.0f;                        // channel 1 (or any channel, MPE off): every note
     std::array<float, 17> m_channelBend {};     // MPE: each member channel's bend (-1..1)
@@ -196,6 +197,9 @@ private:
         out of each stack when the count changes, and every voice's detune, pan and
         level re-aimed (they glide there in renderVoices). */
     void updateUnison(const EngineParams& params);
+    /** Time stretch (or Formants) switched on or off reaches the notes already
+        sounding: they crossfade into or out of the stretcher. */
+    void updateStretch(const EngineParams& params);
     void advanceLfos(int numSamples, const EngineParams& params, const Transport& transport, double blockPpq);
     void renderVoices(juce::AudioBuffer<float>& buffer, int start, int numSamples,
                       const EngineParams& params, const Transport& transport);
