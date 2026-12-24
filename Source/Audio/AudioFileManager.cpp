@@ -133,8 +133,8 @@ bool AudioFileManager::isValidAudioFile(const juce::File& file)
 // Semicolon list of extensions SampleWorks can open. m4a is macOS-only: decoded
 // by CoreAudio (AAC and ALAC) and decode-only -- there is no AAC encoder, so
 // Save on an m4a document redirects to Save As (see FileController::saveFile).
-// Raw .aac (ADTS) and .aifc (compressed AIFF-C, unreadable by JUCE) are
-// intentionally excluded.
+// Raw .aac (ADTS) is intentionally excluded. Formats only libsndfile reads,
+// .aifc (compressed AIFF-C) among them, come from legacyAudioExtensions().
 static const char* const OPENABLE_EXTENSIONS =
 #if JUCE_MAC
     "wav;flac;mp3;ogg;aif;aiff;m4a";
