@@ -1,6 +1,7 @@
 # ThirdPartyAudioLibs.cmake -- macOS only.
 #
-# Builds SoundTouch and LAME from pinned upstream source as STATIC libraries
+# Builds SoundTouch (from ThirdParty/SoundTouch) and LAME (from pinned upstream
+# source, downloaded at first configure) as STATIC libraries
 # so SampleWorks.app can be a single universal (arm64 + x86_64) binary targeting
 # macOS 11.0 with no bundled third-party dylibs. Homebrew's bottles for both
 # libraries are thin (host-architecture only) and dynamic-only, which is what
@@ -25,35 +26,37 @@ include_guard(GLOBAL)
 include(FetchContent)
 
 # ------------------------------------------------------------------------
-# SoundTouch 2.3.3 (LGPL-2.1-or-later) -- ships its own working CMakeLists.txt
-# (read after fetching, 2026-09-25, to pick the options below).
+# SoundTouch 2.3.3 (LGPL-2.1-or-later) -- unmodified copy in the repository, so
+# the build does not depend on its host being up. Same sources, sample format
+# and optimisation level as upstream's own CMakeLists.txt.
 # ------------------------------------------------------------------------
-# SoundTouch's own cmake_minimum_required(VERSION 3.1) is rejected outright
-# by CMake >= 4.0 (support for <3.5 configure-time compatibility was
-# removed). This tells CMake to treat it as if it said 3.5. It is a silent
-# no-op on older CMake that never had the problem (e.g. CI's pinned 3.22.x).
-set(CMAKE_POLICY_VERSION_MINIMUM 3.5)
+set(_soundtouch_dir "${CMAKE_CURRENT_LIST_DIR}/../ThirdParty/SoundTouch")
 
-# add_library(SoundTouch ...) in SoundTouch's CMakeLists has no STATIC/SHARED
-# keyword, so it follows BUILD_SHARED_LIBS, which is OFF by default -- i.e.
-# static already. These three options just turn off the parts we don't need.
-set(SOUNDSTRETCH OFF CACHE BOOL "Disable SoundTouch's soundstretch CLI utility (SampleWorks only needs the library)" FORCE)
-set(SOUNDTOUCH_DLL OFF CACHE BOOL "Disable SoundTouch's C DLL wrapper (unused)" FORCE)
-set(OPENMP OFF CACHE BOOL "Disable OpenMP in SoundTouch (not needed for SampleWorks's usage)" FORCE)
-# SoundTouch still calls find_package(OpenMP) and prints "Could NOT find
-# OpenMP" on compilers without it (Apple clang). It is not used: skip the
-# search so the configure log stays clean.
-set(CMAKE_DISABLE_FIND_PACKAGE_OpenMP TRUE)
-
-FetchContent_Declare(soundtouch_src
-    GIT_REPOSITORY https://codeberg.org/soundtouch/soundtouch.git
-    GIT_TAG 2.3.3
-    GIT_SHALLOW TRUE
+add_library(SoundTouch STATIC
+    "${_soundtouch_dir}/source/SoundTouch/AAFilter.cpp"
+    "${_soundtouch_dir}/source/SoundTouch/BPMDetect.cpp"
+    "${_soundtouch_dir}/source/SoundTouch/cpu_detect_x86.cpp"
+    "${_soundtouch_dir}/source/SoundTouch/FIFOSampleBuffer.cpp"
+    "${_soundtouch_dir}/source/SoundTouch/FIRFilter.cpp"
+    "${_soundtouch_dir}/source/SoundTouch/InterpolateCubic.cpp"
+    "${_soundtouch_dir}/source/SoundTouch/InterpolateLinear.cpp"
+    "${_soundtouch_dir}/source/SoundTouch/InterpolateShannon.cpp"
+    "${_soundtouch_dir}/source/SoundTouch/mmx_optimized.cpp"
+    "${_soundtouch_dir}/source/SoundTouch/PeakFinder.cpp"
+    "${_soundtouch_dir}/source/SoundTouch/RateTransposer.cpp"
+    "${_soundtouch_dir}/source/SoundTouch/SoundTouch.cpp"
+    "${_soundtouch_dir}/source/SoundTouch/sse_optimized.cpp"
+    "${_soundtouch_dir}/source/SoundTouch/TDStretch.cpp"
 )
-FetchContent_MakeAvailable(soundtouch_src)
+target_include_directories(SoundTouch PUBLIC "${_soundtouch_dir}/include")
+target_compile_features(SoundTouch PRIVATE cxx_std_17)
+target_compile_definitions(SoundTouch PRIVATE SOUNDTOUCH_FLOAT_SAMPLES)
+target_compile_options(SoundTouch PRIVATE -Ofast)
 
 set(SOUNDTOUCH_LIBRARY SoundTouch)
-set(SOUNDTOUCH_INCLUDE_DIR "${soundtouch_src_SOURCE_DIR}/include")
+set(SOUNDTOUCH_INCLUDE_DIR "${_soundtouch_dir}/include")
+
+unset(_soundtouch_dir)
 
 # ------------------------------------------------------------------------
 # LAME 3.100 (LGPL-2.0-or-later) -- no CMake support upstream, so this

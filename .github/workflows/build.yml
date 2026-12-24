@@ -38,8 +38,8 @@ jobs:
           cmake-version: '3.22.x'
 
       - name: Configure CMake
-        # No Homebrew install step: LAME and SoundTouch are fetched from
-        # upstream source and built as static libraries for macOS (see
+        # No Homebrew install step: LAME (fetched) and SoundTouch (in
+        # ThirdParty/) are built from source as static libraries for macOS (see
         # cmake/ThirdPartyAudioLibs.cmake), universal across arm64+x86_64.
         run: cmake -B build -G "Xcode" -DCMAKE_BUILD_TYPE=Release
 

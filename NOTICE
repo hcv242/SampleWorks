@@ -126,12 +126,12 @@ SoundTouch
 - License: LGPL-2.1-or-later (full text: ThirdPartyLicenses/SoundTouch-COPYING.txt)
 - Copyright: © Olli Parviainen
 - Homepage: https://www.surina.net/soundtouch/
-- How we ship it: macOS builds compile SoundTouch 2.3.3 from the upstream
-  repository (tag-pinned in cmake/ThirdPartyAudioLibs.cmake) and link it
-  statically. Windows and Linux Release builds bundle the SoundTouch
-  shared library next to the executable.
-- LGPL note: SampleWorks's complete source, including the build scripts that
-  fetch and compile SoundTouch, is available under the GPL, so users can
+- How we ship it: macOS builds compile SoundTouch 2.3.3 from the unmodified
+  copy in ThirdParty/SoundTouch and link it statically.
+  Windows and Linux Release builds bundle the SoundTouch shared library next
+  to the executable.
+- LGPL note: SampleWorks's complete source, including SoundTouch and the
+  build scripts that compile it, is available under the GPL, so users can
   rebuild SampleWorks against a modified SoundTouch. SoundTouch source:
   upstream URL above.
 
