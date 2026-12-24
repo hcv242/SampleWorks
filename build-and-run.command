@@ -1,7 +1,8 @@
 #!/bin/bash
 #
 # SampleWorks - Build and Run Script
-# This is the source of truth for building and launching the application
+# This is the source of truth for building and launching the application.
+# It builds only the SampleWorks editor; 'sampler' builds the Sampler plugin.
 #
 # Usage: ./build-and-run.command [options]
 #
@@ -10,6 +11,7 @@
 #   clean       - Clean build directory before building
 #   debug       - Build in Debug mode (default is Release)
 #   run-only    - Skip build, just run the existing binary
+#   sampler     - Build the Sampler plugin (VST3) instead of the editor
 #   help        - Show this help message
 #
 
@@ -31,6 +33,7 @@ DO_CLEAN=false
 RUN_ONLY=false
 UNIVERSAL=false
 DO_SETUP=false
+BUILD_TARGET="SampleWorks"  # CMake target: SampleWorks or Sampler_VST3
 
 # JUCE configuration
 JUCE_VERSION="7.0.12"  # Minimum recommended version
@@ -86,6 +89,9 @@ parse_args() {
             universal)
                 UNIVERSAL=true
                 ;;
+            sampler)
+                BUILD_TARGET="Sampler_VST3"
+                ;;
             help|--help|-h)
                 show_help
                 exit 0
@@ -111,15 +117,17 @@ Options:
     run-only    - Skip build, just run the existing binary
     universal   - macOS: build for Apple Silicon and Intel (twice as slow);
                   by default only this Mac's own architecture is built
+    sampler     - Build the Sampler plugin (VST3) instead of the editor
     help        - Show this help message
 
 Examples:
     ./build-and-run.command setup         # First-time setup (run this first on new machines)
-    ./build-and-run.command               # Build Release and run
+    ./build-and-run.command               # Build the editor (Release) and open it
     ./build-and-run.command clean         # Clean build then run
     ./build-and-run.command debug         # Build Debug version
     ./build-and-run.command clean debug   # Clean Debug build
     ./build-and-run.command run-only      # Just run existing binary
+    ./build-and-run.command sampler       # Build only the Sampler plugin
 
 Prerequisites:
     macOS:  Xcode Command Line Tools, CMake 3.15+
@@ -792,7 +800,7 @@ configure_cmake() {
 # ============================================================================
 
 build_project() {
-    print_header "Building SampleWorks ($BUILD_TYPE)"
+    print_header "Building $BUILD_TARGET ($BUILD_TYPE)"
 
     cd "$BUILD_DIR"
 
@@ -811,7 +819,7 @@ build_project() {
 
     print_msg "$BLUE" "Building with $JOBS parallel jobs..."
 
-    if ! cmake --build . --config "$BUILD_TYPE" -j "$JOBS" 2>&1; then
+    if ! cmake --build . --config "$BUILD_TYPE" --target "$BUILD_TARGET" -j "$JOBS" 2>&1; then
         echo ""
         print_msg "$RED" "Build failed!"
         print_msg "$YELLOW" "Check the error messages above for details."
@@ -874,7 +882,11 @@ print_summary() {
     echo "  Build Directory: $BUILD_DIR"
     echo "  Project Root:    $PROJECT_ROOT"
     echo ""
-    print_msg "$GREEN" "✓ SampleWorks is ready to use!"
+    if [ "$BUILD_TARGET" = "SampleWorks" ]; then
+        print_msg "$GREEN" "✓ SampleWorks is ready to use!"
+    else
+        print_msg "$GREEN" "✓ The Sampler plugin is built: $BUILD_DIR/Sampler_artefacts/$BUILD_TYPE/VST3"
+    fi
     echo ""
 }
 
@@ -921,24 +933,19 @@ main() {
     build_project
     print_summary
 
-    # Ask user if they want to run the application — but only when
-    # actually attached to a TTY and not running under CI. CI/automation
-    # callers should not get blocked on an interactive prompt.
+    # The plugin has nothing to launch
+    if [ "$BUILD_TARGET" != "SampleWorks" ]; then
+        return 0
+    fi
+
+    # Open the editor, but only when attached to a TTY and not under CI
     if [ ! -t 0 ] || [ -n "$CI" ] || [ -n "$SAMPLEWORKS_NONINTERACTIVE" ]; then
         print_msg "$YELLOW" "Non-interactive environment — skipping launch."
         print_msg "$YELLOW" "Run './build-and-run.command run-only' to launch."
         return 0
     fi
 
-    echo ""
-    read -p "Do you want to run SampleWorks now? (Y/n): " -n 1 -r
-    echo ""
-
-    if [[ $REPLY =~ ^[Yy]$ ]] || [[ -z $REPLY ]]; then
-        run_application
-    else
-        print_msg "$YELLOW" "Skipping launch. Run './build-and-run.command run-only' to launch later."
-    fi
+    run_application
 }
 
 # Run main function with all arguments
