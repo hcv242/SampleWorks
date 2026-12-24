@@ -694,7 +694,8 @@ namespace
             recipe.tempoPercent = value;
             desc = juce::String::formatted("Time stretch %+.1f%%", value);
         }
-        else if (mode == TimePitchDialog::Mode::Repitch)
+        else if (mode == TimePitchDialog::Mode::Repitch
+                 || mode == TimePitchDialog::Mode::TunePercussion)
         {
             // Whole semitones (+/- kMaxSemitones) plus up to +/- 100 cents.
             const double limit = RepitchEngine::kMaxSemitones + 1.0;
@@ -706,7 +707,8 @@ namespace
             }
             recipe.repitchSemitones = juce::jlimit(-RepitchEngine::kMaxSemitones,
                                                    RepitchEngine::kMaxSemitones, value);
-            desc = juce::String::formatted("Repitch %+.2f semitones", value);
+            desc = TimePitchDialog::modeTitle(mode)
+                 + juce::String::formatted(" %+.2f semitones", value);
         }
         else
         {
@@ -745,11 +747,16 @@ namespace
         const double selStartSeconds = waveform.getSelectionStart();
         const double selEndSeconds   = waveform.getSelectionEnd();
 
+        // Without a selection, Tune listens to (and previews) the file from its
+        // start: a hit's pitch cannot be read from the middle of its tail.
+        const double cursorSeconds = mode == TimePitchDialog::Mode::TunePercussion
+                                         ? 0.0 : waveform.getEditCursorPosition();
+
         auto* dialog = new TimePitchDialog(mode, buffer, sr,
                                            hasSel,
                                            selStartSeconds,
                                            selEndSeconds,
-                                           waveform.getEditCursorPosition(),
+                                           cursorSeconds,
                                            &doc->getAudioEngine(),
                                            &waveform);
 
@@ -791,6 +798,11 @@ void DSPController::showPitchShiftDialog(Document* doc, juce::Component* /*paren
 void DSPController::showRepitchDialog(Document* doc, juce::Component* /*parent*/)
 {
     showTimePitchDialog(doc, TimePitchDialog::Mode::Repitch);
+}
+
+void DSPController::showTunePercussionDialog(Document* doc, juce::Component* /*parent*/)
+{
+    showTimePitchDialog(doc, TimePitchDialog::Mode::TunePercussion);
 }
 
 //==============================================================================

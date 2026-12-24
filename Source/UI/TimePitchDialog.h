@@ -25,7 +25,9 @@ class AudioEngine; // full include in the .cpp (preview playback)
  *
  * A single dialog class serves the Time Stretch, Pitch Shift and Repitch
  * commands via the Mode enum. Repitch (varispeed) changes pitch and length
- * together and is rendered by RepitchEngine rather than SoundTouch. It follows the CLAUDE.md Sec 6.8 processing-dialog footer
+ * together and is rendered by RepitchEngine rather than SoundTouch. Tune
+ * Percussion is a Repitch whose amount comes from the hit's detected pitch
+ * (PercussionPitch) and the note to tune it to. It follows the CLAUDE.md Sec 6.8 processing-dialog footer
  * (Preview / Bypass / Loop | Cancel / Apply) and mirrors the other preview dialogs'
  * offline-render preview architecture.
  *
@@ -49,10 +51,12 @@ public:
     {
         TimeStretch, /**< Single parameter: tempo change in percent. */
         PitchShift,  /**< Single parameter: pitch shift in semitones. */
-        Repitch      /**< Semitones + cents; pitch and length change together. */
+        Repitch,     /**< Semitones + cents; pitch and length change together. */
+        TunePercussion /**< Finds a drum hit's pitch and repitches it to a note. */
     };
 
-    /** Window / menu title for a mode ("Time Stretch", "Pitch Shift", "Repitch"). */
+    /** Window / menu title for a mode ("Time Stretch", "Pitch Shift", "Repitch",
+        "Tune Percussion"). */
     static juce::String modeTitle(Mode mode);
 
     /**
@@ -99,7 +103,7 @@ public:
 
     /** Invoked when the user clicks Apply. Receives the parameter value: tempo
         percent (TimeStretch) or semitones (PitchShift; Repitch = semitones +
-        cents / 100). */
+        cents / 100; TunePercussion = from the current pitch to the target). */
     std::function<void(double value)> onApply;
 
     /** Invoked when the user clicks Cancel. */
@@ -133,6 +137,11 @@ public:
     /** Maximum preview excerpt length in seconds. */
     static constexpr double kPreviewSeconds = 10.0;
 
+    /** Reads a pitch typed as a frequency ("52.3", "52,3 Hz") or a note name
+        ("G#1"). Returns a fractional MIDI note, or 0 when it is neither or is
+        outside 10 Hz .. 10 kHz. */
+    static double parsePitch(const juce::String& text);
+
 private:
     //==========================================================================
     // Controls
@@ -149,6 +158,17 @@ private:
     // the tempo slider; slider moves update the shown target.
     juce::Label      m_targetLabel;
     juce::TextEditor m_targetEditor;
+
+    // Tune Percussion only.
+    class PitchCurve;
+    std::unique_ptr<PitchCurve> m_pitchCurve;  // The hit's pitch over time
+    juce::Label      m_sourceLabel;            // "Current pitch:"
+    juce::TextEditor m_sourceEditor;           // Detected; can be typed over
+    juce::Label      m_sourceInfo;             // Its note, and how sure we are
+    juce::ComboBox   m_noteBox;                // Item id = MIDI note + 1
+    double           m_sourceNote = 0.0;       // Fractional MIDI note; 0 = unknown
+    juce::String     m_sourceText;             // What m_sourceEditor last committed
+    bool             m_notePicked = false;     // The user chose the target note
 
     juce::TextButton   m_previewButton;
     juce::TextButton   m_bypassButton;   // Enabled only while previewing
@@ -217,6 +237,15 @@ private:
 
     /** Rebuild the summary label (projected duration / note) from the value. */
     void updateSummary();
+
+    /** Tune Percussion: builds its controls and detects the pitch. */
+    void setUpTuning();
+    /** Tune Percussion: takes over a pitch typed into m_sourceEditor. */
+    void commitSourcePitch();
+    /** Tune Percussion: sets the current pitch and lists the notes around it. */
+    void setSourcePitch(double note, const juce::String& remark);
+    /** Tune Percussion: the target as a fractional MIDI note (0 = none). */
+    double targetNote() const;
 
     /** The value Apply sends: the slider, or semitones + cents / 100 (Repitch). */
     double currentValue() const;

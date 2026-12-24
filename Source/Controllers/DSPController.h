@@ -63,6 +63,7 @@ public:
     void showTimeStretchDialog(Document* doc, juce::Component* parent);
     void showPitchShiftDialog(Document* doc, juce::Component* parent);
     void showRepitchDialog(Document* doc, juce::Component* parent);  // Varispeed: pitch + length
+    void showTunePercussionDialog(Document* doc, juce::Component* parent);  // Repitch a hit to a note
     void showGainDialog(Document* doc, juce::Component* parent);
     void showNormalizeDialog(Document* doc, juce::Component* parent);
     void showFadeInDialog(Document* doc, juce::Component* parent);

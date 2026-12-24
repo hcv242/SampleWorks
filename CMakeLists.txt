@@ -129,6 +129,8 @@ target_sources(SampleWorks
         Source/DSP/TimePitchEngine.h
         Source/DSP/RepitchEngine.cpp
         Source/DSP/RepitchEngine.h
+        Source/DSP/PercussionPitch.cpp
+        Source/DSP/PercussionPitch.h
         Source/DSP/LoopRecipe.h
         Source/DSP/LoopEngine.cpp
         Source/DSP/LoopEngine.h
@@ -850,6 +852,8 @@ if(SAMPLEWORKS_BUILD_TESTS)
         Source/DSP/TimePitchEngine.h
         Source/DSP/RepitchEngine.cpp
         Source/DSP/RepitchEngine.h
+        Source/DSP/PercussionPitch.cpp
+        Source/DSP/PercussionPitch.h
         Source/DSP/LoopRecipe.h
         Source/DSP/LoopEngine.cpp
         Source/DSP/LoopEngine.h
@@ -1211,6 +1215,7 @@ if(SAMPLEWORKS_BUILD_TESTS)
             Tests/Unit/HeadTailEngineTests.cpp                  # Head & Tail Engine Tests
             Tests/Unit/TimePitchEngineTests.cpp                 # SoundTouch wrapper
             Tests/Unit/RepitchEngineTests.cpp                   # Repitch / varispeed resampler
+            Tests/Unit/PercussionPitchTests.cpp                 # Pitch of kicks and other drum hits
             Tests/Unit/ThemeManagerTests.cpp                    # Color theme system Phase 1
             Tests/Unit/LoopEngineTests.cpp                      # Loop Engine Tests
             Tests/Unit/LoopFinderTests.cpp                      # Auto-find loop points
