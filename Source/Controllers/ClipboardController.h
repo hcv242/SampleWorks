@@ -30,6 +30,7 @@ class DocumentManager;
  * - copySelection(): Copy selection (respecting focused channels)
  * - cutSelection(): Copy then delete/silence selection
  * - pasteAtCursor(): Paste from clipboard (handles per-channel and normal modes, insert vs replace)
+ * - mergeAtCursor(): Mix the clipboard into the audio at the cursor
  * - deleteSelection(): Delete or silence selection (respecting focused channels)
  *
  * All methods operate on a Document passed as parameter.
@@ -69,6 +70,15 @@ public:
      * When all channels are focused (normal mode), inserts or replaces as usual.
      */
     void pasteAtCursor(Document* doc);
+
+    /**
+     * Edit > Merge: mix the clipboard into the document, from the cursor on
+     * (from the selection's start when there is one, like Paste). Existing
+     * audio stays where it is; the file grows only if the clipboard runs past
+     * its end. Audio at another sample rate is converted. When specific
+     * channels are focused, only those channels are mixed into.
+     */
+    void mergeAtCursor(Document* doc);
 
     /**
      * Delete the current selection.

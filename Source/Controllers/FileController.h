@@ -108,6 +108,15 @@ public:
     bool saveAllModifiedDocuments();
 
     /**
+     * File > Save All: saves every open document with unsaved changes. Files
+     * that can be rewritten are saved in place, without switching tabs; then
+     * each remaining one (untitled, or a format that cannot be written) gets
+     * a Save As dialog, and cancelling one leaves the rest unsaved. Returns
+     * true when nothing is left unsaved.
+     */
+    bool saveAllFiles();
+
+    /**
      * Show a confirmation dialog for discarding changes.
      */
     bool confirmDiscardChanges();

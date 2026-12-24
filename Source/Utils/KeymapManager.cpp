@@ -649,6 +649,7 @@ juce::String KeymapManager::getCommandName(juce::CommandID commandID)
         commandNameMap[CommandIDs::fileOpen] = "fileOpen";
         commandNameMap[CommandIDs::fileSave] = "fileSave";
         commandNameMap[CommandIDs::fileSaveAs] = "fileSaveAs";
+        commandNameMap[CommandIDs::fileSaveAll] = "fileSaveAll";
         commandNameMap[CommandIDs::fileClose] = "fileClose";
         commandNameMap[CommandIDs::fileProperties] = "fileProperties";
         commandNameMap[CommandIDs::fileExit] = "fileExit";
@@ -662,6 +663,7 @@ juce::String KeymapManager::getCommandName(juce::CommandID commandID)
         commandNameMap[CommandIDs::editCut] = "editCut";
         commandNameMap[CommandIDs::editCopy] = "editCopy";
         commandNameMap[CommandIDs::editPaste] = "editPaste";
+        commandNameMap[CommandIDs::editMerge] = "editMerge";
         commandNameMap[CommandIDs::editDelete] = "editDelete";
         commandNameMap[CommandIDs::editSelectAll] = "editSelectAll";
         commandNameMap[CommandIDs::editSilence] = "editSilence";
@@ -837,13 +839,13 @@ juce::CommandID KeymapManager::getCommandID(const juce::String& commandName)
         const std::vector<juce::CommandID> allCommandIDs = {
             // File operations (0x1000-0x10FF)
             CommandIDs::fileNew, CommandIDs::fileOpen, CommandIDs::fileSave,
-            CommandIDs::fileSaveAs, CommandIDs::fileClose, CommandIDs::fileProperties,
+            CommandIDs::fileSaveAs, CommandIDs::fileSaveAll, CommandIDs::fileClose, CommandIDs::fileProperties,
             CommandIDs::fileExit, CommandIDs::filePreferences,
             CommandIDs::fileEditBWFMetadata, CommandIDs::fileEditiXMLMetadata,
 
             // Edit operations (0x2000-0x20FF)
             CommandIDs::editUndo, CommandIDs::editRedo, CommandIDs::editCut,
-            CommandIDs::editCopy, CommandIDs::editPaste, CommandIDs::editDelete,
+            CommandIDs::editCopy, CommandIDs::editPaste, CommandIDs::editMerge, CommandIDs::editDelete,
             CommandIDs::editSelectAll, CommandIDs::editSilence, CommandIDs::editTrim,
             CommandIDs::editMarkSelectionStart, CommandIDs::editMarkSelectionEnd,
 

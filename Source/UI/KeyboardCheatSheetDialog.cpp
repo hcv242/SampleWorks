@@ -407,6 +407,7 @@ juce::String KeyboardCheatSheetDialog::getCommandName(int commandID,
         case CommandIDs::fileOpen: return "Open...";
         case CommandIDs::fileSave: return "Save";
         case CommandIDs::fileSaveAs: return "Save As...";
+        case CommandIDs::fileSaveAll: return "Save All";
         case CommandIDs::fileClose: return "Close";
         case CommandIDs::fileProperties: return "Properties...";
         case CommandIDs::fileExit: return "Exit";
@@ -432,6 +433,7 @@ juce::String KeyboardCheatSheetDialog::getCommandName(int commandID,
         case CommandIDs::editCut: return "Cut";
         case CommandIDs::editCopy: return "Copy";
         case CommandIDs::editPaste: return "Paste";
+        case CommandIDs::editMerge: return "Merge";
         case CommandIDs::editDelete: return "Delete";
         case CommandIDs::editSilence: return "Silence";
         case CommandIDs::editTrim: return "Trim";

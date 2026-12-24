@@ -41,6 +41,7 @@ void CommandHandler::getAllCommands(juce::Array<juce::CommandID>& commands)
         CommandIDs::fileOpen,
         CommandIDs::fileSave,
         CommandIDs::fileSaveAs,
+        CommandIDs::fileSaveAll,
         CommandIDs::fileClose,
         CommandIDs::fileProperties,  // Alt+Enter - Show file properties
         CommandIDs::fileEditBWFMetadata, // Edit BWF metadata
@@ -67,6 +68,7 @@ void CommandHandler::getAllCommands(juce::Array<juce::CommandID>& commands)
         CommandIDs::editCut,
         CommandIDs::editCopy,
         CommandIDs::editPaste,
+        CommandIDs::editMerge,
         CommandIDs::editDelete,
         CommandIDs::editSilence,
         CommandIDs::editTrim,
@@ -307,6 +309,10 @@ bool CommandHandler::performCommand(MainComponent& mc,
             mc.saveFileAs();
             return true;
 
+        case CommandIDs::fileSaveAll:
+            mc.m_fileController.saveAllFiles();
+            return true;
+
         case CommandIDs::fileClose:
             if (!doc) return false;
             mc.closeFile();
@@ -355,6 +361,11 @@ bool CommandHandler::performCommand(MainComponent& mc,
         case CommandIDs::editPaste:
             if (!doc) return false;
             mc.pasteAtCursor();
+            return true;
+
+        case CommandIDs::editMerge:
+            if (!doc) return false;
+            mc.mergeAtCursor();
             return true;
 
         case CommandIDs::editDelete:
