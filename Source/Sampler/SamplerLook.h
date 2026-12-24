@@ -36,7 +36,7 @@ namespace palette
     inline juce::Colour chassis, panel, panelEdge, rule, engraved, silk, lcd, lcdEdge, field, track, shadow;
     inline juce::Colour amber, amberDim, loop, marker, lavender, sky, butter;   // the accents
     inline juce::Colour frame, title, brand, grain;   // section outlines, section titles, the name, the paper's grain (transparent: none)
-    inline juce::Colour knob, heavyKnob, whiteKey, blackKey, wave;
+    inline juce::Colour knob, heavyKnob, whiteKey, blackKey, wave, envelope;
     inline bool dark = false;
     inline Theme theme = Theme::Graphite;
 

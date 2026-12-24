@@ -590,10 +590,10 @@ void SamplerEditor::setTheme(palette::Theme t)
 
 void SamplerEditor::applyAccents()
 {
-    // One accent for most things; the envelopes blue, the LFOs teal
+    // One accent for most things; the envelopes lavender (their shape in the envelope colour), the LFOs in the loop colour
     for (int e = 0; e < kNumEnvs; ++e)
     {
-        SamplerLook::setAccent(*m_envViews[(size_t) e], lavender);
+        SamplerLook::setAccent(*m_envViews[(size_t) e], envelope);
         for (auto& k : m_envKnobs[(size_t) e])
             SamplerLook::setAccent(*k, lavender);
     }

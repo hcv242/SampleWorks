@@ -43,7 +43,7 @@ void palette::setTheme(Theme t)
         grain = juce::Colour(0xffece8de).withAlpha(0.035f);
         knob = juce::Colour(0xff353533); heavyKnob = juce::Colour(0xff454542);
         whiteKey = juce::Colour(0xffe4dfd3); blackKey = juce::Colour(0xff141413);
-        wave = silk;
+        wave = silk; envelope = amber;
         return;
     }
     // Graphite: a mid grey (neither white nor black), muted colours
@@ -58,7 +58,7 @@ void palette::setTheme(Theme t)
     knob = juce::Colour(0xff3c3e45).interpolatedWith(juce::Colour(0xff2f3136), 0.5f);
     heavyKnob = juce::Colour(0xff55555e).interpolatedWith(juce::Colour(0xff2c2c32), 0.5f);
     whiteKey = juce::Colour(0xffcfcfd6); blackKey = juce::Colour(0xff17171a);
-    wave = amber;
+    wave = amber; envelope = lavender;
 }
 
 namespace
