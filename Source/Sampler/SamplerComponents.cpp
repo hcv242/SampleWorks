@@ -606,9 +606,9 @@ void WaveView::paint(juce::Graphics& g)
     if (! m_selection.isEmpty())
     {
         const float x0 = frameToX((double) m_selection.getStart()), x1 = frameToX((double) m_selection.getEnd());
-        g.setColour(amber.withAlpha(0.28f));
+        g.setColour(palette::selection.withAlpha(0.4f));
         g.fillRect(juce::Rectangle<float>(x0, a.getY(), juce::jmax(1.0f, x1 - x0), a.getHeight()).getIntersection(a));
-        g.setColour(amber);
+        g.setColour(palette::selection);
         for (float x : { x0, x1 })
             if (x >= a.getX() && x <= a.getRight())
                 g.fillRect(x - 0.5f, a.getY(), 1.0f, a.getHeight());
