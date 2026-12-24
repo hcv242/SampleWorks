@@ -34,6 +34,12 @@ public:
         testUndoRedo();
         testHistoryLimit();
         testState();
+        testCyclesRemoveAndPaste();
+        testCyclesFromElsewhere();
+        testCyclesLimits();
+        testCyclesMerge();
+        testCyclesOrder();
+        testCyclesProcesses();
     }
 
 private:
@@ -84,6 +90,172 @@ private:
         expectEquals(s.sampleEnd, end);
         expectEquals(s.loopStart, loopStart);
         expectEquals(s.loopEnd, loopEnd);
+    }
+
+    static constexpr int kCycle = 256;
+
+    /** A wavetable: frame c is a sine at level (c + 1) / 10. */
+    static sampler::Zone makeWavetable(int cycles, int size = kCycle, double rate = 44100.0)
+    {
+        auto data = std::make_shared<sampler::SampleData>();
+        data->name = "table";
+        data->sampleRate = rate;
+        data->audio.setSize(1, cycles * size);
+        for (int i = 0; i < cycles * size; ++i)
+            data->audio.setSample(0, i, (float) (i / size + 1) * 0.1f * sine(i % size, size));
+        sampler::Zone z;
+        z.sample = data;
+        z.wavetableFrame = size;
+        z.prepare();
+        return z;
+    }
+
+    static float sine(int i, int size) { return (float) std::sin(juce::MathConstants<double>::twoPi * i / size); }
+
+    /** The frames' levels, in tenths: "1 2 3" as made. */
+    static juce::String levels(const sampler::Zone& z)
+    {
+        juce::StringArray s;
+        const int size = z.wavetableFrame;
+        for (int c = 0; c < z.wavetable->numFrames; ++c)
+            s.add(juce::String(juce::roundToInt(z.sample->audio.getSample(0, c * size + size / 4) * 10.0f)));
+        return s.joinIntoString(" ");
+    }
+
+    void testCyclesRemoveAndPaste()
+    {
+        namespace edit = sampler::sampleedit;
+        using Cycles = edit::Cycles;
+        beginTest("Wavetable: delete, paste before, after and over, crop, undo");
+        auto z = makeWavetable(5);
+        const auto before = z.sample;
+        const auto clip = edit::copyCycles(z, { 1, 3 });
+        expectEquals(clip.cycle, kCycle);
+        edit::removeCycles(z, { 1, 3 }, "Delete");
+        expectEquals(levels(z), juce::String("1 4 5"));
+        expectEquals(z.wavetable->numFrames, 3);
+        expect(edit::pasteCycles(z, { 0, 0 }, clip, "Paste") == Cycles(0, 2));
+        expectEquals(levels(z), juce::String("2 3 1 4 5"));
+        expect(edit::pasteCycles(z, { 5, 5 }, clip, "Paste") == Cycles(5, 7));
+        expectEquals(levels(z), juce::String("2 3 1 4 5 2 3"));
+        expect(edit::pasteCycles(z, { 1, 5 }, clip, "Paste") == Cycles(1, 3));
+        expectEquals(levels(z), juce::String("2 2 3 2 3"));
+        for (int i = 0; i < 4; ++i)
+            edit::undo(z);
+        expect(z.sample == before);
+        expectEquals(levels(z), juce::String("1 2 3 4 5"));   // the original, never changed
+        expect(edit::cropCycles(z, { 2, 4 }) == Cycles(0, 2));
+        expectEquals(levels(z), juce::String("3 4"));
+    }
+
+    void testCyclesFromElsewhere()
+    {
+        namespace edit = sampler::sampleedit;
+        beginTest("Wavetable: frames from another size and rate keep their shape");
+        for (int from : { 64, 1024, 300 })
+        {
+            auto z = makeWavetable(2);
+            const auto clip = edit::copyCycles(makeWavetable(3, from, 96000.0), { 0, 3 });
+            expectEquals(edit::cyclesIn(z, clip), 3);
+            edit::pasteCycles(z, { 2, 2 }, clip, "Paste");
+            expectEquals(z.numFrames(), 5 * kCycle);
+            float error = 0.0f;
+            for (int i = 0; i < 3 * kCycle; ++i)
+                error = juce::jmax(error, std::abs(z.sample->audio.getSample(0, 2 * kCycle + i) - (float) (i / kCycle + 1) * 0.1f * sine(i % kCycle, kCycle)));
+            expectLessThan(error, 1.0e-3f);
+        }
+
+        beginTest("Wavetable: plain audio is cut into frames, a shorter piece stretched to one");
+        auto z = makeWavetable(2);
+        expectEquals(edit::cyclesIn(z, makeClip(kCycle * 2 + 100, 0.5f)), 2);
+        expectEquals(edit::cyclesIn(z, makeClip(100, 0.5f)), 1);
+        edit::pasteCycles(z, { 1, 1 }, makeClip(100, 0.5f), "Paste");
+        expectEquals(levels(z), juce::String("1 5 2"));
+    }
+
+    void testCyclesLimits()
+    {
+        namespace edit = sampler::sampleedit;
+        beginTest("Wavetable: never empty, never over 256 frames");
+        auto z = makeWavetable(3);
+        const auto kept = z.sample;
+        expect(! edit::canRemoveCycles(z, { 0, 3 }));
+        edit::removeCycles(z, { 0, 3 }, "Delete");
+        expect(z.sample == kept);
+        z = makeWavetable(200);
+        const auto clip = edit::copyCycles(z, { 0, 57 });
+        expect(edit::pasteCycles(z, { 10, 10 }, clip, "Paste").isEmpty());
+        expect(z.undo.empty());
+        expect(! edit::pasteCycles(z, { 10, 11 }, clip, "Paste").isEmpty());
+        expectEquals(z.wavetable->numFrames, 256);
+    }
+
+    void testCyclesMerge()
+    {
+        namespace edit = sampler::sampleedit;
+        using Cycles = edit::Cycles;
+        beginTest("Wavetable: merge mixes one frame into all selected, several one by one");
+        auto z = makeWavetable(5);
+        const auto one = edit::copyCycles(z, { 0, 1 }), two = edit::copyCycles(z, { 0, 2 });
+        expect(edit::mergeCycles(z, { 1, 4 }, one) == Cycles(1, 4));
+        expectEquals(levels(z), juce::String("1 3 4 5 5"));
+        expect(edit::mergeCycles(z, { 2, 3 }, two) == Cycles(2, 4));
+        expectEquals(levels(z), juce::String("1 3 5 7 5"));
+        expect(edit::mergeCycles(z, { 4, 5 }, two) == Cycles(4, 5));   // past the last: left out
+        expectEquals(levels(z), juce::String("1 3 5 7 6"));
+
+        beginTest("Wavetable: merge does not clip");
+        z = makeWavetable(9);
+        edit::mergeCycles(z, { 7, 9 }, edit::copyCycles(z, { 8, 9 }));
+        expectWithinAbsoluteError(z.sample->audio.getMagnitude(7 * kCycle, kCycle), 1.0f, 1.0e-5f);
+        expectWithinAbsoluteError(z.sample->audio.getMagnitude(8 * kCycle, kCycle), 1.0f, 1.0e-5f);
+    }
+
+    void testCyclesOrder()
+    {
+        namespace edit = sampler::sampleedit;
+        using Cycles = edit::Cycles;
+        beginTest("Wavetable: move, reverse order, morph");
+        auto z = makeWavetable(6);
+        expect(edit::moveCycles(z, { 1, 3 }, 1) == Cycles(2, 4));
+        expectEquals(levels(z), juce::String("1 4 2 3 5 6"));
+        expect(edit::moveCycles(z, { 2, 4 }, -1) == Cycles(1, 3));
+        expectEquals(levels(z), juce::String("1 2 3 4 5 6"));
+        const auto kept = z.sample;
+        expect(edit::moveCycles(z, { 0, 2 }, -1).isEmpty());
+        expect(edit::moveCycles(z, { 4, 6 }, 1).isEmpty());
+        expect(z.sample == kept);
+        expect(edit::flipCycles(z, { 0, 5 }) == Cycles(0, 5));
+        expectEquals(levels(z), juce::String("5 4 3 2 1 6"));
+        edit::silenceCycles(z, { 1, 4 });
+        expectEquals(levels(z), juce::String("5 0 0 0 1 6"));
+        expect(edit::morphCycles(z, { 0, 5 }) == Cycles(0, 5));
+        expectEquals(levels(z), juce::String("5 4 3 2 1 6"));
+        expect(edit::morphCycles(z, { 0, 2 }).isEmpty());
+    }
+
+    void testCyclesProcesses()
+    {
+        namespace edit = sampler::sampleedit;
+        beginTest("Wavetable: invert, reverse and normalize work frame by frame");
+        auto z = makeWavetable(4);
+        edit::invertCycles(z, { 1, 2 });
+        expectEquals(levels(z), juce::String("1 -2 3 4"));
+        edit::reverseCycles(z, { 2, 4 });   // a sine backwards: upside down
+        expectEquals(levels(z), juce::String("1 -2 -3 -4"));
+        edit::normalizeCycles(z, { 0, 3 });
+        expectEquals(levels(z), juce::String("10 -10 -10 -4"));
+
+        beginTest("Wavetable: Smooth Ends takes out the step where the cycle repeats");
+        auto data = std::make_shared<sampler::SampleData>();
+        data->audio.setSize(1, kCycle * 2);
+        for (int i = 0; i < kCycle * 2; ++i)
+            data->audio.setSample(0, i, (float) (i % kCycle) / (float) kCycle);   // a saw: all step
+        z.sample = data;
+        z.prepare();
+        edit::smoothCycles(z, { 1, 2 });
+        expectWithinAbsoluteError(z.sample->audio.getMagnitude(kCycle, kCycle), 0.0f, 1.0e-3f);
+        expectFrame(z, kCycle - 1, (float) (kCycle - 1) / (float) kCycle);
     }
 
     void testRemove()

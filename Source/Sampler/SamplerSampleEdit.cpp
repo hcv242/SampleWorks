@@ -15,6 +15,7 @@
 
 #include "SamplerSampleEdit.h"
 #include "../DSP/RepitchEngine.h"
+#include <algorithm>
 #include <cmath>
 #include <limits>
 
@@ -181,6 +182,41 @@ namespace
         return splice(zone, range, part, action);
     }
 
+    Cycles within(const Zone& zone, Cycles cycles)
+    {
+        return cycles.getIntersectionWith({ 0, zone.isWavetable() ? zone.wavetable->numFrames : 0 });
+    }
+
+    /** The clip as frames of the zone's size (each cycle whole, whatever the sample rates). */
+    Buffer asCycles(const Zone& zone, const SampleClip& clip)
+    {
+        const int size = zone.wavetableFrame, count = cyclesIn(zone, clip);
+        const int from = clip.cycle > 0 ? clip.cycle : juce::jmin(size, clip.audio.getNumSamples());
+        Buffer out(clip.audio.getNumChannels(), count * size);
+        for (int ch = 0; ch < out.getNumChannels(); ++ch)
+            for (int c = 0; c < count; ++c)
+                resampleCycle(clip.audio.getReadPointer(ch, c * from), from, out.getWritePointer(ch, c * size), size);
+        return out;
+    }
+
+    /** Changes the frames in place, keeping their number: the edit gets a copy of their audio. */
+    Cycles processCycles(Zone& zone, Cycles cycles, const juce::String& action, const std::function<void(Buffer&)>& change)
+    {
+        cycles = within(zone, cycles);
+        return process(zone, samplesOf(zone, cycles), action, change).isEmpty() ? Cycles() : cycles;
+    }
+
+    /** ...one frame of one channel at a time. */
+    Cycles processEach(Zone& zone, Cycles cycles, const juce::String& action, const std::function<void(float*, int)>& change)
+    {
+        return processCycles(zone, cycles, action, [&, size = zone.wavetableFrame](Buffer& b)
+        {
+            for (int ch = 0; ch < b.getNumChannels(); ++ch)
+                for (int at = 0; at < b.getNumSamples(); at += size)
+                    change(b.getWritePointer(ch, at), size);
+        });
+    }
+
     void step(Zone& zone, std::vector<SampleState>& from, std::vector<SampleState>& to)
     {
         if (from.empty())
@@ -301,6 +337,169 @@ Range normalize(Zone& zone, Range range)
         const float peak = b.getMagnitude(0, b.getNumSamples());
         if (peak > 0.0f)
             b.applyGain(1.0f / peak);
+    });
+}
+
+Range samplesOf(const Zone& zone, Cycles cycles)
+{
+    return { (int64) cycles.getStart() * zone.wavetableFrame, (int64) cycles.getEnd() * zone.wavetableFrame };
+}
+
+SampleClip copyCycles(const Zone& zone, Cycles cycles)
+{
+    auto clip = copy(zone, samplesOf(zone, within(zone, cycles)));
+    clip.cycle = zone.wavetableFrame;
+    return clip;
+}
+
+int cyclesIn(const Zone& zone, const SampleClip& clip)
+{
+    if (clip.isEmpty() || zone.wavetableFrame <= 0)
+        return 0;
+    return juce::jmax(1, clip.audio.getNumSamples() / (clip.cycle > 0 ? clip.cycle : zone.wavetableFrame));
+}
+
+bool canRemoveCycles(const Zone& zone, Cycles cycles)
+{
+    cycles = within(zone, cycles);
+    return ! cycles.isEmpty() && cycles.getLength() < zone.wavetable->numFrames;
+}
+
+void removeCycles(Zone& zone, Cycles cycles, const juce::String& action)
+{
+    if (canRemoveCycles(zone, cycles))
+        remove(zone, samplesOf(zone, within(zone, cycles)), action);
+}
+
+Cycles pasteCycles(Zone& zone, Cycles cycles, const SampleClip& clip, const juce::String& action)
+{
+    if (! zone.isWavetable())
+        return {};
+    const int count = zone.wavetable->numFrames, added = cyclesIn(zone, clip);
+    cycles = { juce::jlimit(0, count, cycles.getStart()), juce::jlimit(0, count, cycles.getEnd()) };
+    if (added == 0 || count - cycles.getLength() + added > Wavetable::kMaxFrames)
+        return {};
+    splice(zone, samplesOf(zone, cycles), asCycles(zone, clip), action);
+    return Cycles::withStartAndLength(cycles.getStart(), added);
+}
+
+Cycles mergeCycles(Zone& zone, Cycles cycles, const SampleClip& clip)
+{
+    cycles = within(zone, cycles);
+    const int added = cyclesIn(zone, clip), size = zone.wavetableFrame;
+    if (added == 0 || cycles.isEmpty())
+        return {};
+    // One frame goes into every one selected; several go into as many, selected or not
+    if (added > 1)
+        cycles = within(zone, Cycles::withStartAndLength(cycles.getStart(), added));
+    const auto mix = asCycles(zone, clip);
+    const auto samples = samplesOf(zone, cycles);
+    auto part = withChannels(copy(zone, samples).audio, juce::jmax(mix.getNumChannels(), zone.sample->audio.getNumChannels()));
+    for (int c = 0; c < cycles.getLength(); ++c)
+    {
+        for (int ch = 0; ch < part.getNumChannels(); ++ch)
+            part.addFrom(ch, c * size, mix, juce::jmin(ch, mix.getNumChannels() - 1), (added > 1 ? c : 0) * size, size);
+        const float peak = part.getMagnitude(c * size, size);
+        if (peak > 1.0f)
+            part.applyGain(c * size, size, 1.0f / peak);
+    }
+    splice(zone, samples, part, "Merge");
+    return cycles;
+}
+
+Cycles cropCycles(Zone& zone, Cycles cycles)
+{
+    cycles = within(zone, cycles);
+    return crop(zone, samplesOf(zone, cycles)).isEmpty() ? Cycles() : Cycles(0, cycles.getLength());
+}
+
+Cycles moveCycles(Zone& zone, Cycles cycles, int direction)
+{
+    cycles = within(zone, cycles);
+    const auto to = cycles + direction;
+    if (cycles.isEmpty() || direction == 0 || within(zone, to) != to)
+        return {};
+    // The frames passed over go to the other side
+    const int size = zone.wavetableFrame, length = cycles.getLength() * size;
+    processCycles(zone, cycles.getUnionWith(to), "Move", [&](Buffer& b)
+    {
+        for (int ch = 0; ch < b.getNumChannels(); ++ch)
+        {
+            float* d = b.getWritePointer(ch);
+            std::rotate(d, direction > 0 ? d + length : d + b.getNumSamples() - length, d + b.getNumSamples());
+        }
+    });
+    return to;
+}
+
+Cycles flipCycles(Zone& zone, Cycles cycles)
+{
+    return processCycles(zone, cycles, "Reverse Order", [size = zone.wavetableFrame](Buffer& b)
+    {
+        for (int ch = 0; ch < b.getNumChannels(); ++ch)
+            for (int from = 0, to = b.getNumSamples() - size; from < to; from += size, to -= size)
+                std::swap_ranges(b.getWritePointer(ch, from), b.getWritePointer(ch, from) + size, b.getWritePointer(ch, to));
+    });
+}
+
+Cycles morphCycles(Zone& zone, Cycles cycles)
+{
+    cycles = within(zone, cycles);
+    if (cycles.getLength() < 3)
+        return {};
+    return processCycles(zone, cycles, "Morph", [size = zone.wavetableFrame, last = cycles.getLength() - 1](Buffer& b)
+    {
+        for (int ch = 0; ch < b.getNumChannels(); ++ch)
+            for (int c = 1; c < last; ++c)
+            {
+                const float w = (float) c / (float) last;
+                b.copyFrom(ch, c * size, b, ch, 0, size);
+                b.applyGain(ch, c * size, size, 1.0f - w);
+                b.addFrom(ch, c * size, b, ch, last * size, size, w);
+            }
+    });
+}
+
+Cycles silenceCycles(Zone& zone, Cycles cycles)
+{
+    return processCycles(zone, cycles, "Silence", [](Buffer& b) { b.clear(); });
+}
+
+Cycles reverseCycles(Zone& zone, Cycles cycles)
+{
+    return processEach(zone, cycles, "Reverse", [](float* d, int n) { std::reverse(d, d + n); });
+}
+
+Cycles invertCycles(Zone& zone, Cycles cycles)
+{
+    return processCycles(zone, cycles, "Invert", [](Buffer& b) { b.applyGain(-1.0f); });
+}
+
+Cycles normalizeCycles(Zone& zone, Cycles cycles)
+{
+    return processCycles(zone, cycles, "Normalize", [size = zone.wavetableFrame](Buffer& b)
+    {
+        for (int at = 0; at < b.getNumSamples(); at += size)
+            if (const float peak = b.getMagnitude(at, size); peak > 0.0f)
+                b.applyGain(at, size, 1.0f / peak);
+    });
+}
+
+Cycles smoothCycles(Zone& zone, Cycles cycles)
+{
+    return processEach(zone, cycles, "Smooth Ends", [](float* d, int n)
+    {
+        // Where the cycle's two ends each lead (a straight line on from the last two
+        // samples) should be the same place: half the step is taken off at each end
+        const float after = 2.0f * d[n - 1] - d[n - 2], step = after - d[0];
+        float mean = 0.0f;
+        for (int i = 0; i < n; ++i)
+        {
+            d[i] -= step * ((float) i / (float) n - 0.5f);
+            mean += d[i] / (float) n;
+        }
+        for (int i = 0; i < n; ++i)
+            d[i] -= mean;
     });
 }
 

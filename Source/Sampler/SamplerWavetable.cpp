@@ -27,7 +27,7 @@ std::shared_ptr<const Wavetable> Wavetable::build(const juce::AudioBuffer<float>
     auto table = std::make_shared<Wavetable>();
     table->frameSize = frameSize;
     table->source = source;
-    table->numFrames = juce::jmin(256, length / frameSize);
+    table->numFrames = juce::jmin(kMaxFrames, length / frameSize);
 
     constexpr int N = kBaseSize;
     for (int k = 0; k < kLevels; ++k)
@@ -113,6 +113,42 @@ float Wavetable::read(int level, double phase, float position) const
     };
     const float a = at(f0);
     return f1 == f0 || blend <= 0.0f ? a : a + (at(f1) - a) * blend;
+}
+
+void resampleCycle(const float* in, int inSize, float* out, int outSize)
+{
+    if (inSize == outSize)
+    {
+        std::copy(in, in + inSize, out);
+        return;
+    }
+    if (juce::isPowerOfTwo(inSize) && juce::isPowerOfTwo(outSize))
+    {
+        // Exactly: the spectrum, cut or zero-padded to the new length
+        std::vector<float> from((size_t) inSize * 2, 0.0f), to((size_t) outSize * 2, 0.0f);
+        std::copy(in, in + inSize, from.begin());
+        juce::dsp::FFT(juce::roundToInt(std::log2((double) inSize))).performRealOnlyForwardTransform(from.data(), true);
+        const float scale = (float) outSize / (float) inSize;
+        for (int h = 0; h < juce::jmin(inSize, outSize) / 2; ++h)
+        {
+            to[(size_t) (2 * h)] = from[(size_t) (2 * h)] * scale;
+            to[(size_t) (2 * h + 1)] = from[(size_t) (2 * h + 1)] * scale;
+        }
+        juce::dsp::FFT(juce::roundToInt(std::log2((double) outSize))).performRealOnlyInverseTransform(to.data());
+        std::copy(to.begin(), to.begin() + outSize, out);
+        return;
+    }
+    // Any other length: cubic, wrapping round the cycle
+    auto at = [&](int i) { return in[((i % inSize) + inSize) % inSize]; };
+    for (int i = 0; i < outSize; ++i)
+    {
+        const double x = (double) i * inSize / outSize;
+        const int i1 = (int) x;
+        const float t = (float) (x - i1);
+        const float y0 = at(i1 - 1), y1 = at(i1), y2 = at(i1 + 1), y3 = at(i1 + 2);
+        const float c1 = 0.5f * (y2 - y0), c2 = y0 - 2.5f * y1 + 2.0f * y2 - 0.5f * y3, c3 = 0.5f * (y3 - y0) + 1.5f * (y1 - y2);
+        out[i] = ((c3 * t + c2) * t + c1) * t + y1;
+    }
 }
 
 int wavetableFrameSizeOf(const juce::File& file)

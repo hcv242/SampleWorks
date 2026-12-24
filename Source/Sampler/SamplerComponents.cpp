@@ -333,14 +333,18 @@ void WaveView::setZone(const Zone* zone, int zoneIndex)
 {
     const auto sample = zone != nullptr ? zone->sample : nullptr;
     const bool newSample = sample != m_sample;
-    if (newSample || zoneIndex != m_zoneIndex)
+    const int waveFrame = zone != nullptr && zone->isWavetable() ? zone->wavetableFrame : 0;
+    if (newSample || zoneIndex != m_zoneIndex || waveFrame != m_waveFrame)
+    {
         m_selection = {};
+        m_hoverCycle = -1;
+    }
     m_sample = sample;
     m_zoneIndex = zoneIndex;
     m_loop = zone != nullptr ? zone->loop : LoopEdit::State {};
     m_crossfade = zone != nullptr ? zone->crossfade : nullptr;
-    m_waveFrame = zone != nullptr && zone->isWavetable() ? zone->wavetableFrame : 0;
-    m_waveFrames = zone != nullptr && zone->isWavetable() ? zone->wavetable->numFrames : 0;
+    m_waveFrame = waveFrame;
+    m_waveFrames = waveFrame > 0 ? zone->wavetable->numFrames : 0;
     if (newSample)
     {
         m_viewStart = 0.0;
@@ -360,6 +364,31 @@ void WaveView::setSelection(Range range)
         m_selection = range;
         repaint();
     }
+}
+
+juce::Range<int> WaveView::selectedCycles() const
+{
+    return m_waveFrame > 0 ? juce::Range<int>((int) (m_selection.getStart() / m_waveFrame), (int) (m_selection.getEnd() / m_waveFrame))
+                           : juce::Range<int>();
+}
+
+void WaveView::setSelectedCycles(juce::Range<int> cycles)
+{
+    cycles = cycles.getIntersectionWith({ 0, m_waveFrames });
+    m_cycleAnchor = cycles.getStart();
+    setSelection({ (juce::int64) cycles.getStart() * m_waveFrame, (juce::int64) cycles.getEnd() * m_waveFrame });
+}
+
+int WaveView::cycleAt(float x) const
+{
+    return m_waveFrame > 0 ? juce::jlimit(0, m_waveFrames - 1, (int) std::floor(xToFrame(x) / m_waveFrame)) : -1;
+}
+
+void WaveView::selectCyclesTo(int cycle)
+{
+    const int anchor = m_cycleAnchor;
+    setSelectedCycles({ juce::jmin(anchor, cycle), juce::jmax(anchor, cycle) + 1 });
+    m_cycleAnchor = anchor;
 }
 
 void WaveView::setView(juce::Range<double> frames)
@@ -559,7 +588,8 @@ void WaveView::paint(juce::Graphics& g)
     g.drawHorizontalLine((int) a.getCentreY(), a.getX(), a.getRight());
 
     // Loop region and its crossfade
-    if (m_loop.loopOn)
+    const bool wavetable = m_waveFrame > 0;   // no start, end or loop: it plays its frames
+    if (m_loop.loopOn && ! wavetable)
     {
         const float lx = frameToX((double) m_loop.loopStart), rx = frameToX((double) m_loop.loopEnd);
         g.setColour(loop.withAlpha(0.18f));
@@ -579,7 +609,8 @@ void WaveView::paint(juce::Graphics& g)
 
     // The waveform: a filled shape (pink to lavender), its outline darker
     const float mid = a.getCentreY(), half = a.getHeight() * 0.46f;
-    const float sx = frameToX((double) m_loop.sampleStart), ex = frameToX((double) m_loop.sampleEnd);
+    const float sx = frameToX(wavetable ? 0.0 : (double) m_loop.sampleStart);
+    const float ex = frameToX(wavetable ? (double) m_waveFrames * m_waveFrame : (double) m_loop.sampleEnd);
     {
         juce::Path shape;
         const auto n = m_peaks.size();
@@ -597,10 +628,31 @@ void WaveView::paint(juce::Graphics& g)
         g.strokePath(shape, juce::PathStrokeType(0.8f));
     }
 
-    // Outside start..end: veiled
+    // Outside start..end (a wavetable: past its last frame): veiled
     g.setColour(lcd.withAlpha(0.72f));
     if (sx > a.getX()) g.fillRect(juce::Rectangle<float>(a.getX(), a.getY(), sx - a.getX(), a.getHeight()));
     if (ex < a.getRight()) g.fillRect(juce::Rectangle<float>(ex, a.getY(), a.getRight() - ex, a.getHeight()));
+
+    // A wavetable: its frames marked, the one under the mouse lit
+    if (wavetable)
+    {
+        if (frameToX((double) m_waveFrame) - frameToX(0.0) >= 4.0f)
+        {
+            g.setColour(rule);
+            for (int f = 1; f < m_waveFrames; ++f)
+            {
+                const float x = frameToX((double) f * m_waveFrame);
+                if (x > a.getX() && x < a.getRight())
+                    g.drawVerticalLine((int) x, a.getY(), a.getBottom());
+            }
+        }
+        if (m_hoverCycle >= 0)
+        {
+            const float x0 = frameToX((double) m_hoverCycle * m_waveFrame), x1 = frameToX((double) (m_hoverCycle + 1) * m_waveFrame);
+            g.setColour(silk.withAlpha(0.1f));
+            g.fillRect(juce::Rectangle<float>(x0, a.getY(), juce::jmax(1.0f, x1 - x0), a.getHeight()).getIntersection(a));
+        }
+    }
 
     // The selection, over the waveform
     if (! m_selection.isEmpty())
@@ -615,7 +667,7 @@ void WaveView::paint(juce::Graphics& g)
     }
 
     // The bar that moves the loop, between its flags
-    if (m_loop.loopOn)
+    if (m_loop.loopOn && ! wavetable)
     {
         const float x0 = juce::jmax(a.getX(), frameToX((double) m_loop.loopStart)), x1 = juce::jmin(a.getRight(), frameToX((double) m_loop.loopEnd));
         if (x1 > x0)
@@ -639,9 +691,12 @@ void WaveView::paint(juce::Graphics& g)
         g.setFont(SamplerLook::labelFont(9.5f));
         g.drawText(flag, tag, juce::Justification::centred);
     };
-    drawMarker((double) m_loop.sampleStart, palette::marker, "S", m_hover == Handle::Start || m_drag == Handle::Start);
-    drawMarker((double) m_loop.sampleEnd, palette::marker, "E", m_hover == Handle::End || m_drag == Handle::End);
-    if (m_loop.loopOn)
+    if (! wavetable)
+    {
+        drawMarker((double) m_loop.sampleStart, palette::marker, "S", m_hover == Handle::Start || m_drag == Handle::Start);
+        drawMarker((double) m_loop.sampleEnd, palette::marker, "E", m_hover == Handle::End || m_drag == Handle::End);
+    }
+    if (m_loop.loopOn && ! wavetable)
     {
         drawMarker((double) m_loop.loopStart, loop, "L", m_hover == Handle::LoopStart || m_drag == Handle::LoopStart);
         drawMarker((double) m_loop.loopEnd, loop, "R", m_hover == Handle::LoopEnd || m_drag == Handle::LoopEnd);
@@ -655,30 +710,29 @@ void WaveView::paint(juce::Graphics& g)
         g.fillPath(diamond);
     }
 
-    // A wavetable: its frames marked, the one Position plays lit
-    if (m_waveFrame > 0 && m_waveFrames > 0)
+    // The wavetable frame Position plays: flagged with its number above the waveform
+    if (wavetable)
     {
-        const float framePos = juce::jlimit(0.0f, 1.0f, m_wavePosition) * (float) (m_waveFrames - 1);
-        const int current = juce::roundToInt(framePos);
+        const int current = juce::roundToInt(juce::jlimit(0.0f, 1.0f, m_wavePosition) * (float) (m_waveFrames - 1));
         const float x0 = frameToX((double) current * m_waveFrame), x1 = frameToX((double) (current + 1) * m_waveFrame);
-        g.setColour(amber.withAlpha(0.22f));
-        g.fillRect(juce::Rectangle<float>(x0, a.getY(), juce::jmax(2.0f, x1 - x0), a.getHeight()).getIntersection(a));
-        if (frameToX((double) m_waveFrame) - frameToX(0.0) >= 4.0f)
+        if (x1 > a.getX() && x0 < a.getRight())
         {
-            g.setColour(rule);
-            for (int f = 1; f < m_waveFrames; ++f)
-            {
-                const float x = frameToX((double) f * m_waveFrame);
-                if (x > a.getX() && x < a.getRight())
-                    g.drawVerticalLine((int) x, a.getY(), a.getBottom());
-            }
+            const float left = juce::jmax(a.getX(), x0), right = juce::jmin(a.getRight(), x1);
+            g.setColour(palette::marker);
+            g.fillRect(left, a.getY(), juce::jmax(2.0f, right - left), 2.0f);
+            const auto tag = juce::Rectangle<float>(26.0f, 14.0f).withPosition(
+                juce::jlimit(bounds.getX(), bounds.getRight() - 26.0f, (left + right) * 0.5f - 13.0f), bounds.getY());
+            g.fillRoundedRectangle(tag, 4.0f);
+            g.setColour(juce::Colours::white);
+            g.setFont(SamplerLook::labelFont(9.5f));
+            g.drawText(juce::String(current + 1), tag, juce::Justification::centred);
         }
     }
 
     // Playheads
     g.setColour(silk.withAlpha(0.8f));
     for (auto& [zone, position] : m_playheads)
-        if (zone == m_zoneIndex)
+        if (zone == m_zoneIndex && ! wavetable)
             g.fillRect(frameToX((double) position) - 0.5f, a.getY(), 1.0f, a.getHeight());
 
     // Read-outs: the sample and the loop
@@ -692,7 +746,10 @@ void WaveView::paint(juce::Graphics& g)
     else if (m_loop.loopOn)
         info << "   LOOP " << LoopEdit::formatTime(m_loop.loopLength(), sr)
              << (m_loop.crossfade > 0 ? "  XF " + LoopEdit::formatTime(m_loop.crossfade, sr) : juce::String());
-    if (! m_selection.isEmpty())
+    if (const auto cycles = selectedCycles(); ! cycles.isEmpty())
+        info << (cycles.getLength() == 1 ? "   FRAME " + juce::String(cycles.getEnd())
+                                         : "   FRAMES " + juce::String(cycles.getStart() + 1) + "-" + juce::String(cycles.getEnd())) << " SELECTED";
+    else if (! m_selection.isEmpty())
         info << "   SELECTION " << LoopEdit::formatTime(m_selection.getLength(), sr);
     g.drawText(info, a.reduced(8.0f, 4.0f), juce::Justification::topLeft, true);
 }
@@ -704,6 +761,8 @@ WaveView::Handle WaveView::handleAt(juce::Point<float> p) const
     const auto a = waveArea();
     if (p.y > a.getBottom() + 1.0f)
         return isZoomed() ? Handle::Scroll : Handle::None;
+    if (m_waveFrame > 0)
+        return Handle::Select;
     auto near = [&](double frame) { return std::abs(frameToX(frame) - p.x) <= 6.0f; };
     if (m_loop.loopOn)
     {
@@ -725,14 +784,28 @@ WaveView::Handle WaveView::handleAt(juce::Point<float> p) const
     return Handle::Select;
 }
 
+void WaveView::mouseExit(const juce::MouseEvent&)
+{
+    if (m_hoverCycle >= 0)
+    {
+        m_hoverCycle = -1;
+        repaint();
+    }
+}
+
 void WaveView::mouseMove(const juce::MouseEvent& e)
 {
     const auto h = handleAt(e.position);
+    if (const int cycle = h == Handle::Select ? cycleAt(e.position.x) : -1; cycle != m_hoverCycle)
+    {
+        m_hoverCycle = cycle;
+        repaint();
+    }
     if (h != m_hover)
     {
         m_hover = h;
         setMouseCursor(h == Handle::None || h == Handle::Scroll ? juce::MouseCursor::NormalCursor
-                       : h == Handle::Select ? juce::MouseCursor::IBeamCursor
+                       : h == Handle::Select ? (m_waveFrame > 0 ? juce::MouseCursor::NormalCursor : juce::MouseCursor::IBeamCursor)
                        : h == Handle::LoopBody ? juce::MouseCursor::DraggingHandCursor
                                                : juce::MouseCursor::LeftRightResizeCursor);
         repaint();
@@ -743,6 +816,9 @@ void WaveView::mouseDown(const juce::MouseEvent& e)
 {
     if (e.mods.isPopupMenu())
     {
+        // A wavetable's frame outside the selection: selected first, so the menu is about it
+        if (const int cycle = cycleAt(e.position.x); cycle >= 0 && ! m_seam && ! selectedCycles().contains(cycle))
+            setSelectedCycles({ cycle, cycle + 1 });
         if (m_sample != nullptr && ! m_seam && onContextMenu)
             onContextMenu(juce::jlimit<juce::int64>(0, m_loop.totalSamples, (juce::int64) std::llround(xToFrame(e.position.x))));
         return;
@@ -755,6 +831,21 @@ void WaveView::mouseDown(const juce::MouseEvent& e)
         const bool held = e.position.x >= thumb.getX() && e.position.x <= thumb.getRight();
         m_scrollGrab = held ? e.position.x - thumb.getX() : thumb.getWidth() * 0.5f;
         mouseDrag(e);
+        return;
+    }
+    if (m_drag == Handle::Select && m_waveFrame > 0)
+    {
+        // Click: that frame (the only one selected already: none); shift-click: up to it
+        const int cycle = cycleAt(e.position.x);
+        if (e.mods.isShiftDown() && ! m_selection.isEmpty())
+            selectCyclesTo(cycle);
+        else if (selectedCycles() == juce::Range<int>(cycle, cycle + 1) && e.getNumberOfClicks() == 1)
+        {
+            setSelectedCycles({});
+            m_cycleAnchor = cycle;   // dragging on from it still selects
+        }
+        else
+            setSelectedCycles({ cycle, cycle + 1 });
         return;
     }
     m_dragOrigin = juce::jlimit<juce::int64>(0, m_loop.totalSamples, (juce::int64) std::llround(xToFrame(e.position.x)));
@@ -780,6 +871,12 @@ void WaveView::mouseDrag(const juce::MouseEvent& e)
             const double start = (double) (e.position.x - m_scrollGrab - bar.getX()) / room * ((double) m_loop.totalSamples - m_viewLength);
             setView({ start, start + m_viewLength });
         }
+        return;
+    }
+    if (m_drag == Handle::Select && m_waveFrame > 0)
+    {
+        if (e.mouseWasDraggedSinceMouseDown())
+            selectCyclesTo(cycleAt(e.position.x));
         return;
     }
     const auto frame = juce::jlimit<juce::int64>(0, m_loop.totalSamples, (juce::int64) std::llround(xToFrame(e.position.x)));
@@ -819,8 +916,14 @@ void WaveView::mouseDoubleClick(const juce::MouseEvent& e)
         showAll();
         return;
     }
-    // Double-click: loop on (over the sample's start..end) or off
+    // Double-click: loop on (over the sample's start..end) or off; a wavetable's frame: played
     const auto h = handleAt(e.position);
+    if (m_waveFrame > 0)
+    {
+        if (h == Handle::Select && ! e.mods.isPopupMenu() && onCyclePlay)
+            onCyclePlay(cycleAt(e.position.x));
+        return;
+    }
     if (m_sample == nullptr || e.mods.isPopupMenu() || (h != Handle::None && h != Handle::LoopBody && h != Handle::Select))
         return;
     auto s = m_loop;

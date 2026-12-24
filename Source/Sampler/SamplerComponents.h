@@ -142,7 +142,9 @@ private:
 /** The selected zone's sample: drag S/E (start/end), the loop's points, the
     loop itself (inside it) and its crossfade (the handle left of the loop
     end). Pinch or scroll up and down to zoom at the pointer; swipe sideways,
-    shift+wheel or drag the bar under the waveform to move along the sample. */
+    shift+wheel or drag the bar under the waveform to move along the sample.
+    A wavetable's sample has no start, end or loop: click its frames to select
+    them (drag or shift-click for several), double-click one to play it. */
 class WaveView : public juce::Component, private juce::Timer
 {
 public:
@@ -159,11 +161,16 @@ public:
     bool isSeamView() const { return m_seam; }
     std::function<void(const LoopEdit::State&)> onLoopChanged;
 
-    /** The frames selected (drag over the waveform; empty: none). Cleared when
-        another zone or sample is shown. */
+    /** The samples selected (drag over the waveform; empty: none; in a wavetable:
+        whole frames). Cleared when another zone or sample is shown. */
     using Range = juce::Range<juce::int64>;
     Range selection() const { return m_selection; }
     void setSelection(Range range);
+    /** The wavetable frames selected. */
+    juce::Range<int> selectedCycles() const;
+    void setSelectedCycles(juce::Range<int> cycles);
+    /** A wavetable frame was double-clicked. */
+    std::function<void(int)> onCyclePlay;
     /** The frames in view. */
     juce::Range<double> view() const { return { m_viewStart, m_viewStart + m_viewLength }; }
     void setView(juce::Range<double> frames);
@@ -183,6 +190,7 @@ public:
     void paint(juce::Graphics&) override;
     void resized() override { m_peaks.clear(); }
     void mouseMove(const juce::MouseEvent&) override;
+    void mouseExit(const juce::MouseEvent&) override;
     void mouseDown(const juce::MouseEvent&) override;
     void mouseDrag(const juce::MouseEvent&) override;
     void mouseUp(const juce::MouseEvent&) override;
@@ -198,6 +206,9 @@ private:
     std::shared_ptr<const juce::AudioBuffer<float>> m_crossfade;
     LoopEdit::State m_loop;
     int m_waveFrame = 0, m_waveFrames = 0;   // a wavetable zone: its frame size and count
+    int m_hoverCycle = -1, m_cycleAnchor = 0;   // the wavetable frame under the mouse; where the selection began
+    int cycleAt(float x) const;
+    void selectCyclesTo(int cycle);             // from the anchor
     float m_wavePosition = 0.0f;
     bool m_lengthLock = false, m_seam = false;
     double m_seamFramesPerPixel = 1.0;

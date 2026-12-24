@@ -99,6 +99,7 @@ SamplerEditor::SamplerEditor(SamplerProcessor& p)
     addAndMakeVisible(m_wave);
     m_wave.onLoopChanged = [this](const LoopEdit::State& s) { editZone([&s](Zone& z) { z.loop = s; }); };
     m_wave.onContextMenu = [this](juce::int64 frame) { showSampleMenu(frame); };
+    m_wave.onCyclePlay = [this](int cycle) { playCycle(cycle); };
     m_wave.getPlayheads = [this]
     {
         std::vector<std::pair<int, float>> heads;
@@ -1240,6 +1241,11 @@ void SamplerEditor::showSampleMenu(juce::int64 frame)
     auto* zone = selectedZone();
     if (zone == nullptr || zone->sample == nullptr)
         return;
+    if (zone->isWavetable())
+    {
+        showCycleMenu();
+        return;
+    }
     const auto selection = m_wave.selection();
     const Range whole { 0, (juce::int64) zone->numFrames() };
     const bool selected = ! selection.isEmpty();
@@ -1367,6 +1373,155 @@ void SamplerEditor::showSampleMenu(juce::int64 frame)
                 {
                     const double margin = (double) selection.getLength() * 0.05;
                     ed.m_wave.setView({ (double) selection.getStart() - margin, (double) selection.getEnd() + margin });
+                    break;
+                }
+                case showAll: ed.m_wave.showAll(); break;
+                default: break;
+            }
+        });
+}
+
+void SamplerEditor::playCycle(int cycle)
+{
+    auto* zone = selectedZone();
+    if (zone == nullptr || ! zone->isWavetable())
+        return;
+    auto* position = m_processor.getParameters().getParameter(id::position);
+    position->beginChangeGesture();
+    position->setValueNotifyingHost(position->convertTo0to1((float) cycle / (float) juce::jmax(1, zone->wavetable->numFrames - 1)));
+    position->endChangeGesture();
+    m_wave.setWavePosition(m_processor.getParameters().getRawParameterValue(id::position)->load());
+}
+
+void SamplerEditor::showCycleMenu()
+{
+    using namespace sampleedit;
+    auto* zone = selectedZone();
+    const auto cycles = m_wave.selectedCycles();
+    if (cycles.isEmpty())
+        return;
+    const int count = zone->wavetable->numFrames, length = cycles.getLength();
+    const int copied = cyclesIn(*zone, *m_processor.sampleClipboard);
+    const bool several = length > 1, removable = canRemoveCycles(*zone, cycles);
+    const auto frames = [](int n) { return n == 1 ? juce::String("Frame") : juce::String(n) + " Frames"; };
+
+    enum { undoEdit = 1, redoEdit, play, cut, copyFrames, pasteBefore, pasteAfter, pasteOver, mergeIn, duplicate, removeFrames, keepOnly,
+           moveLeft, moveRight, flip, morph, silent, backwards, invert, level, smooth, selectAll, zoomSelection, showAll };
+    juce::PopupMenu menu;
+    menu.addSectionHeader(several ? "Frames " + juce::String(cycles.getStart() + 1) + " to " + juce::String(cycles.getEnd()) + " of " + juce::String(count)
+                                  : "Frame " + juce::String(cycles.getEnd()) + " of " + juce::String(count));
+    menu.addItem(undoEdit, zone->undo.empty() ? juce::String("Undo") : "Undo " + zone->undo.back().action, ! zone->undo.empty());
+    menu.addItem(redoEdit, zone->redo.empty() ? juce::String("Redo") : "Redo " + zone->redo.back().action, ! zone->redo.empty());
+    menu.addSeparator();
+    menu.addItem(play, several ? "Set Position to First Frame" : "Set Position to This Frame");
+    menu.addSeparator();
+    menu.addItem(cut, "Cut", removable);
+    menu.addItem(copyFrames, "Copy");
+    menu.addItem(pasteBefore, copied > 0 ? "Paste " + frames(copied) + " Before" : juce::String("Paste Before"), copied > 0);
+    menu.addItem(pasteAfter, copied > 0 ? "Paste " + frames(copied) + " After" : juce::String("Paste After"), copied > 0);
+    menu.addItem(pasteOver, "Paste over Selection", copied > 0);
+    menu.addItem(mergeIn, "Merge into Selection", copied > 0);
+    menu.addItem(duplicate, "Duplicate");
+    menu.addItem(removeFrames, "Delete", removable);
+    menu.addItem(keepOnly, several ? "Keep Only These" : "Keep Only This", length < count);
+    menu.addSeparator();
+    menu.addItem(moveLeft, "Move Left", cycles.getStart() > 0);
+    menu.addItem(moveRight, "Move Right", cycles.getEnd() < count);
+    menu.addItem(flip, "Reverse Order", several);
+    menu.addItem(morph, "Morph First to Last", length > 2);
+    menu.addSeparator();
+    menu.addItem(silent, "Silence");
+    menu.addItem(backwards, "Reverse");
+    menu.addItem(invert, "Invert");
+    menu.addItem(level, "Normalize");
+    menu.addItem(smooth, "Smooth Ends");
+    menu.addSeparator();
+    menu.addItem(selectAll, "Select All", length < count);
+    menu.addItem(zoomSelection, "Zoom to Selection");
+    menu.addItem(showAll, "Show Whole Wavetable", m_wave.isZoomed());
+
+    menu.showMenuAsync(juce::PopupMenu::Options().withMousePosition(),
+        [safe = juce::Component::SafePointer<SamplerEditor>(this), sample = zone->sample, size = zone->wavetableFrame, cycles, count](int result)
+        {
+            if (safe == nullptr || result <= 0)
+                return;
+            auto& ed = *safe;
+            auto* z = ed.selectedZone();
+            if (z == nullptr || z->sample != sample || z->wavetableFrame != size)   // changed meanwhile
+                return;
+            auto& clipboard = *ed.m_processor.sampleClipboard;
+            // Makes the edit and selects the frames it returns
+            auto edit = [&ed](const std::function<Cycles(Zone&)>& change)
+            {
+                Cycles after;
+                ed.editSample([&](Zone& zone) { after = change(zone); return WaveView::Range(); });
+                ed.m_wave.setSelectedCycles(after);
+                return ! after.isEmpty();
+            };
+            auto add = [&](const std::function<Cycles(Zone&)>& change)
+            {
+                if (! edit(change))
+                {
+                    ed.m_wave.setSelectedCycles(cycles);
+                    ed.setMessage("A WAVETABLE HOLDS " + juce::String(Wavetable::kMaxFrames) + " FRAMES AT MOST");
+                }
+            };
+            auto paste = [&](Cycles at) { add([&, at](Zone& zone) { return pasteCycles(zone, at, clipboard, "Paste"); }); };
+            auto apply = [&](Cycles (*change)(Zone&, Cycles)) { edit([=](Zone& zone) { return change(zone, cycles); }); };
+            // Removes them and selects the frame that takes their place
+            auto take = [&](const char* action)
+            {
+                edit([=](Zone& zone)
+                {
+                    removeCycles(zone, cycles, action);
+                    return Cycles::withStartAndLength(juce::jmin(cycles.getStart(), zone.wavetable->numFrames - 1), 1);
+                });
+            };
+            // Undo and redo keep the selection while it still marks the same frames
+            auto step = [&](void (*move)(Zone&))
+            {
+                edit([=](Zone& zone) { move(zone); return zone.isWavetable() && zone.wavetable->numFrames == count ? cycles : Cycles(); });
+            };
+            switch (result)
+            {
+                case undoEdit: step(undo); break;
+                case redoEdit: step(redo); break;
+                case play: ed.playCycle(cycles.getStart()); break;
+                case cut:
+                    clipboard = copyCycles(*z, cycles);
+                    take("Cut");
+                    break;
+                case copyFrames:
+                    clipboard = copyCycles(*z, cycles);
+                    ed.setMessage("COPIED " + juce::String(cycles.getLength()) + (cycles.getLength() == 1 ? " FRAME" : " FRAMES"));
+                    break;
+                case pasteBefore: paste(Cycles::emptyRange(cycles.getStart())); break;
+                case pasteAfter: paste(Cycles::emptyRange(cycles.getEnd())); break;
+                case pasteOver: paste(cycles); break;
+                case mergeIn: edit([&](Zone& zone) { return mergeCycles(zone, cycles, clipboard); }); break;
+                case duplicate:
+                    add([=](Zone& zone) { return pasteCycles(zone, Cycles::emptyRange(cycles.getEnd()), copyCycles(zone, cycles), "Duplicate"); });
+                    break;
+                case removeFrames: take("Delete"); break;
+                case keepOnly:
+                    apply(cropCycles);
+                    ed.m_wave.showAll();
+                    break;
+                case moveLeft: edit([=](Zone& zone) { return moveCycles(zone, cycles, -1); }); break;
+                case moveRight: edit([=](Zone& zone) { return moveCycles(zone, cycles, 1); }); break;
+                case flip: apply(flipCycles); break;
+                case morph: apply(morphCycles); break;
+                case silent: apply(silenceCycles); break;
+                case backwards: apply(reverseCycles); break;
+                case invert: apply(invertCycles); break;
+                case level: apply(normalizeCycles); break;
+                case smooth: apply(smoothCycles); break;
+                case selectAll: ed.m_wave.setSelectedCycles({ 0, count }); break;
+                case zoomSelection:
+                {
+                    const auto range = samplesOf(*z, cycles);
+                    const double margin = (double) range.getLength() * 0.05;
+                    ed.m_wave.setView({ (double) range.getStart() - margin, (double) range.getEnd() + margin });
                     break;
                 }
                 case showAll: ed.m_wave.showAll(); break;

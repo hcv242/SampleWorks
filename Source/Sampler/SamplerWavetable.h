@@ -30,6 +30,7 @@ namespace sampler
 struct Wavetable
 {
     static constexpr int kBaseSize = 2048;
+    static constexpr int kMaxFrames = 256;      // of a longer sample, the first ones
     static constexpr int kLevels = 10;          // 1023 harmonics, 512, 256, ... 2
 
     int numFrames = 0;
@@ -48,6 +49,9 @@ struct Wavetable
     /** One sample at @p phase (0..1 of the cycle) and @p position (0..1 across the frames). */
     float read(int level, double phase, float position) const;
 };
+
+/** Resamples one cycle to another length, keeping its harmonics (those that fit). */
+void resampleCycle(const float* in, int inSize, float* out, int outSize);
 
 /** The frame size a wavetable file states: Serum, Vital and Bitwig write it in a
     'clm ' chunk ("<!>2048 ..."), Surge in a 'srge' chunk. 0 when it states none. */
