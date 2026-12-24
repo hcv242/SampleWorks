@@ -141,6 +141,7 @@ target_link_libraries(Sampler
 
 # The engine's tests, in SampleWorks' test runner
 if(TARGET SampleWorksTests)
+    set_target_properties(SampleWorksTests PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON)   # sst-filters needs it
     target_sources(SampleWorksTests PRIVATE
         Tests/Unit/SamplerEngineTests.cpp               # Sampler plugin: time stretch and its playhead
         Source/Sampler/SamplerEngine.cpp
