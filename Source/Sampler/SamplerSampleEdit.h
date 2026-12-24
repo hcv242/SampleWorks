@@ -32,6 +32,7 @@ struct SampleClip
 {
     juce::AudioBuffer<float> audio;
     double sampleRate = 44100.0;
+    int cycle = 0;      // > 0: wavetable frames, each this long
     bool isEmpty() const { return audio.getNumSamples() == 0; }
 };
 
@@ -67,6 +68,42 @@ namespace sampleedit
     Range reverse(Zone& zone, Range range);
     /** Raises (or lowers) the range's peak to 0 dB. */
     Range normalize(Zone& zone, Range range);
+
+    // Edits to a wavetable's frames, whole ones: ranges count frames, not samples
+    // ("cycles" here, to tell them apart). As above, each returns what to select
+    // afterwards, and an empty range when it can't be made.
+    using Cycles = juce::Range<int>;
+
+    /** The samples these frames cover. */
+    Range samplesOf(const Zone& zone, Cycles cycles);
+    SampleClip copyCycles(const Zone& zone, Cycles cycles);
+    /** How many frames the clip makes in this zone: copied frames as many as they
+        were; plain audio is cut into frames (shorter than one: stretched to one). */
+    int cyclesIn(const Zone& zone, const SampleClip& clip);
+    /** False when removing them would leave no frame. */
+    bool canRemoveCycles(const Zone& zone, Cycles cycles);
+    void removeCycles(Zone& zone, Cycles cycles, const juce::String& action);
+    /** Puts the clip's frames, resampled to the zone's frame size, in place of these
+        (an empty range: inserts them there). A wavetable holds 256 at most. */
+    Cycles pasteCycles(Zone& zone, Cycles cycles, const SampleClip& clip, const juce::String& action);
+    /** Mixes the clip's frames into these, one by one from the first (a single one:
+        into each). A frame this would clip is turned down to 0 dB. */
+    Cycles mergeCycles(Zone& zone, Cycles cycles, const SampleClip& clip);
+    Cycles cropCycles(Zone& zone, Cycles cycles);
+    /** Swaps them with the frame before (-1) or after (1). */
+    Cycles moveCycles(Zone& zone, Cycles cycles, int direction);
+    /** Puts them in the opposite order. */
+    Cycles flipCycles(Zone& zone, Cycles cycles);
+    /** Replaces the frames between the first and the last by a blend from one to the other. */
+    Cycles morphCycles(Zone& zone, Cycles cycles);
+
+    // Each frame on its own
+    Cycles silenceCycles(Zone& zone, Cycles cycles);
+    Cycles reverseCycles(Zone& zone, Cycles cycles);
+    Cycles invertCycles(Zone& zone, Cycles cycles);
+    Cycles normalizeCycles(Zone& zone, Cycles cycles);
+    /** Tilts each frame so its end meets its start (no step in the cycle), centred on zero. */
+    Cycles smoothCycles(Zone& zone, Cycles cycles);
 
     void undo(Zone& zone);
     void redo(Zone& zone);

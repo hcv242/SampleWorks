@@ -182,6 +182,10 @@ private:
     void showZoneMenu(int zone, const std::vector<int>& stacked, int key, int vel);
     /** The waveform's right-click menu: the frame clicked. */
     void showSampleMenu(juce::int64 frame);
+    /** ...a wavetable's: its selected frames. */
+    void showCycleMenu();
+    /** Moves Position to a wavetable frame. */
+    void playCycle(int cycle);
     void updateZoomButtons();
     /** Edits the selected zone's sample, keeping the view; the edit returns what to select. */
     void editSample(const std::function<WaveView::Range(Zone&)>& edit);

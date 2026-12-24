@@ -288,6 +288,16 @@ SampleWorks also builds **Sampler**, a multisampler plugin (VST3). Everything is
   per octave, so high notes do not alias. Serum, Vital, Bitwig and Surge wavetables are found
   from their files (the frame size in a `clm ` or `srge` chunk); for others, set the zone's
   Wavetable field to the frame size (256 to 4096).
+- **Wavetable frames:** in a wavetable zone the sample view shows its frames, the one Position
+  plays flagged with its number. Click a frame to select it (drag or Shift-click for several,
+  click it again to deselect), double-click it to move Position there, and right-click for the
+  edits: cut, copy, paste (before, after or over the selection), merge (the copied frames mixed
+  in), duplicate, delete, keep only these, move left or right, reverse the order, morph (the
+  frames between the first and last selected become a blend of the two), and for each frame
+  silence, reverse, invert, normalize and smooth ends (removes the step where the cycle repeats),
+  with undo and redo. Frames copied from a wavetable of another frame size are resampled to fit;
+  audio copied from a sample is cut into frames. A wavetable holds 256 frames at most. As with
+  samples, only the copy in memory changes, never the file.
 - **MPE** (the switch in Play, on by default): notes on channels 2-16 each follow their own
   pitch bend (±48 semitones, or as the controller sets it with RPN 0), so Ableton Live's
   per-note pitch envelopes and MPE controllers bend single notes; channel 1 bends every note
