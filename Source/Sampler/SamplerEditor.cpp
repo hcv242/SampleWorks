@@ -107,6 +107,16 @@ SamplerEditor::SamplerEditor(SamplerProcessor& p)
                 heads.emplace_back(zone, h.position.load());
         return heads;
     };
+    for (auto* b : { &m_zoomOut, &m_zoomIn, &m_zoomAll })
+        addAndMakeVisible(*b);
+    m_zoomOut.onClick = [this] { m_wave.zoom(0.5); };
+    m_zoomIn.onClick = [this] { m_wave.zoom(2.0); };
+    m_zoomAll.onClick = [this] { m_wave.resetZoom(); };
+    m_zoomOut.setTooltip("Zoom out of the sample (or pinch, or scroll down over it)");
+    m_zoomIn.setTooltip("Zoom in on the sample (or pinch, or scroll up over it: zooms at the pointer). Swipe sideways, Shift-scroll or drag the bar under the waveform to move along it");
+    m_zoomAll.setTooltip("Show the whole sample");
+    m_wave.onViewChanged = [this] { updateZoomButtons(); };
+    updateZoomButtons();
     for (auto* b : { &m_prevFile, &m_nextFile })
     {
         addAndMakeVisible(*b);
@@ -121,7 +131,7 @@ SamplerEditor::SamplerEditor(SamplerProcessor& p)
     m_resetLoop.setTooltip("Back to the start, end and loop the zone was loaded with");
     m_seam.setTooltip("Show the loop's seam: its end joined to its start, zoomed in (wheel zooms)");
     m_seam.setClickingTogglesState(true);
-    m_seam.onClick = [this] { m_wave.setSeamView(m_seam.getToggleState()); };
+    m_seam.onClick = [this] { m_wave.setSeamView(m_seam.getToggleState()); updateZoomButtons(); };
     m_cutLoop.onClick = [this] { editZone([](Zone& z) { if (z.loop.loopOn) LoopEdit::cutToLoopEnd(z.loop); }); };
     m_resetLoop.onClick = [this] { editZone([](Zone& z) { z.loop = z.original; }); };
     m_prevZone.onClick = [this] { if (m_program && ! m_program->zones.empty()) { m_selectedZone = (m_selectedZone + (int) m_program->zones.size() - 1) % (int) m_program->zones.size(); refresh(); } };
@@ -551,13 +561,13 @@ void SamplerEditor::paintCanvas(juce::Graphics& g)
     g.drawFittedText("Bend", m_bendLabel, juce::Justification::centred, 1, 0.7f);
     SamplerLook::drawSection(g, m_unisonArea.toFloat(), "Unison");
     SamplerLook::drawSection(g, m_stretchArea.toFloat(), "Time Stretch");
-    // Left of the file arrows: the file they step from
+    // In the sample's title strip: the file the arrows step from
     if (m_program != nullptr && m_program->sourceFile.isNotEmpty())
     {
         g.setFont(SamplerLook::valueFont(11.0f));
         g.setColour(engraved);
         g.drawFittedText(juce::File(m_program->sourceFile).getFileName(),
-                         m_sampleArea.withHeight(22).withLeft(m_sampleArea.getX() + 90).withRight(m_prevFile.getX() - 8),
+                         m_sampleArea.withHeight(22).withLeft(m_sampleArea.getX() + 90).withRight(m_zoomOut.getX() - 8),
                          juce::Justification::centredRight, 1, 0.9f);
     }
     if (m_keysButton.getToggleState())
@@ -719,6 +729,13 @@ void SamplerEditor::layout(juce::Rectangle<int> bounds)
         m_nextFile.setBounds(head.removeFromRight(24));
         head.removeFromRight(3);
         m_prevFile.setBounds(head.removeFromRight(24));
+        // and left of them, the zoom
+        head.removeFromRight(10);
+        m_zoomAll.setBounds(head.removeFromRight(34));
+        head.removeFromRight(3);
+        m_zoomIn.setBounds(head.removeFromRight(24));
+        head.removeFromRight(3);
+        m_zoomOut.setBounds(head.removeFromRight(24));
     }
     {
         // The zone's title strip: its two tabs, Zone and Matrix
@@ -1193,6 +1210,14 @@ void SamplerEditor::showZoneMenu(int zoneIndex, const std::vector<int>& stacked,
                     break;
             }
         });
+}
+
+void SamplerEditor::updateZoomButtons()
+{
+    const bool sample = selectedZone() != nullptr && selectedZone()->sample != nullptr;
+    m_zoomIn.setEnabled(sample);
+    m_zoomOut.setEnabled(sample && (m_wave.isSeamView() || m_wave.isZoomed()));
+    m_zoomAll.setEnabled(m_zoomOut.isEnabled());
 }
 
 void SamplerEditor::editSample(const std::function<WaveView::Range(Zone&)>& edit)
