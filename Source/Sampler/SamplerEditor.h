@@ -75,6 +75,7 @@ private:
     WaveView m_wave;
     juce::TextButton m_prevZone { juce::String::fromUTF8("\xe2\x97\x80") }, m_nextZone { juce::String::fromUTF8("\xe2\x96\xb6") };
     juce::TextButton m_prevFile { juce::String::fromUTF8("\xe2\x80\xb9") }, m_nextFile { juce::String::fromUTF8("\xe2\x80\xba") };   // the file before / after the loaded one
+    juce::TextButton m_zoomOut { juce::String::fromUTF8("\xe2\x88\x92") }, m_zoomIn { "+" }, m_zoomAll { "All" };   // the sample view's zoom
     juce::TextButton m_findLoop { "Auto Loop" }, m_deleteZone { "Delete" }, m_cutLoop { "Cut" }, m_resetLoop { "Reset" }, m_seam { "Seam" };
     std::vector<std::unique_ptr<ValueField>> m_fields;
     ValueField *m_root = nullptr, *m_tune = nullptr, *m_keyLow = nullptr, *m_keyHigh = nullptr, *m_velLow = nullptr,
@@ -181,6 +182,7 @@ private:
     void showZoneMenu(int zone, const std::vector<int>& stacked, int key, int vel);
     /** The waveform's right-click menu: the frame clicked. */
     void showSampleMenu(juce::int64 frame);
+    void updateZoomButtons();
     /** Edits the selected zone's sample, keeping the view; the edit returns what to select. */
     void editSample(const std::function<WaveView::Range(Zone&)>& edit);
     std::optional<Zone> m_zoneClipboard;   // Copy Settings: what Paste Settings applies

@@ -141,7 +141,8 @@ private:
 //==============================================================================
 /** The selected zone's sample: drag S/E (start/end), the loop's points, the
     loop itself (inside it) and its crossfade (the handle left of the loop
-    end). Wheel zooms, shift+wheel scrolls. */
+    end). Pinch or scroll up and down to zoom at the pointer; swipe sideways,
+    shift+wheel or drag the bar under the waveform to move along the sample. */
 class WaveView : public juce::Component, private juce::Timer
 {
 public:
@@ -167,6 +168,13 @@ public:
     juce::Range<double> view() const { return { m_viewStart, m_viewStart + m_viewLength }; }
     void setView(juce::Range<double> frames);
     void showAll() { setView({ 0.0, (double) m_loop.totalSamples }); }
+    /** Zooms in (above 1) or out, around the middle; in the seam view, around the seam. */
+    void zoom(double factor) { zoomAt(factor, waveArea().getCentreX()); }
+    /** Back to the whole sample; in the seam view, to a pixel a frame. */
+    void resetZoom();
+    bool isZoomed() const { return m_viewLength < (double) m_loop.totalSamples; }
+    /** The zoom, the frames in view or the sample changed. */
+    std::function<void()> onViewChanged;
     /** Right-click: the frame under the mouse. */
     std::function<void(juce::int64)> onContextMenu;
     /** The playheads of the sounding voices (zone index, position). */
@@ -180,10 +188,12 @@ public:
     void mouseUp(const juce::MouseEvent&) override;
     void mouseDoubleClick(const juce::MouseEvent&) override;
     void mouseWheelMove(const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
+    void mouseMagnify(const juce::MouseEvent& e, float scaleFactor) override { zoomAt(scaleFactor, e.position.x); }
 
 private:
-    enum class Handle { None, Start, End, LoopStart, LoopEnd, LoopBody, Crossfade, SelectionStart, SelectionEnd, Select };
+    enum class Handle { None, Scroll, Start, End, LoopStart, LoopEnd, LoopBody, Crossfade, SelectionStart, SelectionEnd, Select };
     static constexpr float kStrip = 16.0f;   // above the waveform: the markers' flags, and the bar that moves the loop
+    static constexpr float kScrollBar = 9.0f;   // below it: the part of the sample in view
     std::shared_ptr<const SampleData> m_sample;
     std::shared_ptr<const juce::AudioBuffer<float>> m_crossfade;
     LoopEdit::State m_loop;
@@ -195,6 +205,7 @@ private:
     int m_zoneIndex = -1;
     double m_viewStart = 0.0, m_viewLength = 1.0;   // frames shown
     Handle m_drag = Handle::None, m_hover = Handle::None;
+    float m_scrollGrab = 0.0f;                      // where on the scroll bar's thumb it is held
     juce::int64 m_dragOrigin = 0;                   // where it began (selecting: the end that stays)
     Range m_selection;
     LoopEdit::State m_dragStartLoop;
@@ -202,6 +213,9 @@ private:
     std::vector<std::pair<int, float>> m_playheads;
 
     juce::Rectangle<float> waveArea() const;
+    juce::Rectangle<float> scrollTrack() const;
+    juce::Rectangle<float> scrollThumb() const;
+    void zoomAt(double factor, float anchorX);
     float frameToX(double frame) const;
     double xToFrame(float x) const;
     Handle handleAt(juce::Point<float> p) const;

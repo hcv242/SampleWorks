@@ -346,6 +346,8 @@ void WaveView::setZone(const Zone* zone, int zoneIndex)
         m_viewStart = 0.0;
         m_viewLength = juce::jmax(1.0, (double) (m_sample ? m_sample->audio.getNumSamples() : 1));
         m_peaks.clear();
+        if (onViewChanged)
+            onViewChanged();
     }
     repaint();
 }
@@ -367,6 +369,36 @@ void WaveView::setView(juce::Range<double> frames)
     m_viewStart = juce::jlimit(0.0, total - m_viewLength, frames.getStart());
     m_peaks.clear();
     repaint();
+    if (onViewChanged)
+        onViewChanged();
+}
+
+void WaveView::zoomAt(double factor, float anchorX)
+{
+    if (m_sample == nullptr || factor <= 0.0)
+        return;
+    if (m_seam)
+    {
+        m_seamFramesPerPixel = juce::jlimit(0.05, 64.0, m_seamFramesPerPixel / factor);
+        repaint();
+        return;
+    }
+    // The frame under the pointer stays under it
+    const double total = juce::jmax(1.0, (double) m_loop.totalSamples), anchor = xToFrame(anchorX);
+    const double length = juce::jlimit(juce::jmin(32.0, total), total, m_viewLength / factor);
+    const double start = anchor - (anchor - m_viewStart) * length / m_viewLength;
+    setView({ start, start + length });
+}
+
+void WaveView::resetZoom()
+{
+    if (m_seam)
+    {
+        m_seamFramesPerPixel = 1.0;
+        repaint();
+    }
+    else
+        showAll();
 }
 
 void WaveView::paintSeam(juce::Graphics& g)
@@ -433,7 +465,20 @@ void WaveView::paintSeam(juce::Graphics& g)
 
 juce::Rectangle<float> WaveView::waveArea() const
 {
-    return getLocalBounds().toFloat().withTrimmedTop(kStrip).reduced(1.0f, 1.0f);
+    return getLocalBounds().toFloat().withTrimmedTop(kStrip).withTrimmedBottom(kScrollBar).reduced(1.0f, 1.0f);
+}
+
+juce::Rectangle<float> WaveView::scrollTrack() const
+{
+    return getLocalBounds().toFloat().removeFromBottom(kScrollBar - 4.0f).reduced(1.0f, 0.0f);
+}
+
+juce::Rectangle<float> WaveView::scrollThumb() const
+{
+    const auto bar = scrollTrack();
+    const double total = juce::jmax(1.0, (double) m_loop.totalSamples), hidden = total - m_viewLength;
+    const float width = juce::jmax(24.0f, bar.getWidth() * (float) (m_viewLength / total));   // deep zooms: still wide enough to hold
+    return bar.withWidth(width).translated(hidden > 0.0 ? (bar.getWidth() - width) * (float) (m_viewStart / hidden) : 0.0f, 0.0f);
 }
 
 float WaveView::frameToX(double frame) const
@@ -497,6 +542,15 @@ void WaveView::paint(juce::Graphics& g)
     }
     if ((int) m_peaks.size() != juce::jmax(1, (int) a.getWidth()))
         buildPeaks();
+
+    // Zoomed in: the scroll bar, showing the part in view
+    if (isZoomed())
+    {
+        g.setColour(track);
+        g.fillRoundedRectangle(scrollTrack(), 2.5f);
+        g.setColour(m_hover == Handle::Scroll || m_drag == Handle::Scroll ? silk : engraved);
+        g.fillRoundedRectangle(scrollThumb(), 2.5f);
+    }
 
     // Graticule
     g.setColour(rule);
@@ -648,6 +702,8 @@ WaveView::Handle WaveView::handleAt(juce::Point<float> p) const
     if (m_sample == nullptr || m_seam)
         return Handle::None;
     const auto a = waveArea();
+    if (p.y > a.getBottom() + 1.0f)
+        return isZoomed() ? Handle::Scroll : Handle::None;
     auto near = [&](double frame) { return std::abs(frameToX(frame) - p.x) <= 6.0f; };
     if (m_loop.loopOn)
     {
@@ -675,7 +731,7 @@ void WaveView::mouseMove(const juce::MouseEvent& e)
     if (h != m_hover)
     {
         m_hover = h;
-        setMouseCursor(h == Handle::None ? juce::MouseCursor::NormalCursor
+        setMouseCursor(h == Handle::None || h == Handle::Scroll ? juce::MouseCursor::NormalCursor
                        : h == Handle::Select ? juce::MouseCursor::IBeamCursor
                        : h == Handle::LoopBody ? juce::MouseCursor::DraggingHandCursor
                                                : juce::MouseCursor::LeftRightResizeCursor);
@@ -692,6 +748,15 @@ void WaveView::mouseDown(const juce::MouseEvent& e)
         return;
     }
     m_drag = handleAt(e.position);
+    if (m_drag == Handle::Scroll)
+    {
+        // On the thumb: held where it was clicked; beside it: it jumps there
+        const auto thumb = scrollThumb();
+        const bool held = e.position.x >= thumb.getX() && e.position.x <= thumb.getRight();
+        m_scrollGrab = held ? e.position.x - thumb.getX() : thumb.getWidth() * 0.5f;
+        mouseDrag(e);
+        return;
+    }
     m_dragOrigin = juce::jlimit<juce::int64>(0, m_loop.totalSamples, (juce::int64) std::llround(xToFrame(e.position.x)));
     if (m_drag == Handle::Select)
         setSelection({});   // a click on its own deselects
@@ -706,6 +771,17 @@ void WaveView::mouseDrag(const juce::MouseEvent& e)
 {
     if (m_drag == Handle::None || m_sample == nullptr)
         return;
+    if (m_drag == Handle::Scroll)
+    {
+        const auto bar = scrollTrack();
+        const double room = bar.getWidth() - scrollThumb().getWidth();
+        if (room > 0.0)
+        {
+            const double start = (double) (e.position.x - m_scrollGrab - bar.getX()) / room * ((double) m_loop.totalSamples - m_viewLength);
+            setView({ start, start + m_viewLength });
+        }
+        return;
+    }
     const auto frame = juce::jlimit<juce::int64>(0, m_loop.totalSamples, (juce::int64) std::llround(xToFrame(e.position.x)));
     if (m_drag == Handle::Select || m_drag == Handle::SelectionStart || m_drag == Handle::SelectionEnd)
     {
@@ -733,10 +809,16 @@ void WaveView::mouseDrag(const juce::MouseEvent& e)
     }
 }
 
-void WaveView::mouseUp(const juce::MouseEvent&) { m_drag = Handle::None; }
+void WaveView::mouseUp(const juce::MouseEvent&) { m_drag = Handle::None; repaint(); }
 
 void WaveView::mouseDoubleClick(const juce::MouseEvent& e)
 {
+    // On the scroll bar: the whole sample
+    if (e.position.y > waveArea().getBottom() + 1.0f && ! m_seam)
+    {
+        showAll();
+        return;
+    }
     // Double-click: loop on (over the sample's start..end) or off
     const auto h = handleAt(e.position);
     if (m_sample == nullptr || e.mods.isPopupMenu() || (h != Handle::None && h != Handle::LoopBody && h != Handle::Select))
@@ -757,28 +839,15 @@ void WaveView::mouseDoubleClick(const juce::MouseEvent& e)
 
 void WaveView::mouseWheelMove(const juce::MouseEvent& e, const juce::MouseWheelDetails& w)
 {
-    if (m_sample == nullptr)
-        return;
-    if (m_seam)
+    const bool sideways = std::abs(w.deltaX) > std::abs(w.deltaY);
+    if (! sideways && ! e.mods.isShiftDown())
+        zoomAt(std::exp(w.deltaY * 2.0f), e.position.x);
+    else if (! m_seam)
     {
-        m_seamFramesPerPixel = juce::jlimit(0.05, 64.0, m_seamFramesPerPixel * (w.deltaY > 0 ? 0.8 : 1.25));
-        repaint();
-        return;
+        // JUCE's trackpad deltas are pixels / 512: the waveform follows the fingers
+        const double start = m_viewStart - (sideways ? w.deltaX : w.deltaY) * 512.0 * m_viewLength / waveArea().getWidth();
+        setView({ start, start + m_viewLength });
     }
-    const double total = (double) m_sample->audio.getNumSamples();
-    if (e.mods.isShiftDown() || std::abs(w.deltaX) > std::abs(w.deltaY))
-    {
-        const float delta = std::abs(w.deltaX) > std::abs(w.deltaY) ? w.deltaX : w.deltaY;
-        m_viewStart -= (double) delta * m_viewLength * 0.5;
-    }
-    else
-    {
-        const double anchor = xToFrame(e.position.x);
-        const double factor = w.deltaY > 0 ? 0.8 : 1.25;
-        m_viewLength = juce::jlimit(32.0, total, m_viewLength * factor);
-        m_viewStart = anchor - (anchor - m_viewStart) * factor;
-    }
-    setView({ m_viewStart, m_viewStart + m_viewLength });
 }
 
 void WaveView::timerCallback()

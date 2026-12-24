@@ -254,6 +254,9 @@ SampleWorks also builds **Sampler**, a multisampler plugin (VST3). Everything is
   velocities, root, tuning, level, pan, round robin and loop.
 - **Sample view:** drag S/E (sample start/end), the loop's L/R points, the loop itself
   (the bar between L and R) and its crossfade (the diamond). Double-click switches the loop on or off.
+  Pinch on a trackpad (or scroll up and down) to zoom in at the pointer, down to single samples;
+  swipe sideways, Shift-scroll or drag the bar under the waveform to move along it. The −, + and
+  All buttons above it zoom too, and double-clicking the bar shows the whole sample again.
   Loops play forward or ping-pong, with SampleWorks' Loop Editor crossfade (linear, equal
   power or S-curve). Its auto-loop tools are here too: Auto Loop finds the best loops in
   the selection (with none: around the current loop, or in the sample's second half) and steps
