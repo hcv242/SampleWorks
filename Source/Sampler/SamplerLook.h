@@ -34,7 +34,6 @@ namespace palette
 
     // The current theme's colours (set by setTheme)
     inline juce::Colour chassis, panel, panelEdge, rule, engraved, silk, lcd, lcdEdge, field, track, shadow;
-    inline const juce::Colour selection { 0xff4f7dff };   // selected audio: a deeper blue than Print's loop
     inline juce::Colour amber, amberDim, loop, marker, lavender, sky, butter;   // the accents
     inline juce::Colour frame, title, brand, grain;   // section outlines, section titles, the name, the paper's grain (transparent: none)
     inline juce::Colour knob, heavyKnob, whiteKey, blackKey, wave, envelope;
