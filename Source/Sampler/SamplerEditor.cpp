@@ -869,10 +869,6 @@ void SamplerEditor::layout(juce::Rectangle<int> bounds)
     }
     // Play: volume, tune, fine, bend (up and down), velocity, glide, voices
     m_masterArea = span(rowD, 3, 7);
-    {
-        auto head = m_masterArea.withHeight(header).withTrimmedRight(8);
-        m_legato.setBounds(head.removeFromRight(84).reduced(0, 2));
-    }
     for (size_t i = 0; i < 6; ++i)
         m_master[i]->setBounds(cell(rowD, 3 + (int) i + (i >= 3 ? 1 : 0)));
     {
@@ -884,6 +880,8 @@ void SamplerEditor::layout(juce::Rectangle<int> bounds)
         m_bendDown.setBounds(b.removeFromTop(20));
         b.removeFromTop(1);
         m_bendLabel = b.removeFromTop(14);
+        // Legato: in the header, its switch (drawn 1 px in) flush with the bend fields' left edge
+        m_legato.setBounds(m_masterArea.withHeight(header).withX(m_bendUp.getX() - 1).withWidth(84).reduced(0, 2));
     }
     // Unison: voices, detune, spread
     m_unisonArea = span(rowD, 10, 3);
