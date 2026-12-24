@@ -98,6 +98,7 @@ SamplerEditor::SamplerEditor(SamplerProcessor& p)
     // Sample and zone
     addAndMakeVisible(m_wave);
     m_wave.onLoopChanged = [this](const LoopEdit::State& s) { editZone([&s](Zone& z) { z.loop = s; }); };
+    m_wave.onContextMenu = [this](juce::int64 frame) { showSampleMenu(frame); };
     m_wave.getPlayheads = [this]
     {
         std::vector<std::pair<int, float>> heads;
@@ -115,7 +116,7 @@ SamplerEditor::SamplerEditor(SamplerProcessor& p)
     m_nextFile.setTooltip("Load the next sample or instrument in the loaded file's folder (with several zones: only the selected zone's sample changes)");
     for (auto* b : { &m_prevZone, &m_nextZone, &m_findLoop, &m_deleteZone, &m_cutLoop, &m_resetLoop, &m_seam })
         addAndMakeVisible(*b);
-    m_findLoop.setTooltip("Find the best loop around the current one (or in the second half of the sample). Press again for the next one");
+    m_findLoop.setTooltip("Find the best loop in the selection (drag over the waveform); with none, around the current loop or in the second half of the sample. Press again for the next one");
     m_cutLoop.setTooltip("Set the sample end to the loop end");
     m_resetLoop.setTooltip("Back to the start, end and loop the zone was loaded with");
     m_seam.setTooltip("Show the loop's seam: its end joined to its start, zoomed in (wheel zooms)");
@@ -1194,19 +1195,180 @@ void SamplerEditor::showZoneMenu(int zoneIndex, const std::vector<int>& stacked,
         });
 }
 
+void SamplerEditor::editSample(const std::function<WaveView::Range(Zone&)>& edit)
+{
+    const auto view = m_wave.view();
+    const bool all = selectedZone() != nullptr && view.getLength() >= (double) selectedZone()->numFrames();
+    WaveView::Range selection;
+    editZone([&](Zone& z) { selection = edit(z); });
+    refresh();   // now, so the waveform shows the edited sample
+    if (! all)   // all of it in view: all of the edited one too
+        m_wave.setView(view);
+    m_wave.setSelection(selection);
+}
+
+void SamplerEditor::showSampleMenu(juce::int64 frame)
+{
+    using Range = WaveView::Range;
+    auto* zone = selectedZone();
+    if (zone == nullptr || zone->sample == nullptr)
+        return;
+    const auto selection = m_wave.selection();
+    const Range whole { 0, (juce::int64) zone->numFrames() };
+    const bool selected = ! selection.isEmpty();
+    const bool copied = ! m_processor.sampleClipboard->isEmpty();
+    const bool removable = sampleedit::canRemove(*zone, selection);
+    const bool loopable = selection.getLength() >= LoopEdit::kMinLoopLength;
+    const double sr = zone->sample->sampleRate;
+    const juce::String target = selected ? "Selection" : "Whole Sample";
+
+    enum { undo = 1, redo, autoLoop, loopSelection, trimSelection, cut, copy, pasteHere, pasteOver, mergeIn, duplicate, remove, crop,
+           silence, fadeIn, fadeOut, reverse, normalize, selectAll, selectLoop, zoomSelection, showAll };
+    juce::PopupMenu menu;
+    menu.addSectionHeader(selected ? "Selection  " + LoopEdit::formatTime(selection.getLength(), sr) : zone->sample->name);
+    menu.addItem(undo, zone->undo.empty() ? juce::String("Undo") : "Undo " + zone->undo.back().action, ! zone->undo.empty());
+    menu.addItem(redo, zone->redo.empty() ? juce::String("Redo") : "Redo " + zone->redo.back().action, ! zone->redo.empty());
+    menu.addSeparator();
+    menu.addItem(autoLoop, selected ? "Auto Loop in Selection" : "Auto Loop");
+    menu.addItem(loopSelection, "Loop Selection", loopable);
+    menu.addItem(trimSelection, "Set Start and End to Selection", selected);
+    menu.addSeparator();
+    menu.addItem(cut, "Cut", removable);
+    menu.addItem(copy, "Copy", selected);
+    menu.addItem(pasteHere, "Paste Here", copied);
+    menu.addItem(pasteOver, "Paste over Selection", copied && selected);
+    menu.addItem(mergeIn, selected ? "Merge at Selection Start" : "Merge Here", copied);
+    menu.addItem(duplicate, "Duplicate", selected);
+    menu.addItem(remove, "Delete", removable);
+    menu.addItem(crop, "Crop to Selection", loopable && selection != whole);
+    menu.addSeparator();
+    menu.addSectionHeader(target);
+    menu.addItem(silence, "Silence", selected);
+    menu.addItem(fadeIn, "Fade In");
+    menu.addItem(fadeOut, "Fade Out");
+    menu.addItem(reverse, "Reverse");
+    menu.addItem(normalize, "Normalize");
+    menu.addSeparator();
+    menu.addItem(selectAll, "Select All", selection != whole);
+    menu.addItem(selectLoop, "Select Loop", zone->hasLoop());
+    menu.addItem(zoomSelection, "Zoom to Selection", selected);
+    menu.addItem(showAll, "Show Whole Sample", m_wave.view().getLength() < (double) whole.getLength());
+
+    menu.showMenuAsync(juce::PopupMenu::Options().withMousePosition(),
+        [safe = juce::Component::SafePointer<SamplerEditor>(this), sample = zone->sample, selection, whole, frame](int result)
+        {
+            if (safe == nullptr || result <= 0)
+                return;
+            auto& ed = *safe;
+            auto* z = ed.selectedZone();
+            if (z == nullptr || z->sample != sample)   // another one was loaded or chosen meanwhile
+                return;
+            auto& clipboard = *ed.m_processor.sampleClipboard;
+            const auto range = selection.isEmpty() ? whole : selection;
+            auto add = [&ed](const std::function<Range(Zone&)>& edit)
+            {
+                bool tooLong = false;
+                ed.editSample([&](Zone& zone)
+                {
+                    const auto added = edit(zone);
+                    tooLong = added.isEmpty();
+                    return added;
+                });
+                if (tooLong)
+                    ed.setMessage("TOO LONG TO ADD");
+            };
+            // Undo and redo keep the selection while it still marks the same audio
+            auto step = [&](void (*move)(Zone&))
+            {
+                ed.editSample([&](Zone& zone) { move(zone); return zone.numFrames() == (int) whole.getLength() ? selection : Range(); });
+            };
+            switch (result)
+            {
+                case undo: step(sampleedit::undo); break;
+                case redo: step(sampleedit::redo); break;
+                case autoLoop: ed.findLoop(); break;
+                case loopSelection:
+                    ed.editZone([=](Zone& zone)
+                    {
+                        zone.loop.loopOn = true;
+                        zone.loop.loopStart = selection.getStart();
+                        zone.loop.loopEnd = selection.getEnd();
+                    });
+                    break;
+                case trimSelection:
+                    ed.editZone([=](Zone& zone)
+                    {
+                        // A loop that does not fit between them is switched off
+                        auto& l = zone.loop;
+                        l.loopOn = l.loopOn && l.loopStart >= selection.getStart() && l.loopEnd <= selection.getEnd();
+                        l.sampleStart = selection.getStart();
+                        l.sampleEnd = selection.getEnd();
+                    });
+                    break;
+                case cut:
+                    clipboard = sampleedit::copy(*z, selection);
+                    ed.editSample([=](Zone& zone) { sampleedit::remove(zone, selection, "Cut"); return Range(); });
+                    break;
+                case copy:
+                    clipboard = sampleedit::copy(*z, selection);
+                    ed.setMessage("COPIED " + LoopEdit::formatTime(selection.getLength(), sample->sampleRate));
+                    break;
+                case pasteHere: add([&](Zone& zone) { return sampleedit::paste(zone, { frame, frame }, clipboard, "Paste"); }); break;
+                case pasteOver: add([&](Zone& zone) { return sampleedit::paste(zone, selection, clipboard, "Paste"); }); break;
+                case mergeIn: add([&](Zone& zone) { return sampleedit::merge(zone, selection.isEmpty() ? frame : selection.getStart(), clipboard); }); break;
+                case duplicate:
+                    add([&](Zone& zone)
+                    {
+                        return sampleedit::paste(zone, { selection.getEnd(), selection.getEnd() }, sampleedit::copy(zone, selection), "Duplicate");
+                    });
+                    break;
+                case remove: ed.editSample([=](Zone& zone) { sampleedit::remove(zone, selection, "Delete"); return Range(); }); break;
+                case crop:
+                    ed.editSample([=](Zone& zone) { return sampleedit::crop(zone, selection); });
+                    ed.m_wave.showAll();
+                    break;
+                case silence: case fadeIn: case fadeOut: case reverse: case normalize:
+                {
+                    auto edit = result == silence ? sampleedit::silence : result == fadeIn ? sampleedit::fadeIn : result == fadeOut ? sampleedit::fadeOut
+                              : result == reverse ? sampleedit::reverse : sampleedit::normalize;
+                    ed.editSample([=](Zone& zone) { edit(zone, range); return selection; });
+                    break;
+                }
+                case selectAll: ed.m_wave.setSelection(whole); break;
+                case selectLoop: ed.m_wave.setSelection({ z->loop.loopStart, z->loop.loopEnd }); break;
+                case zoomSelection:
+                {
+                    const double margin = (double) selection.getLength() * 0.05;
+                    ed.m_wave.setView({ (double) selection.getStart() - margin, (double) selection.getEnd() + margin });
+                    break;
+                }
+                case showAll: ed.m_wave.showAll(); break;
+                default: break;
+            }
+        });
+}
+
 void SamplerEditor::findLoop()
 {
-    // As SampleWorks' Loop Editor: search around the current loop (one loop
+    // As SampleWorks' Loop Editor: search the selection for loops at least half
+    // as long. With nothing selected, search around the current loop (one loop
     // length either side) for loops half to three times as long, or, with the
     // loop off, the second half of the sample (past the attack). Pressed again
     // on a loop it found: the next one.
     auto* zone = selectedZone();
     if (zone == nullptr || zone->sample == nullptr)
         return;
-    const auto& s = zone->loop;
+    auto s = zone->loop;
     const double sr = zone->sample->sampleRate;
+    const auto selection = m_wave.selection();
+    if (! selection.isEmpty())
+    {
+        // Selected past the sample's start or end: they make room for the loop
+        s.sampleStart = juce::jmin(s.sampleStart, selection.getStart());
+        s.sampleEnd = juce::jmax(s.sampleEnd, selection.getEnd());
+    }
     const bool cycling = ! m_candidates.empty() && m_candidateIndex >= 0 && m_candidateIndex < (int) m_candidates.size()
-                         && m_candidatesSample == zone->sample.get() && s.loopOn
+                         && m_candidatesSample == zone->sample.get() && m_candidatesIn == selection && s.loopOn
                          && s.loopStart == m_candidates[(size_t) m_candidateIndex].startSample
                          && s.loopEnd == m_candidates[(size_t) m_candidateIndex].endSample
                          && s.sampleStart == m_candidatesFor.sampleStart && s.sampleEnd == m_candidatesFor.sampleEnd;
@@ -1217,7 +1379,12 @@ void SamplerEditor::findLoop()
         LoopRecipe recipe;
         recipe.autoFindEnabled = true;
         juce::int64 from = s.sampleStart + (s.sampleEnd - s.sampleStart) / 2, to = s.sampleEnd;
-        if (s.loopOn)
+        if (! selection.isEmpty())
+        {
+            from = selection.getStart();
+            to = selection.getEnd();
+        }
+        else if (s.loopOn)
         {
             const juce::int64 len = s.loopLength();
             from = juce::jmax(s.sampleStart, s.loopStart - len);
@@ -1228,18 +1395,21 @@ void SamplerEditor::findLoop()
         m_candidates = LoopFinder::findCandidates(zone->sample->audio, sr, from, to, recipe);
         juce::MouseCursor::hideWaitCursor();
         m_candidatesFor = s;
+        m_candidatesIn = selection;
         m_candidatesSample = zone->sample.get();
         m_candidateIndex = 0;
         if (m_candidates.empty())
         {
             m_findLoop.setButtonText("Auto Loop");
-            setMessage("NO LOOP FOUND");
+            setMessage(selection.isEmpty() ? "NO LOOP FOUND" : "NO LOOP FOUND IN THE SELECTION");
             return;
         }
     }
     const auto c = m_candidates[(size_t) m_candidateIndex];
-    editZone([&c, sr](Zone& z)
+    editZone([&c, &s, sr](Zone& z)
     {
+        z.loop.sampleStart = s.sampleStart;
+        z.loop.sampleEnd = s.sampleEnd;
         z.loop.loopOn = true;
         z.loop.loopStart = c.startSample;
         z.loop.loopEnd = c.endSample;

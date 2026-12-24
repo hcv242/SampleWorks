@@ -99,6 +99,7 @@ private:
     int m_candidateIndex = -1;
     LoopEdit::State m_candidatesFor;
     const SampleData* m_candidatesSample = nullptr;
+    WaveView::Range m_candidatesIn;    // the selection they were looked for in (empty: none)
 
     // Keys
     ZoomKeyboard m_keyboard;
@@ -178,6 +179,10 @@ private:
     /** Changes the program's zones (a copy), then selects the zone given. */
     void editZones(const std::function<void(std::vector<Zone>&)>& change, int select);
     void showZoneMenu(int zone, const std::vector<int>& stacked, int key, int vel);
+    /** The waveform's right-click menu: the frame clicked. */
+    void showSampleMenu(juce::int64 frame);
+    /** Edits the selected zone's sample, keeping the view; the edit returns what to select. */
+    void editSample(const std::function<WaveView::Range(Zone&)>& edit);
     std::optional<Zone> m_zoneClipboard;   // Copy Settings: what Paste Settings applies
     void findLoop();
     ValueField* addField(const juce::String& label);

@@ -17,6 +17,7 @@
 #include "../Utils/InstrumentReaders.h"
 #include "../Utils/NoteNames.h"
 #include "../Utils/TempoInfo.h"
+#include <algorithm>
 #include <map>
 #include <set>
 
@@ -241,7 +242,8 @@ juce::Result loadProgram(const juce::File& file, Program& program, const std::fu
         program.sourceCount = groups.size();
         program.sourceIndex = ((romIndex % groups.size()) + groups.size()) % groups.size();
         const auto group = groups[program.sourceIndex];
-        std::erase_if(program.zones, [&](const Zone& z) { return z.group != group; });
+        auto& zones = program.zones;
+        zones.erase(std::remove_if(zones.begin(), zones.end(), [&](const Zone& z) { return z.group != group; }), zones.end());
         program.name << " " << group;
     }
 
@@ -323,7 +325,9 @@ namespace
     {
         // FLAC (lossless; 16 or 24 bits as the source). The true sample rate is
         // stored beside it, so the FLAC header gets a standard one.
+        // FLAC cannot hold peaks over 0 dB (merged samples can have them): raw float then.
         juce::MemoryBlock block;
+        if (s.audio.getMagnitude(0, s.audio.getNumSamples()) <= 1.0f)
         {
             std::unique_ptr<juce::OutputStream> stream = std::make_unique<juce::MemoryOutputStream>(block, false);
             juce::FlacAudioFormat flac;
@@ -339,7 +343,7 @@ namespace
                 return block;
             }
         }
-        // No FLAC: raw float
+        // Raw float
         block.reset();
         juce::MemoryOutputStream raw(block, false);
         raw.writeString("RAWF");

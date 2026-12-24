@@ -333,6 +333,8 @@ void WaveView::setZone(const Zone* zone, int zoneIndex)
 {
     const auto sample = zone != nullptr ? zone->sample : nullptr;
     const bool newSample = sample != m_sample;
+    if (newSample || zoneIndex != m_zoneIndex)
+        m_selection = {};
     m_sample = sample;
     m_zoneIndex = zoneIndex;
     m_loop = zone != nullptr ? zone->loop : LoopEdit::State {};
@@ -345,6 +347,25 @@ void WaveView::setZone(const Zone* zone, int zoneIndex)
         m_viewLength = juce::jmax(1.0, (double) (m_sample ? m_sample->audio.getNumSamples() : 1));
         m_peaks.clear();
     }
+    repaint();
+}
+
+void WaveView::setSelection(Range range)
+{
+    range = range.getIntersectionWith({ 0, m_loop.totalSamples });
+    if (range != m_selection)
+    {
+        m_selection = range;
+        repaint();
+    }
+}
+
+void WaveView::setView(juce::Range<double> frames)
+{
+    const double total = juce::jmax(1.0, (double) m_loop.totalSamples);
+    m_viewLength = juce::jlimit(juce::jmin(32.0, total), total, frames.getLength());
+    m_viewStart = juce::jlimit(0.0, total - m_viewLength, frames.getStart());
+    m_peaks.clear();
     repaint();
 }
 
@@ -412,7 +433,7 @@ void WaveView::paintSeam(juce::Graphics& g)
 
 juce::Rectangle<float> WaveView::waveArea() const
 {
-    return getLocalBounds().toFloat().withTrimmedTop(16.0f).reduced(1.0f, 1.0f);
+    return getLocalBounds().toFloat().withTrimmedTop(kStrip).reduced(1.0f, 1.0f);
 }
 
 float WaveView::frameToX(double frame) const
@@ -527,6 +548,29 @@ void WaveView::paint(juce::Graphics& g)
     if (sx > a.getX()) g.fillRect(juce::Rectangle<float>(a.getX(), a.getY(), sx - a.getX(), a.getHeight()));
     if (ex < a.getRight()) g.fillRect(juce::Rectangle<float>(ex, a.getY(), a.getRight() - ex, a.getHeight()));
 
+    // The selection, over the waveform
+    if (! m_selection.isEmpty())
+    {
+        const float x0 = frameToX((double) m_selection.getStart()), x1 = frameToX((double) m_selection.getEnd());
+        g.setColour(amber.withAlpha(0.28f));
+        g.fillRect(juce::Rectangle<float>(x0, a.getY(), juce::jmax(1.0f, x1 - x0), a.getHeight()).getIntersection(a));
+        g.setColour(amber);
+        for (float x : { x0, x1 })
+            if (x >= a.getX() && x <= a.getRight())
+                g.fillRect(x - 0.5f, a.getY(), 1.0f, a.getHeight());
+    }
+
+    // The bar that moves the loop, between its flags
+    if (m_loop.loopOn)
+    {
+        const float x0 = juce::jmax(a.getX(), frameToX((double) m_loop.loopStart)), x1 = juce::jmin(a.getRight(), frameToX((double) m_loop.loopEnd));
+        if (x1 > x0)
+        {
+            g.setColour(loop.withAlpha(m_hover == Handle::LoopBody || m_drag == Handle::LoopBody ? 0.9f : 0.5f));
+            g.fillRect(x0, bounds.getY() + 4.0f, x1 - x0, 6.0f);
+        }
+    }
+
     // Markers, flagged above the waveform
     auto drawMarker = [&](double frame, juce::Colour colour, const juce::String& flag, bool hot)
     {
@@ -594,6 +638,8 @@ void WaveView::paint(juce::Graphics& g)
     else if (m_loop.loopOn)
         info << "   LOOP " << LoopEdit::formatTime(m_loop.loopLength(), sr)
              << (m_loop.crossfade > 0 ? "  XF " + LoopEdit::formatTime(m_loop.crossfade, sr) : juce::String());
+    if (! m_selection.isEmpty())
+        info << "   SELECTION " << LoopEdit::formatTime(m_selection.getLength(), sr);
     g.drawText(info, a.reduced(8.0f, 4.0f), juce::Justification::topLeft, true);
 }
 
@@ -613,9 +659,14 @@ WaveView::Handle WaveView::handleAt(juce::Point<float> p) const
     }
     if (near((double) m_loop.sampleStart)) return Handle::Start;
     if (near((double) m_loop.sampleEnd)) return Handle::End;
-    if (m_loop.loopOn && p.x > frameToX((double) m_loop.loopStart) && p.x < frameToX((double) m_loop.loopEnd) && p.y > a.getY())
-        return Handle::LoopBody;
-    return Handle::None;
+    if (p.y < a.getY())
+        return m_loop.loopOn && p.x > frameToX((double) m_loop.loopStart) && p.x < frameToX((double) m_loop.loopEnd) ? Handle::LoopBody : Handle::None;
+    if (! m_selection.isEmpty())
+    {
+        if (near((double) m_selection.getStart())) return Handle::SelectionStart;
+        if (near((double) m_selection.getEnd())) return Handle::SelectionEnd;
+    }
+    return Handle::Select;
 }
 
 void WaveView::mouseMove(const juce::MouseEvent& e)
@@ -625,6 +676,7 @@ void WaveView::mouseMove(const juce::MouseEvent& e)
     {
         m_hover = h;
         setMouseCursor(h == Handle::None ? juce::MouseCursor::NormalCursor
+                       : h == Handle::Select ? juce::MouseCursor::IBeamCursor
                        : h == Handle::LoopBody ? juce::MouseCursor::DraggingHandCursor
                                                : juce::MouseCursor::LeftRightResizeCursor);
         repaint();
@@ -633,8 +685,20 @@ void WaveView::mouseMove(const juce::MouseEvent& e)
 
 void WaveView::mouseDown(const juce::MouseEvent& e)
 {
+    if (e.mods.isPopupMenu())
+    {
+        if (m_sample != nullptr && ! m_seam && onContextMenu)
+            onContextMenu(juce::jlimit<juce::int64>(0, m_loop.totalSamples, (juce::int64) std::llround(xToFrame(e.position.x))));
+        return;
+    }
     m_drag = handleAt(e.position);
-    m_dragOrigin = (juce::int64) std::llround(xToFrame(e.position.x));
+    m_dragOrigin = juce::jlimit<juce::int64>(0, m_loop.totalSamples, (juce::int64) std::llround(xToFrame(e.position.x)));
+    if (m_drag == Handle::Select)
+        setSelection({});   // a click on its own deselects
+    else if (m_drag == Handle::SelectionStart)
+        m_dragOrigin = m_selection.getEnd();
+    else if (m_drag == Handle::SelectionEnd)
+        m_dragOrigin = m_selection.getStart();
     m_dragStartLoop = m_loop;
 }
 
@@ -643,6 +707,12 @@ void WaveView::mouseDrag(const juce::MouseEvent& e)
     if (m_drag == Handle::None || m_sample == nullptr)
         return;
     const auto frame = juce::jlimit<juce::int64>(0, m_loop.totalSamples, (juce::int64) std::llround(xToFrame(e.position.x)));
+    if (m_drag == Handle::Select || m_drag == Handle::SelectionStart || m_drag == Handle::SelectionEnd)
+    {
+        if (e.mouseWasDraggedSinceMouseDown())
+            setSelection(Range::between(m_dragOrigin, frame));
+        return;
+    }
     auto s = m_dragStartLoop;
     switch (m_drag)
     {
@@ -668,7 +738,8 @@ void WaveView::mouseUp(const juce::MouseEvent&) { m_drag = Handle::None; }
 void WaveView::mouseDoubleClick(const juce::MouseEvent& e)
 {
     // Double-click: loop on (over the sample's start..end) or off
-    if (m_sample == nullptr || (handleAt(e.position) != Handle::None && handleAt(e.position) != Handle::LoopBody))
+    const auto h = handleAt(e.position);
+    if (m_sample == nullptr || e.mods.isPopupMenu() || (h != Handle::None && h != Handle::LoopBody && h != Handle::Select))
         return;
     auto s = m_loop;
     s.loopOn = ! s.loopOn;
@@ -707,9 +778,7 @@ void WaveView::mouseWheelMove(const juce::MouseEvent& e, const juce::MouseWheelD
         m_viewLength = juce::jlimit(32.0, total, m_viewLength * factor);
         m_viewStart = anchor - (anchor - m_viewStart) * factor;
     }
-    m_viewStart = juce::jlimit(0.0, juce::jmax(0.0, total - m_viewLength), m_viewStart);
-    m_peaks.clear();
-    repaint();
+    setView({ m_viewStart, m_viewStart + m_viewLength });
 }
 
 void WaveView::timerCallback()

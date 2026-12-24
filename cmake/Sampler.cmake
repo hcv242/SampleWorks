@@ -63,6 +63,8 @@ target_sources(Sampler PRIVATE
     Source/Sampler/SamplerParams.h
     Source/Sampler/SamplerModel.cpp
     Source/Sampler/SamplerModel.h
+    Source/Sampler/SamplerSampleEdit.cpp
+    Source/Sampler/SamplerSampleEdit.h
     Source/Sampler/SamplerFilters.cpp
     Source/Sampler/SamplerFilters.h
     Source/Sampler/SamplerEngine.cpp
@@ -93,7 +95,8 @@ target_sources(Sampler PRIVATE
     Source/Audio/LegacyAudioFormat.cpp
     Source/DSP/LoopEditModel.cpp
     Source/DSP/LoopFinder.cpp
-    Source/DSP/LoopEngine.cpp)
+    Source/DSP/LoopEngine.cpp
+    Source/DSP/RepitchEngine.cpp)
 
 target_include_directories(Sampler SYSTEM PRIVATE
     "${sw_sst_filters_SOURCE_DIR}/include"

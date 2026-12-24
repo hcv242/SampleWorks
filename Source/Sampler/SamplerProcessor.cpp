@@ -327,6 +327,8 @@ void SamplerProcessor::replaceZoneSample(const juce::File& file, int slot, int z
                 z.original = from.original;
                 z.bpm = from.bpm;
                 z.wavetableFrame = from.wavetableFrame;
+                z.undo.clear();
+                z.redo.clear();
                 z.crossfade = nullptr;
                 z.wavetable = nullptr;
                 z.prepare();
