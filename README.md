@@ -543,7 +543,8 @@ cmake --build . --config Release
 ```
 
 The app is written to `build/SampleWorks_artefacts/Release/`. On macOS, `./build-and-run.command`
-runs the same steps and launches it; pass `clean` or `debug` for a clean or debug build.
+builds only the editor and opens it; pass `clean` or `debug` for a clean or debug build, or
+`sampler` to build the Sampler plugin instead. The plain `cmake --build` above builds everything.
 The script builds only your Mac's own architecture, which is about twice as fast; pass
 `universal` for an app that also runs on Intel Macs (or Apple Silicon ones, if you build on
 Intel). A plain `cmake` build, like the GitHub builds, is always universal. Both target
