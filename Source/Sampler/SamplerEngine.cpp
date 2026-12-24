@@ -195,8 +195,12 @@ struct SamplerEngine::Voice
     const Zone* zone = nullptr;
     int zoneIndex = -1;
 
-    double position = 0.0;      // playhead, frames of the sample
+    double position = 0.0;      // where the sample is read, in frames
     int direction = 1;
+    // Where the sample is heard: the read point, but for stretched zones, whose
+    // stretcher reads ahead of its output
+    double heardPosition = 0.0;
+    int heardDirection = 1;
     bool released = false, heldByPedal = false;
     float pitch = 60.0f, targetPitch = 60.0f;
     // Unison: the stack (the note and zone) this voice is part of, its place in it
@@ -222,6 +226,8 @@ struct SamplerEngine::Voice
     std::unique_ptr<Stretch> stretch;
     std::vector<float> inL, inR, seekL, seekR;
     double inputCarry = 0.0;
+    double readAhead = 0.0;     // how far the read point is ahead of what is heard, in frames given to the stretcher
+    bool needsPriming = false;  // the stretcher starts at the next render
     int tailFrames = -1;
     // Wavetable zones: the cycle's phase and the position across the frames (eased per block)
     double wavePhase = 0.0;
@@ -241,8 +247,11 @@ struct SamplerEngine::Voice
 
     std::vector<float> left, right, scratchL, scratchR;
 
-    /** Moves the playhead; false when the sample has ended. */
-    bool advance(double increment)
+    /** Moves the read point; false when the sample has ended. */
+    bool advance(double increment) { return advance(position, direction, increment); }
+
+    /** Moves a point through the sample and its loop; false when the sample has ended. */
+    bool advance(double& position, int& direction, double increment) const
     {
         const auto& L = zone->loop;
         position += direction > 0 ? increment : -increment;
@@ -309,6 +318,32 @@ struct SamplerEngine::Voice
                 l[i] = r[i] = 0.0f;
         }
         return playing;
+    }
+
+    /** Starts the stretcher at the read point, primed with the sample from there
+        on, so its output starts at once (no latency). */
+    void prime(float speed, double step, double offset)
+    {
+        needsPriming = false;
+        heardPosition = position;
+        heardDirection = direction;
+        const int length = juce::jmin((int) seekL.size(), stretch->outputSeekLength(speed));
+        if (! generate(seekL.data(), seekR.data(), length, step, offset))
+            tailFrames = stretch->inputLatency() + stretch->outputLatency();
+        float* inputs[2] = { seekL.data(), seekR.data() };
+        stretch->outputSeek(inputs, length);
+        readAhead = length;
+    }
+
+    /** Moves the heard point on after the stretcher was given count frames: it
+        stays behind the read point by the stretcher's latency at this speed. */
+    void advanceHeard(int count, float speed, double step)
+    {
+        const double latency = stretch->inputLatency() + (double) speed * stretch->outputLatency();
+        const double heard = juce::jmax(0.0, readAhead + count - latency);
+        readAhead += count - heard;
+        if (! advance(heardPosition, heardDirection, heard * step))
+            heardPosition = (double) zone->loop.sampleEnd;
     }
 };
 
@@ -600,6 +635,8 @@ void SamplerEngine::noteOn(int note, float velocity, const EngineParams& params,
             const auto startFrames = (juce::int64) (startMs / 1000.0 * zone.sample->sampleRate)
                                    + (params.positionScan || zone.isWavetable() ? 0 : (juce::int64) (juce::jlimit(0.0f, 1.0f, params.position) * (float) length));
             v.position = (double) juce::jmin(zone.loop.sampleStart + startFrames, juce::jmax(zone.loop.sampleStart, zone.loop.sampleEnd - 4));
+            v.heardPosition = v.position;
+            v.heardDirection = v.direction;
         }
         v.amp.set(params.amp);
         v.filterEnv.set(params.filterEnv);
@@ -616,8 +653,8 @@ void SamplerEngine::noteOn(int note, float velocity, const EngineParams& params,
         for (auto& f : v.filters)
             f.reset();
 
-        // Stretched / formant zones: the stretcher primed with the sample's start,
-        // so its output starts at once (no latency)
+        // Stretched / formant zones: the stretcher is primed when the voice is first
+        // rendered, where its speed (host tempo, transposition) is known
         v.stretchesTime = zone.stretch || params.stretchAll;
         v.stretched = v.stretchesTime || zone.formant;
         v.inputCarry = 0.0;
@@ -633,15 +670,7 @@ void SamplerEngine::noteOn(int note, float velocity, const EngineParams& params,
         v.grainRandom = (juce::uint32) (v.order * 2654435761u) | 1u;
         if (zone.isWavetable() || v.scanning)
             v.stretched = v.stretchesTime = false;   // a wavetable plays its cycle, and grains read the sample, at the note's pitch
-        if (v.stretched)
-        {
-            const double step = zone.sample->sampleRate / m_sampleRate;
-            const float speed = juce::jlimit(0.25f, 4.0f, v.stretchesTime ? params.speed : 1.0f);
-            const int seekLength = juce::jmin((int) v.seekL.size(), v.stretch->outputSeekLength(speed));
-            v.generate(v.seekL.data(), v.seekR.data(), seekLength, step, 0.0);
-            float* inputs[2] = { v.seekL.data(), v.seekR.data() };
-            v.stretch->outputSeek(inputs, seekLength);
-        }
+        v.needsPriming = v.stretched;
     }
 }
 
@@ -743,8 +772,8 @@ void SamplerEngine::updateUnison(const EngineParams& params)
                 v.program = leader->program;
                 v.zone = leader->zone;
                 v.zoneIndex = leader->zoneIndex;
-                v.position = leader->position;
-                v.direction = leader->direction;
+                v.position = leader->heardPosition;   // (a stretcher of its own starts from what is heard)
+                v.direction = leader->heardDirection;
                 v.released = leader->released;
                 v.heldByPedal = leader->heldByPedal;
                 v.pitch = leader->pitch;
@@ -796,16 +825,9 @@ void SamplerEngine::updateUnison(const EngineParams& params)
                         continue;
                     }
                 }
-                if (v.stretched)
-                {
-                    const double step = zone.sample->sampleRate / m_sampleRate;
-                    const float speed = juce::jlimit(0.25f, 4.0f, v.stretchesTime ? params.speed : 1.0f);
-                    const int seekLength = juce::jmin((int) v.seekL.size(), v.stretch->outputSeekLength(speed));
-                    if (! v.generate(v.seekL.data(), v.seekR.data(), seekLength, step, 0.0))
-                        v.tailFrames = v.stretch->inputLatency() + v.stretch->outputLatency();
-                    float* inputs[2] = { v.seekL.data(), v.seekR.data() };
-                    v.stretch->outputSeek(inputs, seekLength);
-                }
+                v.heardPosition = v.position;
+                v.heardDirection = v.direction;
+                v.needsPriming = v.stretched;
             }
         }
         m_unisonVoices = unison;
@@ -887,7 +909,7 @@ void SamplerEngine::process(juce::AudioBuffer<float>& buffer, const juce::MidiBu
         if (v->active && shown < playheads.size())
         {
             playheads[shown].zone.store(v->zoneIndex);
-            playheads[shown].position.store((float) v->position);
+            playheads[shown].position.store((float) v->heardPosition);
             ++shown;
         }
     for (; shown < playheads.size(); ++shown)
@@ -1180,6 +1202,10 @@ void SamplerEngine::renderVoices(juce::AudioBuffer<float>& buffer, int start, in
             else
                 speed = std::pow(2.0f, semitones / 12.0f);   // formant only: lasts as a plain transposition would
             speed = juce::jlimit(0.25f, 4.0f, speed);
+            v.stretch->setTransposeSemitones(semitones);
+            v.stretch->setFormantFactor(1.0f, zone.formant);
+            if (v.needsPriming)
+                v.prime(speed, step, offset);
             v.inputCarry += n * (double) speed;
             const int count = juce::jmin((int) v.inL.size(), (int) v.inputCarry);
             v.inputCarry -= count;
@@ -1198,8 +1224,7 @@ void SamplerEngine::renderVoices(juce::AudioBuffer<float>& buffer, int start, in
                 playing = v.tailFrames > 0;
                 v.tailFrames = juce::jmax(0, v.tailFrames - n);
             }
-            v.stretch->setTransposeSemitones(semitones);
-            v.stretch->setFormantFactor(1.0f, zone.formant);
+            v.advanceHeard(count, speed, step);
             float* inputs[2] = { v.inL.data(), v.inR.data() };
             float* outputs[2] = { v.left.data(), v.right.data() };
             v.stretch->process(inputs, count, outputs, n);
@@ -1338,6 +1363,11 @@ void SamplerEngine::renderVoices(juce::AudioBuffer<float>& buffer, int start, in
                 outL[i] += 0.5f * (l + r);
         }
 
+        if (! v.stretched)
+        {
+            v.heardPosition = v.position;
+            v.heardDirection = v.direction;
+        }
         if (! playing || ! v.amp.isActive())
         {
             v.active = false;
