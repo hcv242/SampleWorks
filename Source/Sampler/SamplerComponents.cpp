@@ -154,10 +154,21 @@ void ParamKnob::showEditor()
 //==============================================================================
 // ParamChoice
 
-ParamChoice::ParamChoice(juce::AudioProcessorValueTreeState& state, const juce::String& paramId, const juce::String& label)
+ParamChoice::ParamChoice(juce::AudioProcessorValueTreeState& state, const juce::String& paramId, const juce::String& label,
+                         const std::vector<ChoiceGroup>& groups)
     : m_label(label)
 {
-    if (auto* choice = dynamic_cast<juce::AudioParameterChoice*>(state.getParameter(paramId)))
+    int itemId = 1;
+    for (const auto& group : groups)
+    {
+        juce::PopupMenu sub;
+        auto& menu = group.name.isEmpty() ? *m_box.getRootMenu() : sub;
+        for (const auto& choice : group.choices)
+            menu.addItem(itemId++, choice);
+        if (group.name.isNotEmpty())
+            m_box.getRootMenu()->addSubMenu(group.name, sub);
+    }
+    if (auto* choice = dynamic_cast<juce::AudioParameterChoice*>(state.getParameter(paramId)); choice != nullptr && groups.empty())
         m_box.addItemList(choice->choices, 1);
     addAndMakeVisible(m_box);
     m_attachment = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>(state, paramId, m_box);
