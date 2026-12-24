@@ -111,14 +111,17 @@ bool isWaveRom(const juce::File& file);
 juce::Result loadProgram(const juce::File& file, Program& program,
                          const std::function<void(double)>& progress = nullptr, int romIndex = 0);
 
-/** Adds audio files as zones, each spread around its root note. */
+/** Adds audio files as zones, rooted at the note in their name (else in
+    their metadata). In an empty program they are spread over the keyboard;
+    in one with zones each gets its root key only. */
 juce::Result addAudioFiles(const juce::Array<juce::File>& files, Program& program);
 
 /** Finds the tempo of the zones' samples that have none from their file or
     name, by listening to them (phrases and loops). */
 void detectTempos(Program& program);
 
-/** Spreads zones that only know their root over the keys around it. */
+/** Spreads zones that only know their root over the keys around it; those that
+    do not know it (-1) get consecutive roots from C3. */
 void autoMap(std::vector<Zone*>& zones);
 
 /** The program as a ValueTree, samples embedded (FLAC, lossless). */

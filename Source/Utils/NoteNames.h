@@ -52,4 +52,39 @@ inline int parseNoteName(const juce::String& textIn)
     return note >= 0 && note <= 127 ? note : -1;
 }
 
+/** The note a sample's file name gives ("VOX-C1", "Piano F#3 soft", "Pad_Db2",
+    "Bass Cs2", "ChoirA3"), C3 = 60; the last one when there are several, -1
+    when there is none. It must stand on its own: not inside a word or number. */
+inline int noteFromFileName(const juce::String& name)
+{
+    using CF = juce::CharacterFunctions;
+    static const int semis[] = { 9, 11, 0, 2, 4, 5, 7 };   // a b c d e f g
+    int found = -1;
+    const int length = name.length();
+    for (int start = 0; start < length; ++start)
+    {
+        const auto letter = CF::toLowerCase(name[start]);
+        if (letter < 'a' || letter > 'g')
+            continue;
+        const auto before = start > 0 ? name[start - 1] : juce::juce_wchar(' ');
+        const bool newWord = CF::isUpperCase(name[start]) && CF::isLowerCase(before);   // "ChoirA3"
+        if (CF::isLetterOrDigit(before) && ! newWord)
+            continue;
+        int note = semis[letter - 'a'];
+        int i = start + 1;
+        if (name[i] == '#' || name[i] == 's') { ++note; ++i; }
+        else if (name[i] == 'b') { --note; ++i; }
+        const bool negative = name[i] == '-';
+        if (negative)
+            ++i;
+        if (! CF::isDigit(name[i]) || CF::isLetterOrDigit(name[i + 1]))
+            continue;
+        const int octave = (int) (name[i] - '0') * (negative ? -1 : 1);
+        note += (octave + 2) * 12;
+        if (note >= 0 && note <= 127)
+            found = note;
+    }
+    return found;
+}
+
 } // namespace sampleworks

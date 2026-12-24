@@ -98,6 +98,10 @@ bool decompressGig(const juce::uint8* data, size_t size, int channels, int bitsP
     smpl chunk (16 or 24 bit, matching the source). */
 juce::Result writeSampleAsWav(const ExtractedSample& sample, const juce::File& destination);
 
+/** The root note in an audio file's metadata: its smpl, inst or INST chunk,
+    else its ACID or Apple Loops chunk; -1 when none is set. */
+int rootNoteFromMetadata(const juce::StringPairArray& metadata);
+
 /** Reads an audio file (WAV, AIFF, FLAC...) or its bytes into `sample`, with
     the root note and loop the file carries; fineTuneCents is the smpl pitch
     fraction (cents above the root). */

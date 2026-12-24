@@ -1086,6 +1086,26 @@ namespace
     }
 }
 
+int rootNoteFromMetadata(const juce::StringPairArray& metadata)
+{
+    // smpl / inst (WAV) or INST (AIFF); 0 = left unset
+    const int unity = metadata["MidiUnityNote"].getIntValue();
+    if (unity > 0 && unity <= 127)
+        return unity;
+    // ACID (WAV) and Apple Loops (AIFF), when they say it is set
+    const std::pair<const char*, const char*> loops[] = {
+        { juce::WavAudioFormat::acidRootSet, juce::WavAudioFormat::acidRootNote },
+        { juce::AiffAudioFormat::appleRootSet, juce::AiffAudioFormat::appleRootNote }
+    };
+    for (const auto& [set, note] : loops)
+    {
+        const int root = metadata[note].getIntValue();
+        if (metadata[set].getIntValue() != 0 && root > 0 && root <= 127)
+            return root;
+    }
+    return -1;
+}
+
 bool loadAudioFile(const juce::File& file, ExtractedSample& sample)
 {
     std::unique_ptr<juce::AudioFormatReader> reader(sampleFormats().createReaderFor(file));
@@ -1093,8 +1113,10 @@ bool loadAudioFile(const juce::File& file, ExtractedSample& sample)
         return false;
     // The smpl pitch fraction, in cents above the root note
     const auto fraction = reader->metadataValues["MidiPitchFraction"];
+    const int root = rootNoteFromMetadata(reader->metadataValues);
     if (! loadSample(std::move(reader), sample))
         return false;
+    sample.rootNote = root;
     sample.fineTuneCents = juce::roundToInt((double) (juce::uint32) fraction.getLargeIntValue() / 4294967296.0 * 100.0);
     return true;
 }
@@ -1108,8 +1130,10 @@ bool loadAudioData(juce::MemoryBlock data, ExtractedSample& sample)
     if (reader == nullptr)
         return false;
     const auto fraction = reader->metadataValues["MidiPitchFraction"];
+    const int root = rootNoteFromMetadata(reader->metadataValues);
     if (! loadSample(std::move(reader), sample))
         return false;
+    sample.rootNote = root;
     sample.fineTuneCents = juce::roundToInt((double) (juce::uint32) fraction.getLargeIntValue() / 4294967296.0 * 100.0);
     return true;
 }

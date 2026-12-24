@@ -217,7 +217,9 @@ window in place of the wave editor; **Wave Editor** (or **Tools > Instrument Edi
   Editor**) to open its sample in the main window.
 - Play the instrument with the keys under the map or any MIDI keyboard: layers, velocity
   layers, round robin and loops sound as mapped.
-- **Add Open Files** / **Add Files...** add samples, placed by the root note in their WAV;
+- **Add Open Files** / **Add Files...** add samples, placed by the note in their file name
+  (`VOX-C1`, `Piano F#3`, `Pad_Db2`; C3 = 60), else by the root note in their metadata
+  (WAV smpl, inst or ACID chunk, AIFF INST or Apple Loops chunk);
   **Auto Map** spreads all zones by root note.
 - **Save As** (also **File > Save Instrument As...**) writes SFZ, SoundFont 2, DLS, Akai
   S5000/S6000 (.akp), Ableton Sampler (.adv), Bitwig multisample, DecentSampler, TAL-Sampler,
@@ -259,6 +261,9 @@ SampleWorks also builds **Sampler**, a multisampler plugin (VST3). Everything is
   loop's end joined to its start, zoomed in, with the seam error in dB.
 - **Zones:** key and velocity ranges drawn over the keyboard (drag a zone or its edges);
   root, tune, volume, pan, round robin. Drop audio files on a key to add them there.
+  Samples added to an empty program are spread over the keyboard by the note in their file
+  name (`VOX-C1`, `Piano F#3`, `Pad_Db2`; C3 = 60), else by the root note in
+  their metadata (WAV smpl, inst or ACID chunk, AIFF INST or Apple Loops chunk).
 - **Time Stretch and Formants** (per zone, Signalsmith Stretch): a stretched zone plays at
   the Speed knob (or at the host tempo, from the zone's tempo); Formants: Keep keeps the
   formants when the note is transposed. A zone's tempo comes from the file (ACID, iXML,

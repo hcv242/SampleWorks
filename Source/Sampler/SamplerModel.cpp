@@ -15,8 +15,10 @@
 
 #include "SamplerModel.h"
 #include "../Utils/InstrumentReaders.h"
+#include "../Utils/NoteNames.h"
 #include "../Utils/TempoInfo.h"
 #include <map>
+#include <set>
 
 namespace sampler
 {
@@ -168,14 +170,22 @@ void detectTempos(Program& program)
 
 void autoMap(std::vector<Zone*>& zones)
 {
-    std::stable_sort(zones.begin(), zones.end(), [](const Zone* a, const Zone* b) { return a->root < b->root; });
-    for (size_t i = 0; i < zones.size(); ++i)
+    // Zones without a known root get consecutive keys from C3
+    int next = 60;
+    for (auto* z : zones)
+        if (z->root < 0)
+            z->root = juce::jmin(127, next++);
+
+    // Each root reaches half way to its neighbours; equal roots share the range (a layer)
+    std::set<int> roots;
+    for (auto* z : zones)
+        roots.insert(z->root);
+    for (auto* z : zones)
     {
-        auto* z = zones[i];
-        z->keyLow = i == 0 ? 0 : (zones[i - 1]->root + z->root) / 2 + 1;
-        z->keyHigh = i + 1 == zones.size() ? 127 : (z->root + zones[i + 1]->root) / 2;
-        if (z->keyHigh < z->keyLow)
-            z->keyHigh = z->keyLow;
+        const auto it = roots.find(z->root);
+        const auto above = std::next(it);
+        z->keyLow = it == roots.begin() ? 0 : (*std::prev(it) + z->root) / 2 + 1;
+        z->keyHigh = above == roots.end() ? 127 : (z->root + *above) / 2;
         z->velLow = 1;
         z->velHigh = 127;
     }
@@ -199,6 +209,7 @@ juce::Result loadProgram(const juce::File& file, Program& program, const std::fu
         auto base = baseZone(info, data);
         if (zoneMaps.empty())
         {
+            base.root = info.rootNote;
             unmapped.push_back(base);
             return true;
         }
@@ -270,6 +281,10 @@ juce::Result addAudioFiles(const juce::Array<juce::File>& files, Program& progra
         const auto info = detailsOf(s);
         auto data = toSampleData(s);
         auto z = baseZone(info, data);
+        // The note in the file's name; else the one in its metadata
+        z.root = sampleworks::noteFromFileName(s.name);
+        if (z.root < 0)
+            z.root = info.rootNote;
         // The tempo the file states (ACID, iXML, tags) or its name gives
         const auto tempo = sampleworks::readTempoInfo(file, data->audio.getNumSamples() / data->sampleRate);
         // A wavetable (its frame size in the file): single cycles, no tempo, no loop
@@ -284,9 +299,8 @@ juce::Result addAudioFiles(const juce::Array<juce::File>& files, Program& progra
     std::vector<Zone*> spread;
     for (auto& z : added)
         spread.push_back(&z);
-    if (program.zones.empty())
-        autoMap(spread);
-    else
+    autoMap(spread);
+    if (! program.zones.empty())
         for (auto* z : spread)
             z->keyLow = z->keyHigh = z->root;   // added to a mapping: its root key only
     for (auto& z : added)

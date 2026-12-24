@@ -15,6 +15,7 @@
 
 #include "InstrumentEditorPanel.h"
 #include "../Utils/InstrumentImporter.h"
+#include "../Utils/InstrumentReaders.h"
 #include "../Utils/Settings.h"
 #include "../Utils/NoteNames.h"
 #include "SamplerEngine.h"
@@ -643,7 +644,7 @@ private:
         return r != nullptr ? (int) r->lengthInSamples : 0;
     }
 
-    /** New zones for files, mapped by their root note (from the WAV's smpl chunk). */
+    /** New zones for files, mapped by the note in their name (else in their metadata). */
     void addSamples(const juce::Array<juce::File>& files)
     {
         juce::AudioFormatManager formats;
@@ -658,7 +659,9 @@ private:
             z.sample = f;
             z.name = f.getFileNameWithoutExtension();
             const auto& meta = r->metadataValues;
-            z.root = meta.containsKey("MidiUnityNote") ? meta["MidiUnityNote"].getIntValue() : -1;
+            z.root = sampleworks::noteFromFileName(z.name);
+            if (z.root < 0)
+                z.root = sampleworks::instruments::rootNoteFromMetadata(meta);
             if (meta["NumSampleLoops"].getIntValue() > 0)
             {
                 z.loopStart = meta["Loop0Start"].getIntValue();

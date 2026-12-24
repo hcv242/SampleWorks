@@ -1217,6 +1217,7 @@ if(SAMPLEWORKS_BUILD_TESTS)
             Tests/Unit/LoopEditModelTests.cpp                   # Loop Editor rules, audition, seam
             Tests/Unit/InstrumentReadersTests.cpp               # GIG/DLS/SF2/SFZ/Akai sample extraction
             Tests/Unit/SrJv80Tests.cpp                          # SR-JV80 wave ROM import (synthetic ROM)
+            Tests/Unit/NoteNamesTests.cpp                       # The note in a sample file name
             Tests/Unit/BWFMetadataTests.cpp                     # Phase 4 ✅ (BWF Metadata System)
             Tests/Unit/BWFEditorDialogTests.cpp                 # Phase 4 ✅ (BWF Editor Dialog)
             Tests/Integration/FileIOTests.cpp                   # Week 3 ✅ (File I/O Integration)
