@@ -138,3 +138,26 @@ target_link_libraries(Sampler
     PUBLIC
         juce::juce_recommended_config_flags
         juce::juce_recommended_lto_flags)
+
+# The engine's tests, in SampleWorks' test runner
+if(TARGET SampleWorksTests)
+    set_target_properties(SampleWorksTests PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON)   # sst-filters needs it
+    target_sources(SampleWorksTests PRIVATE
+        Tests/Unit/SamplerEngineTests.cpp               # Sampler plugin: time stretch and its playhead
+        Source/Sampler/SamplerEngine.cpp
+        Source/Sampler/SamplerFilters.cpp)
+    target_include_directories(SampleWorksTests SYSTEM PRIVATE
+        "${sw_sst_filters_SOURCE_DIR}/include"
+        "${sw_sst_basic_blocks_SOURCE_DIR}/include"
+        "${sw_simde_SOURCE_DIR}"
+        "${sw_signalsmith_stretch_SOURCE_DIR}/include"
+        "${sw_signalsmith_linear_SOURCE_DIR}/include")
+    if(APPLE)
+        target_compile_definitions(SampleWorksTests PRIVATE SIGNALSMITH_USE_ACCELERATE ACCELERATE_NEW_LAPACK)
+        target_link_libraries(SampleWorksTests PRIVATE "-framework Accelerate")
+    endif()
+    if(MSVC)
+        target_compile_options(SampleWorksTests PRIVATE /bigobj /utf-8 /Zc:__cplusplus)
+        target_compile_definitions(SampleWorksTests PRIVATE _USE_MATH_DEFINES NOMINMAX)
+    endif()
+endif()
