@@ -157,6 +157,18 @@ public:
     void setSeamView(bool seam) { m_seam = seam; m_peaks.clear(); repaint(); }
     bool isSeamView() const { return m_seam; }
     std::function<void(const LoopEdit::State&)> onLoopChanged;
+
+    /** The frames selected (drag over the waveform; empty: none). Cleared when
+        another zone or sample is shown. */
+    using Range = juce::Range<juce::int64>;
+    Range selection() const { return m_selection; }
+    void setSelection(Range range);
+    /** The frames in view. */
+    juce::Range<double> view() const { return { m_viewStart, m_viewStart + m_viewLength }; }
+    void setView(juce::Range<double> frames);
+    void showAll() { setView({ 0.0, (double) m_loop.totalSamples }); }
+    /** Right-click: the frame under the mouse. */
+    std::function<void(juce::int64)> onContextMenu;
     /** The playheads of the sounding voices (zone index, position). */
     std::function<std::vector<std::pair<int, float>>()> getPlayheads;
 
@@ -170,7 +182,8 @@ public:
     void mouseWheelMove(const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
 
 private:
-    enum class Handle { None, Start, End, LoopStart, LoopEnd, LoopBody, Crossfade };
+    enum class Handle { None, Start, End, LoopStart, LoopEnd, LoopBody, Crossfade, SelectionStart, SelectionEnd, Select };
+    static constexpr float kStrip = 16.0f;   // above the waveform: the markers' flags, and the bar that moves the loop
     std::shared_ptr<const SampleData> m_sample;
     std::shared_ptr<const juce::AudioBuffer<float>> m_crossfade;
     LoopEdit::State m_loop;
@@ -182,7 +195,8 @@ private:
     int m_zoneIndex = -1;
     double m_viewStart = 0.0, m_viewLength = 1.0;   // frames shown
     Handle m_drag = Handle::None, m_hover = Handle::None;
-    juce::int64 m_dragOrigin = 0;
+    juce::int64 m_dragOrigin = 0;                   // where it began (selecting: the end that stays)
+    Range m_selection;
     LoopEdit::State m_dragStartLoop;
     std::vector<std::pair<float, float>> m_peaks;    // min/max a pixel column
     std::vector<std::pair<int, float>> m_playheads;

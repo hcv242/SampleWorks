@@ -44,6 +44,14 @@ struct SampleData
 
 enum class LoopMode { Forward, PingPong };
 
+/** A zone's sample and the points on it, as they were before an edit (SamplerSampleEdit). */
+struct SampleState
+{
+    juce::String action;            // the edit, as Undo names it
+    std::shared_ptr<const SampleData> sample;
+    LoopEdit::State loop, original;
+};
+
 struct Zone
 {
     std::shared_ptr<const SampleData> sample;
@@ -64,6 +72,9 @@ struct Zone
     bool formant = false;           // keep the formants when transposed (played through the stretcher)
     float bpm = 0.0f;               // the sample's tempo (for syncing to the host), 0: unknown
     int wavetableFrame = 0;         // > 0: a wavetable of frames this long (single cycles), played by Position
+
+    // The sample's edits, latest last (kept while the plugin is open, not saved)
+    std::vector<SampleState> undo, redo;
 
     // Derived (prepare()): the crossfaded samples that replace
     // [loop.loopEnd - n, loop.loopEnd) when the loop is played forwards

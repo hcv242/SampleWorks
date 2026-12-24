@@ -21,6 +21,7 @@
 
 #include "SamplerEngine.h"
 #include "SamplerParams.h"
+#include "SamplerSampleEdit.h"
 #include <juce_audio_processors/juce_audio_processors.h>
 
 namespace sampler
@@ -70,6 +71,9 @@ public:
         hidden, and the panel's scale (1 = 1240 pixels wide). */
     std::atomic<bool> showKeyzones { false };
     std::atomic<float> editorScale { 1.0f };
+
+    /** The sample audio copied, shared with the other Samplers in the host. */
+    juce::SharedResourcePointer<SampleClip> sampleClipboard;
 
     /** The program in a slot (nullptr when empty). Message thread. */
     std::shared_ptr<const Program> getProgram(int slot) const;

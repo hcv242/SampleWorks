@@ -1243,6 +1243,10 @@ if(SAMPLEWORKS_BUILD_TESTS)
             Tests/ChannelSystemTests.cpp                        # Channel system tests (ITU coefficients, extraction, upmix)
             Tests/Unit/RegionManagerTests.cpp                   # Region/Auto Region tests
             Tests/Unit/SamplerLoopsTests.cpp                    # WAV smpl loops: keep through save, follow repitch
+            Tests/Unit/SamplerSampleEditTests.cpp               # Sampler plugin: edits to a zone's sample
+            Source/Sampler/SamplerSampleEdit.cpp
+            Source/Sampler/SamplerModel.cpp
+            Source/Sampler/SamplerWavetable.cpp
             Tests/Unit/KeyboardShortcutConflictTests.cpp        # Keymap binding conflicts (JSON-based)
             Tests/Unit/MarkerManagerTests.cpp                   # Marker basic ops + manager + sidecar
             Tests/TestUtils/MockAudioProcessor.h                # Mock plugin processor for tests

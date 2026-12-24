@@ -253,12 +253,19 @@ SampleWorks also builds **Sampler**, a multisampler plugin (VST3). Everything is
   it plays (start to end, the loop crossfade written in, the loop in the WAV), with its keys,
   velocities, root, tuning, level, pan, round robin and loop.
 - **Sample view:** drag S/E (sample start/end), the loop's L/R points, the loop itself
-  (inside it) and its crossfade (the diamond). Double-click switches the loop on or off.
+  (the bar between L and R) and its crossfade (the diamond). Double-click switches the loop on or off.
   Loops play forward or ping-pong, with SampleWorks' Loop Editor crossfade (linear, equal
-  power or S-curve). Its auto-loop tools are here too: Auto Loop finds the best loops around
-  the current one (or in the sample's second half) and steps through them when pressed again;
+  power or S-curve). Its auto-loop tools are here too: Auto Loop finds the best loops in
+  the selection (with none: around the current loop, or in the sample's second half) and steps
+  through them when pressed again;
   Length Lock, Cut (sample end to the loop end), Reset (the points as loaded), and Seam, the
   loop's end joined to its start, zoomed in, with the seam error in dB.
+- **Sample editing:** drag over the waveform to select (drag the selection's edges to adjust
+  it, click to deselect) and right-click for the edits: cut, copy, paste (inserted where you
+  click, or over the selection), merge (the copied audio mixed in), duplicate, delete, crop,
+  silence, fades, reverse and normalize, with undo and redo. Copied audio can be pasted into
+  another zone or another Sampler. Edits change only the selected zone's sample in memory (saved
+  with the project), never the file on disk; the start, end and loop follow the audio.
 - **Zones:** key and velocity ranges drawn over the keyboard (drag a zone or its edges);
   root, tune, volume, pan, round robin. Pinch on a trackpad (or scroll up and down) over the
   zones or the keyboard to zoom in on the keys under the pointer; swipe sideways (or
