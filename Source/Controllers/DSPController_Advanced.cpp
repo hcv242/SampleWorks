@@ -51,6 +51,7 @@
 #include "../DSP/HeadTailEngine.h"
 #include "../UI/TrimSilenceDialog.h"
 #include "../UI/TimePitchDialog.h"
+#include "../UI/KickTuneDialog.h"
 #include "../UI/LoopEditorDialog.h"
 #include "../DSP/LoopEditModel.h"
 #include "../Utils/SamplerLoops.h"
@@ -791,6 +792,71 @@ void DSPController::showPitchShiftDialog(Document* doc, juce::Component* /*paren
 void DSPController::showRepitchDialog(Document* doc, juce::Component* /*parent*/)
 {
     showTimePitchDialog(doc, TimePitchDialog::Mode::Repitch);
+}
+
+void DSPController::showKickTuneDialog(Document* doc, juce::Component* /*parent*/)
+{
+    if (! doc || ! doc->getAudioEngine().isFileLoaded())
+        return;
+    if (ChannelFocus::refuseIfPartial(*doc, "Kick Tune"))   // it changes the length
+        return;
+
+    auto& waveform = doc->getWaveformDisplay();
+    auto& bufferManager = doc->getBufferManager();
+    const double sampleRate = doc->getAudioEngine().getSampleRate();
+    const auto total = (juce::int64) bufferManager.getNumSamples();
+
+    // The selected hit, else the whole file.
+    const bool selectionScoped = waveform.hasSelection();
+    juce::int64 start = 0, end = total;
+    if (selectionScoped)
+    {
+        start = juce::jlimit((juce::int64) 0, total, (juce::int64) bufferManager.timeToSample(waveform.getSelectionStart()));
+        end = juce::jlimit(start, total, (juce::int64) bufferManager.timeToSample(waveform.getSelectionEnd()));
+    }
+    const auto length = end - start;
+    if (length < 2 || sampleRate <= 0.0)
+        return;
+    if ((double) length > KickTuneDialog::kMaxSeconds * sampleRate)
+    {
+        ErrorDialog::show("Kick Tune", "Kick Tune works on one hit at a time, up to "
+                                           + juce::String((int) KickTuneDialog::kMaxSeconds)
+                                           + " seconds. Select the hit to tune and try again.");
+        return;
+    }
+
+    const auto& source = bufferManager.getBuffer();
+    juce::AudioBuffer<float> hit(source.getNumChannels(), (int) length);
+    for (int ch = 0; ch < hit.getNumChannels(); ++ch)
+        hit.copyFrom(ch, 0, source, ch, (int) start, (int) length);
+
+    auto* dialog = new KickTuneDialog(hit, sampleRate, (double) start / sampleRate,
+                                      &doc->getAudioEngine(), &waveform);
+
+    // The window is modal, but its document can still be closed (C6 class).
+    juce::Component::SafePointer<WaveformDisplay> lifeline(&waveform);
+    dialog->onApply = [doc, lifeline, start, length, total, selectionScoped, sampleRate]
+                      (const juce::AudioBuffer<float>& tuned)
+    {
+        if (lifeline.getComponent() == nullptr || tuned.getNumSamples() <= 0)
+            return;
+        if (doc->getBufferManager().getNumSamples() != total)
+        {
+            ErrorDialog::show("Kick Tune", "The file changed while Kick Tune was open. Open it again.");
+            return;
+        }
+        commitTimePitchResult(doc, tuned, start, length, selectionScoped, sampleRate, "Kick Tune");
+    };
+
+    juce::DialogWindow::LaunchOptions options;
+    options.dialogTitle = "Kick Tune";
+    options.dialogBackgroundColour = sampleworks::ThemeManager::getInstance().getCurrent().panel;
+    options.content.setOwned(dialog);
+    options.escapeKeyTriggersCloseButton = true;
+    options.useNativeTitleBar            = true;
+    options.resizable                    = true;
+    if (auto* window = options.launchAsync())
+        window->setResizeLimits(860, 480, 4000, 3000);
 }
 
 //==============================================================================

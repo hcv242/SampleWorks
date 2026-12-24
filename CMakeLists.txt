@@ -129,6 +129,8 @@ target_sources(SampleWorks
         Source/DSP/TimePitchEngine.h
         Source/DSP/RepitchEngine.cpp
         Source/DSP/RepitchEngine.h
+        Source/DSP/KickTune.cpp
+        Source/DSP/KickTune.h
         Source/DSP/LoopRecipe.h
         Source/DSP/LoopEngine.cpp
         Source/DSP/LoopEngine.h
@@ -230,6 +232,8 @@ target_sources(SampleWorks
         Source/UI/ToolbarIconButton.h
         Source/UI/TimePitchDialog.cpp
         Source/UI/TimePitchDialog.h
+        Source/UI/KickTuneDialog.cpp
+        Source/UI/KickTuneDialog.h
         Source/UI/LoopEditorDialog.cpp
         Source/UI/LoopEditorDialog.h
         Source/UI/CommandPalette.cpp
@@ -851,6 +855,8 @@ if(SAMPLEWORKS_BUILD_TESTS)
         Source/DSP/TimePitchEngine.h
         Source/DSP/RepitchEngine.cpp
         Source/DSP/RepitchEngine.h
+        Source/DSP/KickTune.cpp
+        Source/DSP/KickTune.h
         Source/DSP/LoopRecipe.h
         Source/DSP/LoopEngine.cpp
         Source/DSP/LoopEngine.h
@@ -952,6 +958,8 @@ if(SAMPLEWORKS_BUILD_TESTS)
         Source/UI/ToolbarIconButton.h
         Source/UI/TimePitchDialog.cpp
         Source/UI/TimePitchDialog.h
+        Source/UI/KickTuneDialog.cpp
+        Source/UI/KickTuneDialog.h
         Source/Utils/Document.cpp
         Source/Utils/Document.h
         Source/Utils/DocumentManager.cpp
@@ -1213,6 +1221,7 @@ if(SAMPLEWORKS_BUILD_TESTS)
             Tests/Unit/HeadTailEngineTests.cpp                  # Head & Tail Engine Tests
             Tests/Unit/TimePitchEngineTests.cpp                 # SoundTouch wrapper
             Tests/Unit/RepitchEngineTests.cpp                   # Repitch / varispeed resampler
+            Tests/Unit/KickTuneTests.cpp                        # Kick tuner: pitch track, envelope, rendering
             Tests/Unit/ThemeManagerTests.cpp                    # Color theme system Phase 1
             Tests/Unit/LoopEngineTests.cpp                      # Loop Engine Tests
             Tests/Unit/LoopFinderTests.cpp                      # Auto-find loop points

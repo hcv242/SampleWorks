@@ -707,6 +707,7 @@ juce::String KeymapManager::getCommandName(juce::CommandID commandID)
         commandNameMap[CommandIDs::processTimeStretch] = "processTimeStretch";
         commandNameMap[CommandIDs::processPitchShift] = "processPitchShift";
         commandNameMap[CommandIDs::processRepitch] = "processRepitch";
+        commandNameMap[CommandIDs::toolsKickTune] = "toolsKickTune";
 
         // Tools operations
         commandNameMap[CommandIDs::toolsChannelConverter] = "toolsChannelConverter";
@@ -930,7 +931,7 @@ juce::CommandID KeymapManager::getCommandID(const juce::String& commandName)
             // Tools operations (0xF100-0xF1FF)
             CommandIDs::toolsChannelConverter, CommandIDs::toolsChannelExtractor,
             CommandIDs::toolsTrimSilence, CommandIDs::toolsLoopingTools, CommandIDs::toolsInstrumentEditor,
-            CommandIDs::toolsSaveInstrument,
+            CommandIDs::toolsSaveInstrument, CommandIDs::toolsKickTune,
             CommandIDs::viewBeatGrid, CommandIDs::viewSetTempo, CommandIDs::viewBarStartAtCursor,
 
             // Generate operations (0xF200-0xF2FF)

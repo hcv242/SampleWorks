@@ -274,6 +274,7 @@ juce::PopupMenu MenuBuilder::getMenuForIndex(int menuIndex,
         menu.addSeparator();
         menu.addCommandItem(context.commandManager, CommandIDs::toolsTrimSilence);
         menu.addCommandItem(context.commandManager, CommandIDs::toolsLoopingTools);
+        menu.addCommandItem(context.commandManager, CommandIDs::toolsKickTune);
         menu.addCommandItem(context.commandManager, CommandIDs::toolsInstrumentEditor);
 
         // --- Batch Processing ---

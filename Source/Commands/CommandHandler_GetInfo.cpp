@@ -806,6 +806,15 @@ void CommandHandler::getCommandInfo(juce::CommandID commandID,
                 result.setActive(doc && doc->getAudioEngine().isFileLoaded());
                 break;
 
+            case CommandIDs::toolsKickTune:
+                result.setInfo("Kick Tune...",
+                               "Tune a kick or other pitched hit and edit its pitch envelope (no time-stretch)",
+                               "Tools", 0);
+                if (keyPress.isValid())
+                    result.addDefaultKeypress(keyPress.getKeyCode(), keyPress.getModifiers());
+                result.setActive(doc && doc->getAudioEngine().isFileLoaded());
+                break;
+
             // Region commands (Phase 3 Tier 2)
             case CommandIDs::regionAdd:
                 result.setInfo("Add Region", "Create region from current selection", "Region", 0);
@@ -1173,6 +1182,7 @@ bool CommandHandler::isEditingCommand(juce::CommandID commandID)
         CommandIDs::processTimeStretch,
         CommandIDs::processPitchShift,
         CommandIDs::processRepitch,
+        CommandIDs::toolsKickTune,
         CommandIDs::regionAdd,
         CommandIDs::regionDelete,
         CommandIDs::regionStripSilence,

@@ -148,6 +148,7 @@ void CommandHandler::getAllCommands(juce::Array<juce::CommandID>& commands)
         CommandIDs::toolsInstrumentEditor,
         CommandIDs::toolsSaveInstrument,
         CommandIDs::toolsLoopingTools,
+        CommandIDs::toolsKickTune,
         // Generate commands
         CommandIDs::generateInsertSilence,
         CommandIDs::generateTone,
@@ -866,6 +867,11 @@ bool CommandHandler::performCommand(MainComponent& mc,
         case CommandIDs::processRepitch:
             if (!doc) return false;
             mc.m_dspController.showRepitchDialog(doc, &mc);
+            return true;
+
+        case CommandIDs::toolsKickTune:
+            if (!doc) return false;
+            mc.m_dspController.showKickTuneDialog(doc, &mc);
             return true;
 
         case CommandIDs::editSilence:
