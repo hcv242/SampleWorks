@@ -761,7 +761,20 @@ void SamplerEngine::noteOn(int note, float velocity, const EngineParams& params,
 
         v.fmPhase = 0.0;
         v.fmLast = 0.0f;
-        v.wavePhase = unison > 1 && params.unisonMode != UnisonMode::Classic ? std::fmod((double) u * 0.6180339, 1.0) : 0.0;   // wavetables: out of phase too
+        if (zone.isWavetable())
+        {
+            // An oscillator: started at the Start Phase, or (0) running free, so wherever it
+            // would be had it run at the note's pitch since the engine started
+            double phase = (double) params.startPhase / 360.0;
+            if (params.startPhase <= 0.0f)
+            {
+                const double semitones = (double) note + zone.tuneCents / 100.0 + params.tune + params.fine / 100.0 + v.unisonDetune;
+                phase = (double) m_clock / m_sampleRate * 440.0 * std::pow(2.0, (semitones - 69.0) / 12.0);
+            }
+            if (unison > 1 && params.unisonMode != UnisonMode::Classic)
+                phase += (double) u * 0.6180339;   // the voices out of phase, the first at the phase set
+            v.wavePhase = phase - std::floor(phase);
+        }
         v.wavePosition = -1.0f;
         v.scanning = params.positionScan && ! zone.isWavetable();
         for (auto& g : v.grains)
@@ -992,6 +1005,7 @@ void SamplerEngine::process(juce::AudioBuffer<float>& buffer, const juce::MidiBu
         const double ppq = transport.ppq + position / m_sampleRate * transport.bpm / 60.0;
         advanceLfos(n, params, transport, ppq);
         renderVoices(buffer, position, n, params, transport);
+        m_clock += n;
         position = next;
     }
     for (; events != midi.cend(); ++events)

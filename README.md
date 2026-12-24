@@ -297,6 +297,13 @@ SampleWorks also builds **Sampler**, a multisampler plugin (VST3). Everything is
   per octave, so high notes do not alias. Serum, Vital, Bitwig and Surge wavetables are found
   from their files (the frame size in a `clm ` or `srge` chunk); for others, set the zone's
   Wavetable field to the frame size (256 to 4096).
+- **Single-cycle waves** are played the same way, as an oscillator, whatever their length: an
+  audio file of up to 4096 samples that does not die away, or an instrument's sample looped
+  whole at its root's pitch. Wavetable then reads 1 Cycle; click it to switch it off.
+- **Phase** (below Position, in wavetable and single-cycle zones): Free (0) lets the oscillator
+  run on, so each note starts wherever it is; from 1° up, every key press starts the wave at
+  that phase (360° is its beginning). In the Unison modes but Classic, the first voice starts
+  there and the others are spread around the cycle.
 - **Wavetable frames:** in a wavetable zone the sample view shows its frames, the one Position
   plays flagged with its number. Click a frame to select it (drag or Shift-click for several,
   click it again to deselect), double-click it to move Position there, and right-click for the

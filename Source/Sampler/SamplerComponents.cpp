@@ -753,7 +753,7 @@ void WaveView::paint(juce::Graphics& g)
     juce::String info = m_sample->name + "  " + juce::String(sr / 1000.0, 1) + " kHz  "
                       + LoopEdit::formatTime(m_loop.sampleEnd - m_loop.sampleStart, sr);
     if (m_waveFrame > 0)
-        info << "   WAVETABLE " << m_waveFrames << " x " << m_waveFrame;
+        info << (m_waveFrames == 1 ? juce::String("   SINGLE CYCLE ") : "   WAVETABLE " + juce::String(m_waveFrames) + " x ") << m_waveFrame;
     else if (m_loop.loopOn)
         info << "   LOOP " << LoopEdit::formatTime(m_loop.loopLength(), sr)
              << (m_loop.crossfade > 0 ? "  XF " + LoopEdit::formatTime(m_loop.crossfade, sr) : juce::String());

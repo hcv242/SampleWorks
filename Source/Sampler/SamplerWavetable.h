@@ -30,6 +30,8 @@ namespace sampler
 struct Wavetable
 {
     static constexpr int kBaseSize = 2048;
+    static constexpr int kMinFrameSize = 16;
+    static constexpr int kMaxFrameSize = 4096;
     static constexpr int kMaxFrames = 256;      // of a longer sample, the first ones
     static constexpr int kLevels = 10;          // 1023 harmonics, 512, 256, ... 2
 
@@ -57,7 +59,7 @@ void resampleCycle(const float* in, int inSize, float* out, int outSize);
     'clm ' chunk ("<!>2048 ..."), Surge in a 'srge' chunk. 0 when it states none. */
 int wavetableFrameSizeOf(const juce::File& file);
 
-/** The frame sizes offered for a zone (0: not a wavetable). */
+/** The frame sizes offered for a zone (0: not a wavetable), beside its sample's whole length (a single cycle). */
 inline const std::array<int, 6>& wavetableFrameSizes()
 {
     static const std::array<int, 6> sizes { 0, 256, 512, 1024, 2048, 4096 };

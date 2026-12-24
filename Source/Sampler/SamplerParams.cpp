@@ -186,6 +186,11 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout(std::s
     layout.add(std::make_unique<juce::AudioParameterChoice>(juce::ParameterID { id::positionMode, 1 }, "Position Mode",
                                                             juce::StringArray { "Start", "Scan" }, 0));
     layout.add(floatParam(id::grainSize, "Grain Size", skewed(0.01f, 0.5f, 0.08f), 0.08f, [](float v) { return timeText(v); }, parseTime()));
+    // Start Phase (wavetable and single-cycle zones, played as an oscillator): 0 runs free,
+    // so a note starts wherever the oscillator has got to; above 0 each key press starts
+    // it at that phase (360 is the cycle's beginning)
+    layout.add(floatParam(id::startPhase, "Start Phase", { 0.0f, 360.0f, 1.0f }, 0.0f,
+                          [](float v) { return v < 0.5f ? juce::String("Free") : juce::String(juce::roundToInt(v)) + juce::String::fromUTF8("\xc2\xb0"); }));
 
     // FM: a sine modulator for each voice, at Ratio times the note's frequency (Fine
     // detunes it), phase-modulating the sample or wavetable it plays; Amount is the
