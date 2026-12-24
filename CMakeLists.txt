@@ -9,7 +9,7 @@ cmake_minimum_required(VERSION 3.15)
 # host architecture only, so forcing "arm64;x86_64" made the x86_64 slice
 # fail to link (`ld: symbol(s) not found for architecture x86_64:
 # _lame_set_quality`, verified 2026-09-22). Fixed by building both libraries
-# from pinned upstream source as static libraries inside this file --
+# from source as static libraries inside this file --
 # see cmake/ThirdPartyAudioLibs.cmake -- so there is no thin prebuilt dylib
 # to fail on either slice.
 if(APPLE)
@@ -412,7 +412,7 @@ target_compile_definitions(SampleWorks
 # fresh CMake configure (CI does no-cache builds). Bundle/install copy
 # steps live further down once the SampleWorks target exists.
 #
-# macOS builds SoundTouch from pinned upstream source as a static library
+# macOS builds SoundTouch from ThirdParty/SoundTouch as a static library
 # (cmake/ThirdPartyAudioLibs.cmake) so the app can be a universal
 # (arm64 + x86_64) binary targeting macOS 11.0 -- Homebrew's bottle is thin
 # (host-architecture only) and dynamic-only, which used to block universal
@@ -662,7 +662,7 @@ target_sources(SampleWorks PRIVATE
 # Bundle SoundTouch (LGPL-2.1) for time-stretch / pitch-shift DSP
 # ============================================================================
 # Source code available at https://www.surina.net/soundtouch/ (macOS:
-# https://codeberg.org/soundtouch/soundtouch, pinned tag -- see
+# ThirdParty/SoundTouch -- see
 # cmake/ThirdPartyAudioLibs.cmake). NOTICE has the full attribution text.
 # The find_library / find_path calls (or, on macOS, the from-source build)
 # are higher up the file (before target_include_directories) so

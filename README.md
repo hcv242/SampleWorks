@@ -494,8 +494,8 @@ Linux, read `Cmd` as `Ctrl`. Inside the app, `Cmd+/` opens the shortcut referenc
 Requirements: CMake 3.15 or newer, a C++17 compiler (Xcode command-line tools on macOS,
 Visual Studio 2017 or newer on Windows). Linux and Windows also need the LAME library and
 SoundTouch installed (see platform dependencies below); macOS needs neither installed --
-CMake fetches and builds both from source automatically (network access is required at
-first configure).
+CMake builds both from source automatically (network access is required at first
+configure, for LAME and the other libraries it downloads).
 
 JUCE is included as a submodule, so fetch it along with the clone:
 
@@ -526,9 +526,9 @@ macOS:
 ```
 xcode-select --install
 ```
-No Homebrew packages needed: CMake fetches LAME 3.100 and SoundTouch 2.3.3 from their
-upstream source (SourceForge and Codeberg) and compiles both as static libraries for the
-current build, universal across both architectures. See `cmake/ThirdPartyAudioLibs.cmake`.
+No Homebrew packages needed: CMake fetches LAME 3.100 from SourceForge, takes SoundTouch 2.3.3
+from `ThirdParty/SoundTouch`, and compiles both as static libraries for the current build,
+universal across both architectures. See `cmake/ThirdPartyAudioLibs.cmake`.
 
 Linux (Ubuntu/Debian):
 ```
