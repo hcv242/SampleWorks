@@ -237,7 +237,6 @@ juce::PopupMenu MenuBuilder::getMenuForIndex(int menuIndex,
         menu.addCommandItem(context.commandManager, CommandIDs::processTimeStretch);
         menu.addCommandItem(context.commandManager, CommandIDs::processPitchShift);
         menu.addCommandItem(context.commandManager, CommandIDs::processRepitch);
-        menu.addCommandItem(context.commandManager, CommandIDs::processKickTune);
     }
     else if (menuIndex == 6) // Plugins menu (VST3/AU plugin chain)
     {
@@ -273,6 +272,7 @@ juce::PopupMenu MenuBuilder::getMenuForIndex(int menuIndex,
         menu.addSeparator();
         menu.addCommandItem(context.commandManager, CommandIDs::toolsTrimSilence);
         menu.addCommandItem(context.commandManager, CommandIDs::toolsLoopingTools);
+        menu.addCommandItem(context.commandManager, CommandIDs::toolsKickTune);
         menu.addCommandItem(context.commandManager, CommandIDs::toolsInstrumentEditor);
 
         // --- Batch Processing ---

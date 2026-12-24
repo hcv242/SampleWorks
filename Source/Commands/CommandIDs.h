@@ -99,7 +99,6 @@ namespace CommandIDs
         processTimeStretch      = 0x500D,  // Time stretch (SoundTouch)
         processPitchShift       = 0x500E,  // Pitch shift (SoundTouch)
         processRepitch          = 0x500F,  // Ctrl+Shift+V - Repitch / varispeed (pitch + length)
-        processKickTune         = 0x5010,  // Kick tuner: edit the pitch envelope of a hit
 
         // Navigation Operations (0x6000 - 0x60FF)
         navigateLeft         = 0x6000,  // Arrow left (uses current snap increment)
@@ -211,6 +210,7 @@ namespace CommandIDs
         toolsLoopingTools     = 0xF103,  // Cmd+L - Loop Editor (ID and keymap name kept for saved keymaps)
         toolsInstrumentEditor = 0xF104,  // Cmd+Shift+I - Instrument Editor (zones, keyboard, save formats)
         toolsSaveInstrument   = 0xF105,  // File > Save Instrument As... (the Instrument Editor's instrument)
+        toolsKickTune         = 0xF106,  // Kick Tune (edit the pitch envelope of a hit)
 
         // Generate Operations (0xF200 - 0xF2FF)
         generateInsertSilence = 0xF200,  // Cmd+Shift+M - Insert silence at cursor / over selection
