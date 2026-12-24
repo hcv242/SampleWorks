@@ -70,11 +70,12 @@ What it does, beyond basic cut and paste:
   does, so the length changes with it (up an octave plays twice as fast). Nothing is
   time-stretched, so there are no stretch artifacts; the audio is resampled with a
   band-limited filter, so pitching up does not alias
-- Tune Percussion (Process menu): finds the pitch a kick, tom, 808 or other pitched hit
-  settles on, shows it over time, and tunes the hit to the note you pick, with fine tuning in
-  cents. It repitches by resampling, with no time-stretch, so the length changes with the
-  pitch. If the detected pitch is wrong, type the right one, as a frequency or a note. Works on
-  the selection, or on the whole file
+- Kick Tune (Process menu): shows the pitch of a kick, tom, 808 or other pitched hit over its
+  spectrogram, and tunes it. Pick a target note or set the global tune, and shape the pitch
+  over time by dragging points (double-click adds one) or drawing. It works by varying the
+  playback speed, with no time-stretch, so the length changes with the pitch; Preserve
+  Transient leaves the click at the start as it is. Works on one hit, up to 10 seconds: the
+  selection, or the whole file
 - Sampler loops: loop points saved in a WAV (the `smpl` chunk, as written by samplers and
   sample libraries) open as regions and are saved back, with the file's root note and key
   range kept. Repitch, Time Stretch and Pitch Shift move loops, regions and markers with

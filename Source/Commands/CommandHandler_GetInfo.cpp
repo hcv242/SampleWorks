@@ -786,9 +786,9 @@ void CommandHandler::getCommandInfo(juce::CommandID commandID,
                 result.setActive(doc && doc->getAudioEngine().isFileLoaded());
                 break;
 
-            case CommandIDs::processTunePercussion:
-                result.setInfo("Tune Percussion...",
-                               "Find the pitch of a kick or other pitched hit and tune it to a note (no time-stretch)",
+            case CommandIDs::processKickTune:
+                result.setInfo("Kick Tune...",
+                               "Tune a kick or other pitched hit and edit its pitch envelope (no time-stretch)",
                                "Process", 0);
                 if (keyPress.isValid())
                     result.addDefaultKeypress(keyPress.getKeyCode(), keyPress.getModifiers());
@@ -1161,7 +1161,7 @@ bool CommandHandler::isEditingCommand(juce::CommandID commandID)
         CommandIDs::processTimeStretch,
         CommandIDs::processPitchShift,
         CommandIDs::processRepitch,
-        CommandIDs::processTunePercussion,
+        CommandIDs::processKickTune,
         CommandIDs::regionAdd,
         CommandIDs::regionDelete,
         CommandIDs::regionStripSilence,

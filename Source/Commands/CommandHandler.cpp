@@ -139,7 +139,7 @@ void CommandHandler::getAllCommands(juce::Array<juce::CommandID>& commands)
         CommandIDs::processTimeStretch,
         CommandIDs::processPitchShift,
         CommandIDs::processRepitch,
-        CommandIDs::processTunePercussion,
+        CommandIDs::processKickTune,
         // Tools commands
         CommandIDs::toolsChannelConverter,
         CommandIDs::toolsChannelExtractor,
@@ -858,9 +858,9 @@ bool CommandHandler::performCommand(MainComponent& mc,
             mc.m_dspController.showRepitchDialog(doc, &mc);
             return true;
 
-        case CommandIDs::processTunePercussion:
+        case CommandIDs::processKickTune:
             if (!doc) return false;
-            mc.m_dspController.showTunePercussionDialog(doc, &mc);
+            mc.m_dspController.showKickTuneDialog(doc, &mc);
             return true;
 
         case CommandIDs::editSilence:

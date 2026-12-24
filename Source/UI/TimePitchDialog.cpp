@@ -18,117 +18,11 @@
 #include "../DSP/RepitchEngine.h"
 #include "../Audio/AudioEngine.h"
 #include "ThemeManager.h"
-#include "../DSP/PercussionPitch.h"
-#include "../Utils/NoteNames.h"
 #include "UIConstants.h"
 
 #include <cmath>
 
 namespace ui = sampleworks::ui;
-
-namespace
-{
-    // "G#1 +14 ct"
-    juce::String describeNote(double note)
-    {
-        const int nearest = juce::roundToInt(note);
-        const int cents = juce::roundToInt((note - nearest) * 100.0);
-        return sampleworks::noteName(nearest)
-             + (cents == 0 ? juce::String() : (cents > 0 ? " +" : " ") + juce::String(cents) + " ct");
-    }
-
-    juce::String signedNumber(double v, int decimals)
-    {
-        return (v > 0.0 ? "+" : "") + juce::String(v, decimals);
-    }
-}
-
-//==============================================================================
-// Tune Percussion: the hit's pitch over time, with the current and target pitch
-//==============================================================================
-
-class TimePitchDialog::PitchCurve : public juce::Component
-{
-public:
-    explicit PitchCurve(std::vector<PercussionPitch::Point> t) : track(std::move(t))
-    {
-        setInterceptsMouseClicks(false, false);
-        setTitle("Pitch over time");
-    }
-
-    void setPitches(double sourceNote, double targetNote)
-    {
-        source = sourceNote;
-        target = targetNote;
-        repaint();
-    }
-
-    void paint(juce::Graphics& g) override
-    {
-        const auto& theme = sampleworks::ThemeManager::getInstance().getCurrent();
-        const auto bounds = getLocalBounds().toFloat();
-        g.setColour(theme.waveformBackground);
-        g.fillRect(bounds);
-        g.setColour(theme.border);
-        g.drawRect(bounds, 1.0f);
-        g.setFont(ui::smallFont());
-
-        if (track.empty())
-        {
-            g.setColour(theme.textMuted);
-            g.drawText("No pitch found", getLocalBounds(), juce::Justification::centred);
-            return;
-        }
-
-        double low = 1.0e9, high = -1.0e9;
-        auto include = [&](double note) { low = std::min(low, note); high = std::max(high, note); };
-        for (const auto& p : track)
-            include(PercussionPitch::hzToNote(p.hz));
-        if (source > 0.0) include(source);
-        if (target > 0.0) include(target);
-        low -= 2.0;
-        high += 2.0;
-
-        const auto area = bounds.reduced(1.0f);
-        const double end = std::max(0.05, track.back().seconds * 1.05);
-        auto yOf = [&](double note)
-            { return area.getBottom() - static_cast<float>((note - low) / (high - low)) * area.getHeight(); };
-        auto xOf = [&](double seconds)
-            { return area.getX() + static_cast<float>(seconds / end) * area.getWidth(); };
-
-        // The track: louder moments are more opaque; a break where it jumps.
-        for (size_t i = 1; i < track.size(); ++i)
-        {
-            const auto& a = track[i - 1];
-            const auto& b = track[i];
-            const double na = PercussionPitch::hzToNote(a.hz), nb = PercussionPitch::hzToNote(b.hz);
-            if (b.seconds - a.seconds > 0.012 || std::abs(na - nb) > 5.0)
-                continue;
-            g.setColour(theme.text.withAlpha(0.25f + 0.75f * std::sqrt(b.level)));
-            g.drawLine(xOf(a.seconds), yOf(na), xOf(b.seconds), yOf(nb), 2.0f);
-        }
-
-        auto drawPitch = [&](double note, const juce::String& name, juce::Colour colour, bool above)
-        {
-            if (note <= 0.0)
-                return;
-            const float y = yOf(note);
-            g.setColour(colour);
-            const float dashes[] = { 5.0f, 4.0f };
-            g.drawDashedLine({ area.getX(), y, area.getRight(), y }, dashes, 2, 1.0f);
-            const int textY = juce::jlimit(1, getHeight() - 15, juce::roundToInt(above ? y - 15.0f : y + 1.0f));
-            g.drawText(name + " " + describeNote(note), 0, textY, getWidth() - 6, 14,
-                       juce::Justification::centredRight);
-        };
-        const bool targetAbove = target >= source;
-        drawPitch(source, "Now", theme.textMuted, ! targetAbove);
-        drawPitch(target, "Target", theme.accent, targetAbove);
-    }
-
-private:
-    std::vector<PercussionPitch::Point> track;
-    double source = 0.0, target = 0.0;
-};
 
 //==============================================================================
 // Construction
@@ -150,7 +44,6 @@ TimePitchDialog::TimePitchDialog(Mode mode,
 {
     const bool isStretch = (m_mode == Mode::TimeStretch);
     const bool isRepitch = (m_mode == Mode::Repitch);
-    const bool isTuning  = (m_mode == Mode::TunePercussion);
 
     // Accessible name: preserved even when the native title bar hides the
     // in-content header text drawn in paint().
@@ -195,10 +88,6 @@ TimePitchDialog::TimePitchDialog(Mode mode,
         ? "Change pitch like tape or a sampler: higher plays faster and shorter, "
           "lower plays slower and longer. Nothing is time-stretched, so there are "
           "no stretch artifacts."
-        : isTuning
-        ? "Tune a kick, tom, 808 or other pitched hit to a note. It is resampled, "
-          "never time-stretched, so there are no stretch artifacts and the length "
-          "changes a little with the pitch."
         : "Shift the file's pitch without changing length. Use whole semitones "
           "(e.g. 12 = 1 octave up) or fractions for cents. Range: -60 to +60 (5 octaves).",
         juce::dontSendNotification);
@@ -241,20 +130,18 @@ TimePitchDialog::TimePitchDialog(Mode mode,
                                   ui::kSliderTextWidth + 20, ui::kInputHeight);
     m_paramSlider.onValueChange = [this]() { updateSummary(); };
     addAndMakeVisible(m_paramSlider);
-    m_paramLabel.setVisible(! isTuning);
-    m_paramSlider.setVisible(! isTuning);
 
     //--------------------------------------------------------------------------
-    // Cents row (Repitch and Tune) -- fine tuning on top of whole semitones.
+    // Cents row (Repitch only) -- fine tuning on top of whole semitones.
 
-    if (isRepitch || isTuning)
+    if (isRepitch)
     {
-        m_centsLabel.setText(isTuning ? "Fine tune:" : "Cents:", juce::dontSendNotification);
+        m_centsLabel.setText("Cents:", juce::dontSendNotification);
         m_centsLabel.setJustificationType(juce::Justification::centredLeft);
         addAndMakeVisible(m_centsLabel);
 
         m_centsSlider.setSliderStyle(juce::Slider::LinearHorizontal);
-        m_centsSlider.setRange(isTuning ? -50.0 : -100.0, isTuning ? 50.0 : 100.0, 1.0);
+        m_centsSlider.setRange(-100.0, 100.0, 1.0);
         m_centsSlider.setTextValueSuffix(" ct");
         m_centsSlider.setValue(0.0, juce::dontSendNotification);
         m_centsSlider.setTextBoxStyle(juce::Slider::TextBoxRight, false,
@@ -365,8 +252,6 @@ TimePitchDialog::TimePitchDialog(Mode mode,
     m_applyButton.onClick = [this]()
     {
         stopPreview();   // tear down before applying so the doc isn't left previewing
-        if (m_mode == Mode::TunePercussion)
-            commitSourcePitch();   // a pitch typed without pressing Return
         if (onApply)
             onApply(currentValue());
 
@@ -390,21 +275,18 @@ TimePitchDialog::TimePitchDialog(Mode mode,
     //--------------------------------------------------------------------------
     // Initial state.
 
-    if (isTuning)
-        setUpTuning();
     updateSummary();
     // TimeStretch adds a target-duration row and Repitch a cents row; all
     // modes add a scope line. Heights exclude the 36px header, which the
     // native title bar reclaims (useNativeTitleBar is always true here).
-    setSize(490, isTuning ? 404 : isStretch ? 252 : isRepitch ? 252 : 212);
+    setSize(490, isStretch ? 252 : isRepitch ? 252 : 212);
 
     setWantsKeyboardFocus(true);
-    juce::Component::SafePointer<juce::Component> firstControl(
-        isTuning ? static_cast<juce::Component*>(&m_noteBox) : &m_paramSlider);
-    juce::MessageManager::callAsync([firstControl]()
+    juce::Component::SafePointer<juce::Slider> safeSlider(&m_paramSlider);
+    juce::MessageManager::callAsync([safeSlider]()
     {
-        if (firstControl != nullptr)
-            firstControl->grabKeyboardFocus();
+        if (safeSlider != nullptr)
+            safeSlider->grabKeyboardFocus();
     });
 }
 
@@ -436,111 +318,6 @@ void TimePitchDialog::changeListenerCallback(juce::ChangeBroadcaster* source)
         }
         repaint();
     }
-}
-
-//==============================================================================
-// Tune Percussion
-//==============================================================================
-
-void TimePitchDialog::setUpTuning()
-{
-    const auto pitch = PercussionPitch::detect(m_originalExcerpt, m_sampleRate);
-
-    m_pitchCurve = std::make_unique<PitchCurve>(pitch.track);
-    addAndMakeVisible(*m_pitchCurve);
-
-    m_sourceLabel.setText("Current pitch:", juce::dontSendNotification);
-    m_sourceLabel.setJustificationType(juce::Justification::centredLeft);
-    addAndMakeVisible(m_sourceLabel);
-
-    m_sourceEditor.setTitle("Current pitch");
-    m_sourceEditor.setTooltip("Detected from the audio. If it is wrong, type a frequency (52.3) or a note (G#1).");
-    m_sourceEditor.onReturnKey = [this]() { commitSourcePitch(); };
-    m_sourceEditor.onFocusLost = [this]() { commitSourcePitch(); };
-    addAndMakeVisible(m_sourceEditor);
-
-    m_sourceInfo.setJustificationType(juce::Justification::centredLeft);
-    addAndMakeVisible(m_sourceInfo);
-
-    m_targetLabel.setText("Tune to:", juce::dontSendNotification);
-    m_targetLabel.setJustificationType(juce::Justification::centredLeft);
-    addAndMakeVisible(m_targetLabel);
-
-    m_noteBox.setTitle("Tune to");
-    m_noteBox.onChange = [this]()
-    {
-        m_notePicked = true;
-        updateSummary();
-    };
-    addAndMakeVisible(m_noteBox);
-
-    setSourcePitch(pitch.found() ? PercussionPitch::hzToNote(pitch.hz) : 0.0,
-                   ! pitch.found() ? "Not found: type a frequency or note"
-                                   : pitch.clear ? juce::String()
-                                                 : juce::String("unclear, check by ear"));
-}
-
-double TimePitchDialog::parsePitch(const juce::String& textIn)
-{
-    auto text = textIn.trim().toLowerCase();
-    if (text.endsWith("hz"))
-        text = text.dropLastCharacters(2).trim();
-    text = text.replaceCharacter(',', '.');
-
-    double note = 0.0;
-    if (text.isNotEmpty() && text.containsOnly("0123456789."))
-        note = PercussionPitch::hzToNote(text.getDoubleValue());
-    else
-        note = juce::jmax(0, sampleworks::parseNoteName(text));
-
-    const double hz = PercussionPitch::noteToHz(note);
-    return hz >= 10.0 && hz <= 10000.0 ? note : 0.0;
-}
-
-void TimePitchDialog::commitSourcePitch()
-{
-    if (m_sourceEditor.getText() == m_sourceText)
-        return;   // untouched: keep the detected value's full precision
-
-    const double note = parsePitch(m_sourceEditor.getText());
-    if (note > 0.0)
-        setSourcePitch(note, {});
-    else
-        m_sourceEditor.setText(m_sourceText, false);
-}
-
-void TimePitchDialog::setSourcePitch(double note, const juce::String& remark)
-{
-    m_sourceNote = note;
-    const bool known = note > 0.0;
-
-    m_sourceText = known ? juce::String(PercussionPitch::noteToHz(note), 2) + " Hz" : juce::String();
-    m_sourceEditor.setText(m_sourceText, false);
-    m_sourceInfo.setText((known ? describeNote(note) : juce::String())
-                             + (known && remark.isNotEmpty() ? "  (" + remark + ")" : remark),
-                         juce::dontSendNotification);
-
-    // An octave either way; the nearest note unless the user picked another.
-    const int nearest = juce::roundToInt(note);
-    const int picked = m_noteBox.getSelectedId() - 1;
-    m_noteBox.clear(juce::dontSendNotification);
-    if (known)
-    {
-        for (int n = juce::jmin(127, nearest + 12); n >= juce::jmax(0, nearest - 12); --n)
-            m_noteBox.addItem(sampleworks::noteName(n) + "   (" + signedNumber(n - note, 2) + " st)", n + 1);
-        const bool keep = m_notePicked && m_noteBox.indexOfItemId(picked + 1) >= 0;
-        m_noteBox.setSelectedId((keep ? picked : nearest) + 1, juce::dontSendNotification);
-    }
-    m_noteBox.setEnabled(known);
-    m_centsSlider.setEnabled(known);
-    m_applyButton.setEnabled(known);
-    updateSummary();
-}
-
-double TimePitchDialog::targetNote() const
-{
-    const int id = m_noteBox.getSelectedId();
-    return m_sourceNote > 0.0 && id > 0 ? (id - 1) + m_centsSlider.getValue() / 100.0 : 0.0;
 }
 
 //==============================================================================
@@ -597,7 +374,7 @@ void TimePitchDialog::renderProcessed()
         TimePitchEngine::Recipe recipe;
         if (m_mode == Mode::TimeStretch)
             recipe.tempoPercent = currentValue();
-        else if (m_mode == Mode::Repitch || m_mode == Mode::TunePercussion)
+        else if (m_mode == Mode::Repitch)
             recipe.repitchSemitones = currentValue();
         else
             recipe.pitchSemitones = currentValue();
@@ -758,22 +535,6 @@ void TimePitchDialog::updateSummary()
                   + juce::String(m_processDurationSeconds / speed, 3) + " s";
         m_summaryLabel.setText(text, juce::dontSendNotification);
     }
-    else if (m_mode == Mode::TunePercussion)
-    {
-        const double target = targetNote();
-        m_pitchCurve->setPitches(m_sourceNote, target);
-        juce::String text;
-        if (target > 0.0)
-        {
-            const double semis = currentValue();
-            text = signedNumber(semis, 2) + " st:  "
-                 + juce::String(PercussionPitch::noteToHz(m_sourceNote), 2) + " Hz -> "
-                 + juce::String(PercussionPitch::noteToHz(target), 2) + " Hz,  length "
-                 + juce::String(m_processDurationSeconds, 3) + " s -> "
-                 + juce::String(m_processDurationSeconds / RepitchEngine::speedRatio(semis), 3) + " s";
-        }
-        m_summaryLabel.setText(text, juce::dontSendNotification);
-    }
     else
     {
         const double semis = m_paramSlider.getValue();
@@ -794,11 +555,6 @@ void TimePitchDialog::updateSummary()
 
 double TimePitchDialog::currentValue() const
 {
-    if (m_mode == Mode::TunePercussion)
-    {
-        const double target = targetNote();
-        return target > 0.0 ? target - m_sourceNote : 0.0;
-    }
     if (m_mode == Mode::Repitch)
         return m_paramSlider.getValue() + m_centsSlider.getValue() / 100.0;
     return m_paramSlider.getValue();
@@ -810,7 +566,6 @@ juce::String TimePitchDialog::modeTitle(Mode mode)
     {
         case Mode::TimeStretch: return "Time Stretch";
         case Mode::Repitch:     return "Repitch";
-        case Mode::TunePercussion: return "Tune Percussion";
         case Mode::PitchShift:  break;
     }
     return "Pitch Shift";
@@ -912,31 +667,14 @@ void TimePitchDialog::resized()
     m_helpLabel.setBounds(area.removeFromTop(40));
     area.removeFromTop(ui::kSectionGap);
 
-    if (m_mode == Mode::TunePercussion)
-    {
-        m_pitchCurve->setBounds(area.removeFromTop(108));
-        area.removeFromTop(ui::kSectionGap);
-
-        auto row = area.removeFromTop(ui::kInputHeight);
-        m_sourceLabel.setBounds(row.removeFromLeft(120));
-        m_sourceEditor.setBounds(row.removeFromLeft(100));
-        row.removeFromLeft(ui::kRowGap);
-        m_sourceInfo.setBounds(row);
-
-        area.removeFromTop(ui::kRowGap);
-        row = area.removeFromTop(ui::kInputHeight);
-        m_targetLabel.setBounds(row.removeFromLeft(120));
-        m_noteBox.setBounds(row.removeFromLeft(180));
-    }
-    else
     {
         auto row = area.removeFromTop(ui::kInputHeight + 6);
         m_paramLabel.setBounds(row.removeFromLeft(120));
         m_paramSlider.setBounds(row);
     }
 
-    // Cents row (Repitch and Tune).
-    if (m_mode == Mode::Repitch || m_mode == Mode::TunePercussion)
+    // Cents row (Repitch only).
+    if (m_mode == Mode::Repitch)
     {
         area.removeFromTop(ui::kRowGap);
         auto row = area.removeFromTop(ui::kInputHeight + 6);
