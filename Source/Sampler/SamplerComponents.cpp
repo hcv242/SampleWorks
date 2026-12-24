@@ -710,10 +710,12 @@ ZoomKeyboard::ZoomKeyboard(juce::MidiKeyboardState& state) : m_keys(state, juce:
     addAndMakeVisible(m_keys);
 }
 
-float ZoomKeyboard::keyRight(int key) const
+float ZoomKeyboard::keyLeft(int key) const
 {
-    const bool black = juce::MidiMessage::isMidiNoteBlack(key);
-    return keyLeft(key) + m_keys.getKeyWidth() * (black ? m_keys.getBlackNoteWidthProportion() : 1.0f);
+    const float x = (float) m_keys.getX();
+    if (key > 0 && juce::MidiMessage::isMidiNoteBlack(key - 1))
+        return x + m_keys.getKeyStartPosition(key - 1) + m_keys.getKeyWidth() * m_keys.getBlackNoteWidthProportion();
+    return x + m_keys.getKeyStartPosition(key);
 }
 
 void ZoomKeyboard::zoom(float factor, float anchorX)
@@ -801,12 +803,10 @@ float ZoneMap::keyRight(int key) const
 
 int ZoneMap::keyAt(float x) const
 {
-    // Black keys first (they sit over the white ones)
-    for (int pass = 0; pass < 2; ++pass)
-        for (int key = 0; key < 128; ++key)
-            if (juce::MidiMessage::isMidiNoteBlack(key) == (pass == 0) && x >= keyLeft(key) && x < keyRight(key))
-                return key;
-    return x < keyLeft(0) ? 0 : 127;
+    int key = 0;
+    while (key < 127 && x >= keyRight(key))
+        ++key;
+    return key;
 }
 
 int ZoneMap::velocityAt(float y) const

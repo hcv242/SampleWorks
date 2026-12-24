@@ -201,9 +201,10 @@ public:
 
     std::function<void()> onViewChanged;
 
-    /** Where a key is, in this component. */
-    float keyLeft(int key) const { return m_keys.getKeyStartPosition(key) + (float) m_keys.getX(); }
-    float keyRight(int key) const;
+    /** A key's span in this component, as seen between the black keys: a white
+        key stops where a black one covers it, so each key ends where the next starts. */
+    float keyLeft(int key) const;
+    float keyRight(int key) const { return key < 127 ? keyLeft(key + 1) : (float) m_keys.getRight(); }
 
     void zoom(float factor, float anchorX);
     void wheel(const juce::MouseWheelDetails& w, bool shiftDown, float anchorX);
