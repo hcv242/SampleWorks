@@ -260,7 +260,9 @@ SampleWorks also builds **Sampler**, a multisampler plugin (VST3). Everything is
   Length Lock, Cut (sample end to the loop end), Reset (the points as loaded), and Seam, the
   loop's end joined to its start, zoomed in, with the seam error in dB.
 - **Zones:** key and velocity ranges drawn over the keyboard (drag a zone or its edges);
-  root, tune, volume, pan, round robin. Drop audio files on a key to add them there.
+  root, tune, volume, pan, round robin. Pinch on a trackpad (or scroll up and down) over the
+  zones or the keyboard to zoom in on the keys under the pointer; swipe sideways (or
+  Shift-scroll) to move along them. Drop audio files on a key to add them there.
   Samples added to an empty program are spread over the keyboard by the note in their file
   name (`VOX-C1`, `Piano F#3`, `Pad_Db2`; C3 = 60), else by the root note in
   their metadata (WAV smpl, inst or ACID chunk, AIFF INST or Apple Loops chunk).

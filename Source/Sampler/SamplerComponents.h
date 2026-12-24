@@ -191,15 +191,52 @@ private:
 };
 
 //==============================================================================
+/** The keyboard under the zones, and the range of keys both of them show.
+    Pinch (or scroll up and down) to zoom at the pointer, swipe sideways (or
+    shift+wheel) to scroll; it starts with all 128 keys in view. */
+class ZoomKeyboard : public juce::Component
+{
+public:
+    explicit ZoomKeyboard(juce::MidiKeyboardState& state);
+
+    std::function<void()> onViewChanged;
+
+    /** Where a key is, in this component. */
+    float keyLeft(int key) const { return m_keys.getKeyStartPosition(key) + (float) m_keys.getX(); }
+    float keyRight(int key) const;
+
+    void zoom(float factor, float anchorX);
+    void wheel(const juce::MouseWheelDetails& w, bool shiftDown, float anchorX);
+
+    void resized() override { updateView(); }
+    void mouseWheelMove(const juce::MouseEvent& e, const juce::MouseWheelDetails& w) override { wheel(w, e.mods.isShiftDown(), e.position.x); }
+    void mouseMagnify(const juce::MouseEvent& e, float scaleFactor) override { zoom(scaleFactor, e.position.x); }
+
+private:
+    /** As wide as all its keys, moved behind this component's edges to scroll. */
+    struct Keys : juce::MidiKeyboardComponent
+    {
+        using juce::MidiKeyboardComponent::MidiKeyboardComponent;
+        // To the parent, not to JUCE's own scrolling
+        void mouseWheelMove(const juce::MouseEvent& e, const juce::MouseWheelDetails& w) override { juce::Component::mouseWheelMove(e, w); }
+    };
+    Keys m_keys;
+    float m_zoom = 1.0f;     // 1: all the keys
+    float m_start = 0.0f;    // pixels scrolled off the left
+
+    void updateView();
+};
+
 /** The zones over the keyboard: across, the keys; up, the velocities.
     Click a zone to select it; drag it to move, its edges to resize.
     Zones stacked on top of each other: click the selected one again (without
     dragging) to select the next one under the mouse; right-click for the
-    zone's commands, with the stacked zones listed to pick from. */
+    zone's commands, with the stacked zones listed to pick from.
+    Zooms and scrolls with the keyboard. */
 class ZoneMap : public juce::Component, public juce::FileDragAndDropTarget, public juce::SettableTooltipClient
 {
 public:
-    explicit ZoneMap(juce::MidiKeyboardComponent& keyboard);
+    explicit ZoneMap(ZoomKeyboard& keyboard);
 
     void setProgram(std::shared_ptr<const Program> program, int selected);
     std::function<void(int)> onSelect;
@@ -215,6 +252,8 @@ public:
     void mouseDown(const juce::MouseEvent&) override;
     void mouseDrag(const juce::MouseEvent&) override;
     void mouseUp(const juce::MouseEvent&) override;
+    void mouseWheelMove(const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
+    void mouseMagnify(const juce::MouseEvent&, float scaleFactor) override;
 
     bool isInterestedInFileDrag(const juce::StringArray& files) override;
     void fileDragEnter(const juce::StringArray&, int, int) override { m_dropHover = true; repaint(); }
@@ -227,7 +266,7 @@ public:
 
 private:
     enum class Edge { None, Body, Left, Right, Top, Bottom };
-    juce::MidiKeyboardComponent& m_keyboard;
+    ZoomKeyboard& m_keyboard;
     std::shared_ptr<const Program> m_program;
     int m_selected = -1;
     Edge m_edge = Edge::None;

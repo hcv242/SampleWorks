@@ -41,7 +41,7 @@ namespace
 
 SamplerEditor::SamplerEditor(SamplerProcessor& p)
     : juce::AudioProcessorEditor(p), m_processor(p),
-      m_keyboard(p.keyboardState, juce::MidiKeyboardComponent::horizontalKeyboard),
+      m_keyboard(p.keyboardState),
       m_zoneMap(m_keyboard),
       m_routing(p.getParameters(), id::routing, "Routing"),
       m_drivePosition(p.getParameters(), id::drivePosition, "Drive"),
@@ -276,10 +276,7 @@ SamplerEditor::SamplerEditor(SamplerProcessor& p)
                             "(found in the file for Serum, Vital, Bitwig and Surge wavetables)");
 
     // Keys
-    m_keyboard.setAvailableRange(0, 127);
-    m_keyboard.setScrollButtonsVisible(false);
-    m_keyboard.setOctaveForMiddleC(3);   // C3 = 60, as SampleWorks names notes
-    m_keyboard.setKeyPressBaseOctave(4);
+    m_keyboard.onViewChanged = [this] { m_zoneMap.repaint(); };
     addAndMakeVisible(m_keyboard);
     addAndMakeVisible(m_zoneMap);
     m_zoneMap.onSelect = [this](int index) { m_selectedZone = index; refresh(); };
@@ -872,14 +869,12 @@ void SamplerEditor::layout(juce::Rectangle<int> bounds)
     m_keysButton.setBounds(m_barArea.withLeft(colX(16) - 74).withRight(colX(16)).withSizeKeepingCentre(74, 24));
     m_meter.setBounds(m_barArea.withX(colX(13)).withRight(colX(16) - 86).reduced(0, 2));
 
-    // Keyzones: the zone map (key across, velocity up) over all 128 keys
+    // Keyzones: the zone map (key across, velocity up) over the keyboard
     if (keysShown)
     {
         auto k = m_keysArea.withTrimmedTop(header).reduced(8, 8);
         auto keys = k.removeFromBottom(60);
-        m_keyboard.setKeyWidth((float) keys.getWidth() / 75.0f);   // 75 white keys in 0..127
         m_keyboard.setBounds(keys);
-        m_keyboard.setLowestVisibleKey(0);
         k.removeFromBottom(4);
         m_zoneMap.setBounds(k);
     }

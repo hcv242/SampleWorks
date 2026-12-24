@@ -699,11 +699,62 @@ void WaveView::timerCallback()
 }
 
 //==============================================================================
+// ZoomKeyboard
+
+ZoomKeyboard::ZoomKeyboard(juce::MidiKeyboardState& state) : m_keys(state, juce::MidiKeyboardComponent::horizontalKeyboard)
+{
+    m_keys.setAvailableRange(0, 127);
+    m_keys.setScrollButtonsVisible(false);
+    m_keys.setOctaveForMiddleC(3);   // C3 = 60, as SampleWorks names notes
+    m_keys.setKeyPressBaseOctave(4);
+    addAndMakeVisible(m_keys);
+}
+
+float ZoomKeyboard::keyRight(int key) const
+{
+    const bool black = juce::MidiMessage::isMidiNoteBlack(key);
+    return keyLeft(key) + m_keys.getKeyWidth() * (black ? m_keys.getBlackNoteWidthProportion() : 1.0f);
+}
+
+void ZoomKeyboard::zoom(float factor, float anchorX)
+{
+    // The key under the pointer stays under it
+    const float zoomed = juce::jlimit(1.0f, 8.0f, m_zoom * factor);
+    m_start = (m_start + anchorX) * zoomed / m_zoom - anchorX;
+    m_zoom = zoomed;
+    updateView();
+}
+
+void ZoomKeyboard::wheel(const juce::MouseWheelDetails& w, bool shiftDown, float anchorX)
+{
+    const bool sideways = std::abs(w.deltaX) > std::abs(w.deltaY);
+    if (sideways || shiftDown)
+    {
+        m_start -= (sideways ? w.deltaX : w.deltaY) * 512.0f;   // JUCE's trackpad deltas are pixels / 512: the keys follow the fingers
+        updateView();
+    }
+    else
+        zoom(std::exp(w.deltaY * 2.0f), anchorX);
+}
+
+void ZoomKeyboard::updateView()
+{
+    if (getWidth() <= 0)
+        return;
+    const float total = (float) getWidth() * m_zoom;
+    m_start = juce::jlimit(0.0f, total - (float) getWidth(), m_start);
+    m_keys.setKeyWidth(total / 75.0f);   // 75 white keys in 0..127
+    m_keys.setBounds(-juce::roundToInt(m_start), 0, juce::roundToInt(total), getHeight());
+    if (onViewChanged)
+        onViewChanged();
+}
+
+//==============================================================================
 // ZoneMap
 
-ZoneMap::ZoneMap(juce::MidiKeyboardComponent& keyboard) : m_keyboard(keyboard)
+ZoneMap::ZoneMap(ZoomKeyboard& keyboard) : m_keyboard(keyboard)
 {
-    setTooltip("Click a zone to select it, drag to move, drag its edges to resize. Stacked zones: click again to reach the one under it. Right-click for zone commands.");
+    setTooltip("Click a zone to select it, drag to move, drag its edges to resize. Stacked zones: click again to reach the one under it. Right-click for zone commands. Pinch or scroll to zoom, swipe sideways to move along the keys.");
 }
 
 void ZoneMap::setProgram(std::shared_ptr<const Program> program, int selected)
@@ -740,14 +791,12 @@ void ZoneMap::select(int zone)
 
 float ZoneMap::keyLeft(int key) const
 {
-    return m_keyboard.getKeyStartPosition(key) + (float) (m_keyboard.getX() - getX());
+    return m_keyboard.keyLeft(key) + (float) (m_keyboard.getX() - getX());
 }
 
 float ZoneMap::keyRight(int key) const
 {
-    const bool black = juce::MidiMessage::isMidiNoteBlack(key);
-    const float width = m_keyboard.getKeyWidth() * (black ? m_keyboard.getBlackNoteWidthProportion() : 1.0f);
-    return keyLeft(key) + width;
+    return m_keyboard.keyRight(key) + (float) (m_keyboard.getX() - getX());
 }
 
 int ZoneMap::keyAt(float x) const
@@ -825,11 +874,12 @@ void ZoneMap::paint(juce::Graphics& g)
                     const float x = (keyLeft(z.root) + keyRight(z.root)) * 0.5f;
                     g.fillEllipse(x - 2.0f, r.getBottom() - 6.0f, 4.0f, 4.0f);
                 }
-                if (selected && r.getWidth() > 40.0f)
+                const auto label = r.getIntersection(bounds).reduced(4.0f, 2.0f);   // the part in view
+                if (selected && label.getWidth() > 32.0f)
                 {
                     g.setColour(silk);
                     g.setFont(SamplerLook::valueFont(10.0f));
-                    g.drawText(z.name, r.reduced(4.0f, 2.0f), juce::Justification::topLeft, true);
+                    g.drawText(z.name, label, juce::Justification::topLeft, true);
                 }
                 // Stacked zones: which of the zones under the last click this is
                 const auto at = std::find(m_stack.begin(), m_stack.end(), i);
@@ -838,7 +888,7 @@ void ZoneMap::paint(juce::Graphics& g)
                     g.setColour(amber);
                     g.setFont(SamplerLook::valueFont(10.0f));
                     g.drawText(juce::String((int) (at - m_stack.begin()) + 1) + "/" + juce::String((int) m_stack.size()),
-                               r.reduced(4.0f, 2.0f), juce::Justification::topRight, false);
+                               label, juce::Justification::topRight, false);
                 }
             }
     }
@@ -956,6 +1006,16 @@ void ZoneMap::mouseUp(const juce::MouseEvent& e)
     const auto at = std::find(m_stack.begin(), m_stack.end(), m_selected);
     if (m_stack.size() > 1 && at != m_stack.end())
         select(m_stack[(size_t) ((at - m_stack.begin() + 1) % (int) m_stack.size())]);
+}
+
+void ZoneMap::mouseWheelMove(const juce::MouseEvent& e, const juce::MouseWheelDetails& w)
+{
+    m_keyboard.wheel(w, e.mods.isShiftDown(), e.position.x + (float) (getX() - m_keyboard.getX()));
+}
+
+void ZoneMap::mouseMagnify(const juce::MouseEvent& e, float scaleFactor)
+{
+    m_keyboard.zoom(scaleFactor, e.position.x + (float) (getX() - m_keyboard.getX()));
 }
 
 bool ZoneMap::isInterestedInFileDrag(const juce::StringArray& files)

@@ -101,7 +101,7 @@ private:
     const SampleData* m_candidatesSample = nullptr;
 
     // Keys
-    juce::MidiKeyboardComponent m_keyboard;
+    ZoomKeyboard m_keyboard;
     ZoneMap m_zoneMap;
 
     // Filters
