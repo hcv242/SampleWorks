@@ -361,7 +361,7 @@ SamplerEditor::SamplerEditor(SamplerProcessor& p)
         auto& c = m_lfos[(size_t) l];
         c.view = std::make_unique<LfoView>(state, l, [this, l] { return m_processor.getEngine().lfoValues[(size_t) l].load(); });
         c.shape = std::make_unique<ParamChoice>(state, id::lfo(l, "Shape"), "Shape");
-        c.dest = std::make_unique<ParamChoice>(state, id::lfo(l, "Dest"), "Destination");
+        c.dest = std::make_unique<ParamChoice>(state, id::lfo(l, "Dest"), "Destination", modDestGroups());
         c.division = std::make_unique<ParamChoice>(state, id::lfo(l, "Division"), "Length");
         c.rate = std::make_unique<ParamKnob>(state, id::lfo(l, "Rate"), "Rate");
         c.phase = std::make_unique<ParamKnob>(state, id::lfo(l, "Phase"), "Phase");
@@ -379,7 +379,7 @@ SamplerEditor::SamplerEditor(SamplerProcessor& p)
     {
         auto& row = m_matrix[(size_t) m];
         row.source = std::make_unique<ParamChoice>(state, id::matrix(m, "Source"), juce::String());
-        row.dest = std::make_unique<ParamChoice>(state, id::matrix(m, "Dest"), juce::String());
+        row.dest = std::make_unique<ParamChoice>(state, id::matrix(m, "Dest"), juce::String(), modDestGroups());
         row.amount = std::make_unique<ParamField>(state, id::matrix(m, "Amount"), juce::String(m + 1));
         row.source->box().setTooltip("Slot " + juce::String(m + 1) + ": the source");
         row.dest->box().setTooltip("Slot " + juce::String(m + 1) + ": what it moves");

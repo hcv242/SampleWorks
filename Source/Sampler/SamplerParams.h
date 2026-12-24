@@ -22,6 +22,7 @@
 #include <array>
 #include <atomic>
 #include <memory>
+#include <vector>
 
 namespace sampler
 {
@@ -136,20 +137,45 @@ inline const std::array<SyncDivision, 19>& syncDivisions()
     return d;
 }
 
-enum class ModDest { Off, Pitch, Position, Cutoff1, Cutoff2, CutoffBoth, Resonance1, Resonance2, Drive, Volume, Pan, FmAmount,
-                     EnvDepth1, EnvDepth2, Shape1, Shape2, KeyTrack1, KeyTrack2,
-                     AmpAttack, AmpDecay, AmpSustain, AmpRelease, FilterAttack, FilterDecay, FilterSustain, FilterRelease, PitchAttack, PitchDecay, PitchSustain, PitchRelease, PositionAttack, PositionDecay, PositionSustain, PositionRelease, Count };
+/** What the LFOs and the matrix can move, in menu order (modDestGroups). Filter 2's
+    follow Filter 1's in the same order, and every envelope has its four stages. */
+enum class ModDest
+{
+    Off, Pitch, Position, FmAmount, Volume, Pan,
+    CutoffBoth, Drive,
+    Cutoff1, Resonance1, KeyTrack1, EnvDepth1, Shape1,
+    Cutoff2, Resonance2, KeyTrack2, EnvDepth2, Shape2,
+    AmpAttack, AmpDecay, AmpSustain, AmpRelease,
+    FilterAttack, FilterDecay, FilterSustain, FilterRelease,
+    PitchAttack, PitchDecay, PitchSustain, PitchRelease,
+    PositionAttack, PositionDecay, PositionSustain, PositionRelease,
+    Count
+};
+/** From a destination of Filter 1 to the same one of Filter 2. */
+constexpr int kFilterDestStride = (int) ModDest::Cutoff2 - (int) ModDest::Cutoff1;
+
+/** Consecutive choices shown under one name: a submenu, or the menu itself when unnamed. */
+struct ChoiceGroup { juce::String name; juce::StringArray choices; };
+
+/** The destinations by the panel's sections, in ModDest's order. */
+inline std::vector<ChoiceGroup> modDestGroups()
+{
+    std::vector<ChoiceGroup> groups { { {}, { "Off", "Pitch", "Position", "FM Amount", "Volume", "Pan" } },
+                                      { "Both Filters", { "Both Cutoffs", "Both Drives" } } };
+    for (const juce::String filter : { "Filter 1", "Filter 2" })   // Shape: the filter type's own (vowel, phaser stages, flanger mix, bell / shelf gain)
+        groups.push_back({ filter, { filter + " Cutoff", filter + " Resonance", filter + " Key Track", filter + " Env Depth", filter + " Shape" } });
+    for (const juce::String env : { "Amp Env", "Filter Env", "Pitch Env", "Position Env" })
+        groups.push_back({ env, { env + " Attack", env + " Decay", env + " Sustain", env + " Release" } });
+    return groups;
+}
+
 inline juce::StringArray modDestNames()
 {
-    return { "Off", "Pitch", "Position", "Filter 1 Cutoff", "Filter 2 Cutoff", "Both Cutoffs",
-             "Filter 1 Resonance", "Filter 2 Resonance", "Drive", "Volume", "Pan", "FM Amount",
-             "Filter 1 Env Depth", "Filter 2 Env Depth",
-             "Filter 1 Shape", "Filter 2 Shape",   // what the filter type's Shape knob is: vowel, phaser stages, flanger mix, bell / shelf gain
-             "Filter 1 Key Track", "Filter 2 Key Track",
-             "Amp Env Attack", "Amp Env Decay", "Amp Env Sustain", "Amp Env Release",
-             "Filter Env Attack", "Filter Env Decay", "Filter Env Sustain", "Filter Env Release",
-             "Pitch Env Attack", "Pitch Env Decay", "Pitch Env Sustain", "Pitch Env Release",
-             "Position Env Attack", "Position Env Decay", "Position Env Sustain", "Position Env Release" };
+    juce::StringArray names;
+    for (const auto& group : modDestGroups())
+        names.addArray(group.choices);
+    jassert(names.size() == (int) ModDest::Count);
+    return names;
 }
 
 /** The modulation matrix's sources. Envelopes, velocity, mod wheel and

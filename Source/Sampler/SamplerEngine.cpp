@@ -1241,15 +1241,16 @@ void SamplerEngine::renderVoices(juce::AudioBuffer<float>& buffer, int start, in
             if (shown)
             {
                 auto* k = &m_knobs[(size_t) (f == 0 ? ModKnob::Filter1 : ModKnob::Filter2)];
-                const bool depthRouted = isRouted(ModDest::EnvDepth1, f), keyTrackRouted = isRouted(ModDest::KeyTrack1, f);
-                if (isRouted(ModDest::Cutoff1, f) || isRouted(ModDest::CutoffBoth) || depthRouted || keyTrackRouted
+                const int ofFilter = f * kFilterDestStride;
+                const bool depthRouted = isRouted(ModDest::EnvDepth1, ofFilter), keyTrackRouted = isRouted(ModDest::KeyTrack1, ofFilter);
+                if (isRouted(ModDest::Cutoff1, ofFilter) || isRouted(ModDest::CutoffBoth) || depthRouted || keyTrackRouted
                     || fp.envAmount != 0.0f || fp.keyTrack != 0.0f)
                     k[0] = cutoff;
-                if (isRouted(ModDest::Resonance1, f)) k[1] = fp.resonance + mods.resonance[f];
-                if (isRouted(ModDest::Drive))         k[2] = fp.drive + mods.drive;
-                if (keyTrackRouted)                   k[3] = keyTrack;
-                if (depthRouted)                      k[4] = fp.envAmount + mods.envDepth[f];
-                if (isRouted(ModDest::Shape1, f))     k[5] = fp.shape + mods.shape[f];
+                if (isRouted(ModDest::Resonance1, ofFilter)) k[1] = fp.resonance + mods.resonance[f];
+                if (isRouted(ModDest::Drive))                k[2] = fp.drive + mods.drive;
+                if (keyTrackRouted)                          k[3] = keyTrack;
+                if (depthRouted)                             k[4] = fp.envAmount + mods.envDepth[f];
+                if (isRouted(ModDest::Shape1, ofFilter))     k[5] = fp.shape + mods.shape[f];
             }
             v.filters[(size_t) f].setup(fp.kind, cutoff,
                                         fp.resonance + mods.resonance[f], juce::jlimit(0.0f, 1.0f, fp.shape + mods.shape[f]),
