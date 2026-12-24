@@ -339,7 +339,13 @@ public:
            #elif JUCE_WINDOWS || JUCE_LINUX
             // Start maximised the system's way, which keeps the title bar and its
             // buttons on screen (bounds of the whole work area put the window's
-            // client area there and pushed the title bar above the screen)
+            // client area there and pushed the title bar above the screen).
+            // The un-maximised size is fitted to the screen first: on a small or
+            // scaled screen (1920x1080 at 150% is 1280x720) the default size is
+            // taller than the screen, and restoring the window hid the title bar
+            // and its close button above the top edge.
+            fitWindowInsideScreen();
+            setResizeLimits(480, 320, 32768, 32768); // also keeps the title bar on screen
             setFullScreen(true);
            #endif
 
@@ -360,6 +366,27 @@ public:
         }
 
     private:
+       #if JUCE_WINDOWS || JUCE_LINUX
+        /** Shrinks and centres the window so that it fits the main screen's usable
+            area together with its native title bar and borders. */
+        void fitWindowInsideScreen()
+        {
+            const auto* display = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay();
+            if (display == nullptr)
+                return;
+
+            // Window bounds don't include the native frame, so leave room for it
+            juce::BorderSize<int> frame(32, 8, 8, 8);
+            if (auto* peer = getPeer())
+                if (const auto size = peer->getFrameSizeIfPresent(); size && size->getTop() > 0)
+                    frame = *size;
+
+            const auto area = frame.subtractedFrom(display->userArea);
+            setBounds(area.withSizeKeepingCentre(juce::jmin(getWidth(), area.getWidth()),
+                                                 juce::jmin(getHeight(), area.getHeight())));
+        }
+       #endif
+
         std::unique_ptr<juce::TooltipWindow> m_tooltipWindow;
 
         JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(MainWindow)
