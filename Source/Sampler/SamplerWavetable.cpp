@@ -22,7 +22,7 @@ namespace sampler
 std::shared_ptr<const Wavetable> Wavetable::build(const juce::AudioBuffer<float>& audio, int frameSize, const void* source)
 {
     const int length = audio.getNumSamples();
-    if (frameSize < 16 || length < frameSize || audio.getNumChannels() == 0)
+    if (frameSize < kMinFrameSize || length < frameSize || audio.getNumChannels() == 0)
         return nullptr;
     auto table = std::make_shared<Wavetable>();
     table->frameSize = frameSize;

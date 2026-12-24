@@ -58,6 +58,7 @@ struct EngineParams
     float position = 0.0f;          // 0..1: wavetable zones across the frames; sample zones the start, or the scan point
     bool positionScan = false;      // sample zones: Position scans the sample with grains (else sets where notes start)
     float grainSize = 0.08f;        // seconds
+    float startPhase = 0.0f;        // degrees, wavetable zones: 0 runs free, above 0 where each note starts in the cycle
     bool mpe = true;                // always on: channels 2-16 bend their own notes (no UI or parameter)
     bool legato = false;            // one note at a time, joined: no new attack while a key is held
     int unisonVoices = 1;
@@ -158,6 +159,7 @@ private:
     std::vector<std::unique_ptr<Voice>> m_voices;
     std::shared_ptr<const Bank> m_bank;
     double m_sampleRate = 44100.0;
+    juce::int64 m_clock = 0;                    // samples rendered so far: what free-running oscillators run on
     juce::uint64 m_noteCounter = 0;
     juce::uint64 m_stackCounter = 0;            // each note's unison stack (a note and a zone) has its own id
     int m_unisonVoices = 1;                     // the voice count the stacks were last built for

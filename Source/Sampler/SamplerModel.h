@@ -82,6 +82,8 @@ struct Zone
     // ...and the wavetable's band-limited frames (wavetableFrame > 0)
     std::shared_ptr<const Wavetable> wavetable;
     bool isWavetable() const { return wavetable != nullptr; }
+    /** A wavetable of one frame: a plain oscillator. */
+    bool isSingleCycle() const { return isWavetable() && wavetable->numFrames == 1; }
 
     int numFrames() const { return sample ? sample->audio.getNumSamples() : 0; }
     bool hasLoop() const { return loop.loopOn && loop.loopEnd > loop.loopStart; }
@@ -126,6 +128,13 @@ juce::Result loadProgram(const juce::File& file, Program& program,
     their metadata). In an empty program they are spread over the keyboard;
     in one with zones each gets its root key only. */
 juce::Result addAudioFiles(const juce::Array<juce::File>& files, Program& program);
+
+/** Whether an audio file's sample is a single-cycle wave: as short as one, not
+    dying away as a hit does, and with no loop but over the whole of it. */
+bool looksLikeSingleCycle(const SampleData& sample, const LoopEdit::State& loop);
+/** Makes an instrument's zone an oscillator when its sample is one cycle, looped
+    whole, at its root's pitch (its tuning kept). */
+void detectSingleCycle(Zone& zone);
 
 /** Finds the tempo of the zones' samples that have none from their file or
     name, by listening to them (phrases and loops). */

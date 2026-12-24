@@ -154,6 +154,37 @@ namespace
     }
 }
 
+namespace
+{
+    bool isCycleLength(int length) { return length >= Wavetable::kMinFrameSize && length <= Wavetable::kMaxFrameSize; }
+    bool loopsWhole(const LoopEdit::State& loop, int length) { return loop.loopOn && loop.loopStart <= 1 && loop.loopEnd >= length - 1; }
+}
+
+bool looksLikeSingleCycle(const SampleData& sample, const LoopEdit::State& loop)
+{
+    const int length = sample.audio.getNumSamples();
+    if (! isCycleLength(length) || (loop.loopOn && ! loopsWhole(loop, length)))
+        return false;
+    const int tail = length / 8;
+    const float peak = sample.audio.getMagnitude(0, length);
+    return peak > 0.0f && sample.audio.getMagnitude(length - tail, tail) > 0.02f * peak;
+}
+
+void detectSingleCycle(Zone& zone)
+{
+    const int length = zone.numFrames();
+    if (! isCycleLength(length) || ! loopsWhole(zone.loop, length) || zone.loopMode != LoopMode::Forward)
+        return;
+    // How far the cycle is from the root's pitch: beyond half a semitone, the loop
+    // holds several cycles, or the zone transposes it
+    const double rootFrequency = 440.0 * std::pow(2.0, (zone.root - 69) / 12.0);
+    const double cents = 1200.0 * std::log2(zone.sample->sampleRate / length / rootFrequency) + zone.tuneCents;
+    if (std::abs(cents) > 50.0)
+        return;
+    zone.wavetableFrame = length;
+    zone.tuneCents = juce::roundToInt(cents);   // (a wavetable's root is exactly in tune)
+}
+
 void detectTempos(Program& program)
 {
     // Zones whose sample states no tempo (nor its name): listened to, once a sample
@@ -257,6 +288,7 @@ juce::Result loadProgram(const juce::File& file, Program& program, const std::fu
     const auto nameTempo = (float) sampleworks::tempoFromFileName(file.getFileNameWithoutExtension());
     for (auto& z : program.zones)
     {
+        detectSingleCycle(z);
         z.prepare();
         if (z.bpm <= 0.0f)
             z.bpm = nameTempo;
@@ -294,6 +326,14 @@ juce::Result addAudioFiles(const juce::Array<juce::File>& files, Program& progra
         z.wavetableFrame = wavetableFrameSizeOf(file);
         if (z.wavetableFrame > 0)
             z.loop.loopOn = false;
+        else if (looksLikeSingleCycle(*data, z.loop))
+        {
+            // One cycle: an oscillator, in tune as it is (looped, for when Wavetable is switched off)
+            const int length = data->audio.getNumSamples();
+            z.wavetableFrame = length;
+            z.tuneCents = 0;
+            z.loop = LoopEdit::makeInitial(length, true, 0, length, false, 0, 0);
+        }
         else if (tempo.isValid())
             z.bpm = (float) tempo.bpm;
         added.push_back(std::move(z));
