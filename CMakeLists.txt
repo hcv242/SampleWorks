@@ -273,6 +273,7 @@ target_sources(SampleWorks
         Source/Utils/UCSCategorySuggester.h
         Source/Utils/UndoActions/AudioUndoActions.h
         Source/Utils/UndoActions/LevelUndoActions.h
+        Source/Utils/UndoActions/MixUndoActions.h
         Source/Utils/UndoActions/RangeUndoActions.h
         Source/Utils/UndoActions/TransformUndoActions.h
         Source/Utils/UndoActions/FadeUndoActions.h
@@ -979,6 +980,7 @@ if(SAMPLEWORKS_BUILD_TESTS)
         Source/Utils/UCSCategorySuggester.h
         Source/Utils/UndoActions/AudioUndoActions.h
         Source/Utils/UndoActions/LevelUndoActions.h
+        Source/Utils/UndoActions/MixUndoActions.h
         Source/Utils/UndoActions/RangeUndoActions.h
         Source/Utils/UndoActions/TransformUndoActions.h
         Source/Utils/UndoActions/FadeUndoActions.h
@@ -1226,6 +1228,7 @@ if(SAMPLEWORKS_BUILD_TESTS)
             Tests/Integration/AsyncApplyLifetimeTests.cpp       # C1 UAF lifeline regression guard
             Tests/Unit/AudioGeneratorTests.cpp                  # Generate: tone/noise DSP
             Tests/Integration/GeneratePlacementTests.cpp        # Generate: insert/replace placement + undo
+            Tests/Integration/MergeAndSaveAllTests.cpp          # Edit > Merge, File > Save All
             Tests/Integration/InterFileClipboardTests.cpp       # Week 4 ✅ (Inter-file clipboard)
             Tests/Integration/PlaybackEditingIntegrationTests.cpp # Week 4 ✅ (Playback + Editing)
             Tests/Unit/Phase35FeaturesTests.cpp                 # Week 4 ✅ (Phase 3.5: Time Format, Auto-Save)

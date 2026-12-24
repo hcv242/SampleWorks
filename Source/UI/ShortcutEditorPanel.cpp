@@ -652,6 +652,7 @@ void ShortcutEditorPanel::loadCommandsFromManager()
     commandIDs.add(CommandIDs::fileOpen);
     commandIDs.add(CommandIDs::fileSave);
     commandIDs.add(CommandIDs::fileSaveAs);
+    commandIDs.add(CommandIDs::fileSaveAll);
     commandIDs.add(CommandIDs::fileClose);
     commandIDs.add(CommandIDs::fileProperties);
     commandIDs.add(CommandIDs::fileExit);
@@ -663,6 +664,7 @@ void ShortcutEditorPanel::loadCommandsFromManager()
     commandIDs.add(CommandIDs::editCut);
     commandIDs.add(CommandIDs::editCopy);
     commandIDs.add(CommandIDs::editPaste);
+    commandIDs.add(CommandIDs::editMerge);
     commandIDs.add(CommandIDs::editDelete);
     commandIDs.add(CommandIDs::editSelectAll);
     commandIDs.add(CommandIDs::editSilence);
@@ -838,6 +840,7 @@ juce::String ShortcutEditorPanel::getCommandName(juce::CommandID commandID)
         case CommandIDs::fileOpen: return "Open...";
         case CommandIDs::fileSave: return "Save";
         case CommandIDs::fileSaveAs: return "Save As...";
+        case CommandIDs::fileSaveAll: return "Save All";
         case CommandIDs::fileClose: return "Close";
         case CommandIDs::fileProperties: return "Properties";
         case CommandIDs::fileExit: return "Quit";
@@ -849,6 +852,7 @@ juce::String ShortcutEditorPanel::getCommandName(juce::CommandID commandID)
         case CommandIDs::editCut: return "Cut";
         case CommandIDs::editCopy: return "Copy";
         case CommandIDs::editPaste: return "Paste";
+        case CommandIDs::editMerge: return "Merge (mix clipboard at cursor)";
         case CommandIDs::editDelete: return "Delete";
         case CommandIDs::editSelectAll: return "Select All";
         case CommandIDs::editSilence: return "Insert Silence";

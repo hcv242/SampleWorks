@@ -55,11 +55,14 @@ in one folder, so removing that folder plus the app is a complete uninstall:
    change only that channel. Double-click it again to work on all channels. Operations that
    change the length of the file, such as Trim or Time Stretch, need all channels.
 4. Play with `Space`, stop with `Escape`.
-5. Save with `Cmd+S`. There are no project files: SampleWorks edits the file itself, and
+5. Save with `Cmd+S`, or every changed file at once with **File > Save All**. There are no project files: SampleWorks edits the file itself, and
    nothing is written to disk until you save.
 
 What it does, beyond basic cut and paste:
 
+- Merge (Edit menu): mixes the copied audio into the file from the cursor on, on top of what
+  is there, converting the sample rate if it differs. Levels are added as they are, so check
+  the peaks and use Normalize or Gain if the result goes over 0 dB
 - 20-band graphical EQ (bell, shelf, cut, notch, and bandpass filters, with a real-time
   curve)
 - Normalize (peak or RMS), gain adjustment, DC offset removal

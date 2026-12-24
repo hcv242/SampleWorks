@@ -35,6 +35,7 @@ namespace CommandIDs
         filePreferences = 0x1007,  // Cmd+, - Preferences/Settings dialog
         fileEditBWFMetadata = 0x1008,  // Edit BWF metadata dialog
         fileEditiXMLMetadata = 0x1009,  // Cmd+Alt+X - Edit iXML/SoundMiner metadata dialog
+        fileSaveAll     = 0x100A,  // Save every open file with unsaved changes
 
         // Edit Operations (0x2000 - 0x20FF)
         editUndo        = 0x2000,
@@ -48,6 +49,7 @@ namespace CommandIDs
         editTrim        = 0x2008,  // Cmd+T - Delete everything OUTSIDE selection
         editMarkSelectionStart = 0x2009,  // I - Set selection start (in-point) at cursor
         editMarkSelectionEnd   = 0x200A,  // O - Set selection end (out-point) at cursor
+        editMerge       = 0x200B,  // Mix the clipboard into the audio at the cursor
 
         // Playback Operations (0x3000 - 0x30FF)
         playbackPlay    = 0x3000,

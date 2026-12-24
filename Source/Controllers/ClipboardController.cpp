@@ -19,6 +19,8 @@
 #include "../Utils/AudioClipboard.h"
 #include "../Utils/UndoableEdits.h"
 #include "../Utils/UndoActions/AudioUndoActions.h"
+#include "../Utils/UndoActions/MixUndoActions.h"
+#include "../Audio/AudioFileManager.h"
 #include "../UI/ErrorDialog.h"
 
 ClipboardController::ClipboardController(DocumentManager& /*docManager*/)
@@ -478,6 +480,87 @@ void ClipboardController::pasteAtCursor(Document* doc)
         ErrorDialog::show("Paste",
             "Could not paste the clipboard audio. No changes were made -- the "
             "original audio is intact. Use Undo if anything looks wrong.\n\n"
+            "Details: " + juce::String(e.what()));
+    }
+}
+
+void ClipboardController::mergeAtCursor(Document* doc)
+{
+    if (!doc || !doc->getBufferManager().hasAudioData())
+        return;
+
+    if (!AudioClipboard::getInstance().hasAudio())
+    {
+        juce::AlertWindow::showMessageBoxAsync(
+            juce::AlertWindow::InfoIcon,
+            "Merge",
+            "The clipboard is empty. Copy or cut a selection first.",
+            "OK");
+        return;
+    }
+
+    try
+    {
+        auto& buffers = doc->getBufferManager();
+        auto& waveform = doc->getWaveformDisplay();
+
+        double position = waveform.hasEditCursor() ? waveform.getEditCursorPosition()
+                                                   : waveform.getPlaybackPosition();
+        if (waveform.hasSelection() && validateSelection(doc))
+            position = waveform.getSelectionStart();
+        const int64_t startSample = juce::jlimit<int64_t>(0, buffers.getNumSamples(),
+                                                          buffers.timeToSample(position));
+
+        // Mixed audio has to line up in time, so convert the rate if it differs.
+        const auto clip = AudioFileManager::resampleBuffer(AudioClipboard::getInstance().getAudio(),
+                                                           AudioClipboard::getInstance().getSampleRate(),
+                                                           buffers.getSampleRate());
+        if (clip.getNumSamples() <= 0)
+            return;
+
+        if (startSample + clip.getNumSamples() > std::numeric_limits<int>::max())
+        {
+            ErrorDialog::show("Merge", "The merged file would be too long.");
+            return;
+        }
+
+        // The channels to mix into: the focused ones, or all of them.
+        const int focusedChannels = waveform.getFocusedChannels();
+        juce::Array<int> targets;
+        for (int ch = 0; ch < buffers.getNumChannels(); ++ch)
+            if (focusedChannels == -1 || (focusedChannels & (1 << ch)) != 0)
+                targets.add(ch);
+
+        juce::AudioBuffer<float> conformed;
+        if (!conformChannels(clip, targets.size(), conformed))
+        {
+            ErrorDialog::show(
+                "Merge Channel Mismatch",
+                "The clipboard has " + juce::String(clip.getNumChannels()) + " channels but "
+                    + juce::String(targets.size()) + " would be merged into.\n\n"
+                      "Merging needs matching channel counts, or mono on one side. Convert the "
+                      "channel layout first (Process menu) and try again.");
+            return;
+        }
+
+        juce::AudioBuffer<float> audioToMix(buffers.getNumChannels(), conformed.getNumSamples());
+        audioToMix.clear();
+        for (int i = 0; i < targets.size(); ++i)
+            audioToMix.copyFrom(targets[i], 0, conformed, i, 0, conformed.getNumSamples());
+
+        doc->getUndoManager().beginNewTransaction("Merge");
+        doc->getUndoManager().perform(new MixAction(
+            buffers, doc->getAudioEngine(), waveform, startSample, audioToMix,
+            &doc->getRegionManager(), &doc->getRegionDisplay(), &doc->getMarkerDisplay()));
+
+        doc->setModified(true);
+        waveform.clearSelection();
+    }
+    catch (const std::exception& e)
+    {
+        juce::Logger::writeToLog("ClipboardController::mergeAtCursor - " + juce::String(e.what()));
+        ErrorDialog::show("Merge",
+            "Could not merge the clipboard audio. No changes were made.\n\n"
             "Details: " + juce::String(e.what()));
     }
 }

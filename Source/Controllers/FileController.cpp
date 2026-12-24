@@ -512,6 +512,64 @@ bool FileController::saveAllModifiedDocuments()
 }
 
 //==============================================================================
+bool FileController::saveAllFiles()
+{
+    juce::Array<Document*> needSaveAs;
+    juce::StringArray failed;
+
+    for (int i = 0; i < m_documentManager.getNumDocuments(); ++i)
+    {
+        auto* doc = m_documentManager.getDocument(i);
+        if (!doc || !doc->isModified() || !doc->getAudioEngine().isFileLoaded())
+            continue;
+
+        switch (resolveSaveRoute(*doc))
+        {
+            case SaveRoute::InPlace:
+                if (!writeInPlace(doc))
+                    failed.add(doc->getFile().getFileName());
+                break;
+
+            case SaveRoute::NoWriteAccess:
+                failed.add(doc->getFile().getFileName() + " (no write permission)");
+                break;
+
+            case SaveRoute::NeedsSaveAs:
+                needSaveAs.add(doc);
+                break;
+        }
+    }
+
+    bool allSaved = failed.isEmpty();
+
+    if (!needSaveAs.isEmpty())
+    {
+        auto* const shownBefore = m_documentManager.getCurrentDocument();
+        for (auto* doc : needSaveAs)
+        {
+            // Show the file the dialog is asking about.
+            m_documentManager.setCurrentDocument(doc);
+            if (!saveDocumentAs(doc))
+            {
+                allSaved = false;
+                break;
+            }
+        }
+        m_documentManager.setCurrentDocument(shownBefore);
+    }
+
+    requestUIRefresh();
+
+    if (!failed.isEmpty())
+        ErrorDialog::show("Save All",
+                          "Could not save:\n\n" + failed.joinIntoString("\n")
+                              + "\n\nUse 'Save As' to save to a different location.",
+                          ErrorDialog::Severity::Error);
+
+    return allSaved;
+}
+
+//==============================================================================
 void FileController::closeFile(Document* doc, juce::Component* /*parent*/,
                                std::function<void()> onClosed)
 {

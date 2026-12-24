@@ -41,6 +41,7 @@ juce::PopupMenu MenuBuilder::getMenuForIndex(int menuIndex,
         menu.addCommandItem(context.commandManager, CommandIDs::fileOpen);
         menu.addCommandItem(context.commandManager, CommandIDs::fileSave);
         menu.addCommandItem(context.commandManager, CommandIDs::fileSaveAs);
+        menu.addCommandItem(context.commandManager, CommandIDs::fileSaveAll);
         menu.addCommandItem(context.commandManager, CommandIDs::toolsSaveInstrument);
         menu.addCommandItem(context.commandManager, CommandIDs::fileClose);
         menu.addCommandItem(context.commandManager, CommandIDs::tabCloseAll);
@@ -91,6 +92,7 @@ juce::PopupMenu MenuBuilder::getMenuForIndex(int menuIndex,
         menu.addCommandItem(context.commandManager, CommandIDs::editCut);
         menu.addCommandItem(context.commandManager, CommandIDs::editCopy);
         menu.addCommandItem(context.commandManager, CommandIDs::editPaste);
+        menu.addCommandItem(context.commandManager, CommandIDs::editMerge);
         menu.addCommandItem(context.commandManager, CommandIDs::editDelete);
 
         // --- Audio Editing ---

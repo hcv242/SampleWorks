@@ -757,6 +757,12 @@ public:
         repaint();
     }
 
+    void mergeAtCursor()
+    {
+        m_clipboardController.mergeAtCursor(getCurrentDocument());
+        repaint();
+    }
+
     void deleteSelection()
     {
         m_clipboardController.deleteSelection(getCurrentDocument());

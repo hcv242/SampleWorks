@@ -65,6 +65,19 @@ void CommandHandler::getCommandInfo(juce::CommandID commandID,
                 result.setActive(doc && doc->getAudioEngine().isFileLoaded());
                 break;
 
+            case CommandIDs::fileSaveAll:
+            {
+                result.setInfo("Save All", "Save every open file that has unsaved changes", "File", 0);
+                if (keyPress.isValid())
+                    result.addDefaultKeypress(keyPress.getKeyCode(), keyPress.getModifiers());
+                bool anyModified = false;
+                for (int i = 0; i < context.documentManager->getNumDocuments(); ++i)
+                    if (const auto* open = context.documentManager->getDocument(i))
+                        anyModified = anyModified || (open->isModified() && open->getAudioEngine().isFileLoaded());
+                result.setActive(anyModified);
+                break;
+            }
+
             case CommandIDs::fileClose:
                 result.setInfo("Close", "Close the current file", "File", 0);
                 // No keyboard shortcut - Cmd+W handled by tabClose for consistency
@@ -235,6 +248,13 @@ void CommandHandler::getCommandInfo(juce::CommandID commandID,
 
             case CommandIDs::editPaste:
                 result.setInfo("Paste", "Paste from clipboard", "Edit", 0);
+                if (keyPress.isValid())
+                    result.addDefaultKeypress(keyPress.getKeyCode(), keyPress.getModifiers());
+                result.setActive(doc && doc->getAudioEngine().isFileLoaded() && AudioClipboard::getInstance().hasAudio());
+                break;
+
+            case CommandIDs::editMerge:
+                result.setInfo("Merge", "Mix the copied audio into the file at the cursor", "Edit", 0);
                 if (keyPress.isValid())
                     result.addDefaultKeypress(keyPress.getKeyCode(), keyPress.getModifiers());
                 result.setActive(doc && doc->getAudioEngine().isFileLoaded() && AudioClipboard::getInstance().hasAudio());
@@ -1134,6 +1154,7 @@ bool CommandHandler::isEditingCommand(juce::CommandID commandID)
         CommandIDs::editRedo,
         CommandIDs::editCut,
         CommandIDs::editPaste,
+        CommandIDs::editMerge,
         CommandIDs::editDelete,
         CommandIDs::editSilence,
         CommandIDs::editTrim,
