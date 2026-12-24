@@ -634,7 +634,11 @@ void SamplerEditor::applyAccents()
             SamplerLook::setAccent(*comp, loop);
     SamplerLook::setAccent(m_seam, loop);
     SamplerLook::setAccent(m_zoneMap, amber);
-    SamplerLook::setAccent(m_keysButton, amber);
+    // Large fills: in Print, the darker orange of the envelope's line (its name in cream, to stay readable)
+    const bool print = palette::theme == palette::Theme::Print;
+    SamplerLook::setAccent(m_keysButton, print ? envelope.darker(0.2f) : amber);
+    m_keysButton.getProperties().set("lightText", print);
+    SamplerLook::setAccent(m_legato, print ? envelope.darker(0.2f) : amber);
     // The zone box's tabs: a deep blue when selected, its name white
     for (auto* b : { &m_zoneButton, &m_matrixButton })
     {
