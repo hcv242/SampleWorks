@@ -141,6 +141,7 @@ namespace
         d.loopStart = s.loopStart;
         d.loopEnd = s.loopEnd;
         d.loopType = s.loopType;
+        d.loopCrossfade = s.loopCrossfade;
         return d;
     }
 
@@ -153,6 +154,7 @@ namespace
         z.tuneCents = -s.fineTuneCents;
         z.loop = LoopEdit::makeInitial(data->audio.getNumSamples(), s.loopStart >= 0 && s.loopEnd > s.loopStart,
                                        s.loopStart, s.loopEnd + 1, false, 0, 0);
+        z.loop.crossfade = s.loopCrossfade;
         z.loopMode = s.loopType == 1 ? LoopMode::PingPong : LoopMode::Forward;
         z.bpm = (float) sampleworks::tempoFromFileName(s.name);
         return z;

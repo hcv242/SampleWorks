@@ -648,6 +648,7 @@ target_sources(SampleWorks PRIVATE
     Source/Utils/InstrumentReadersMore.h
     Source/Utils/InstrumentReadersBinary.cpp
     Source/Utils/InstrumentReadersRoland.cpp
+    Source/Utils/InstrumentReadersKontakt.cpp
     Source/Instrument/InstrumentModel.cpp
     Source/Instrument/InstrumentModel.h
     Source/Instrument/InstrumentWriters.cpp
@@ -1147,6 +1148,7 @@ if(SAMPLEWORKS_BUILD_TESTS)
         Source/Utils/InstrumentReadersMore.h
         Source/Utils/InstrumentReadersBinary.cpp
         Source/Utils/InstrumentReadersRoland.cpp
+        Source/Utils/InstrumentReadersKontakt.cpp
         Source/Instrument/InstrumentModel.cpp
         Source/Instrument/InstrumentModel.h
         Source/Instrument/InstrumentWriters.cpp
@@ -1227,6 +1229,7 @@ if(SAMPLEWORKS_BUILD_TESTS)
             Tests/Unit/LoopFinderTests.cpp                      # Auto-find loop points
             Tests/Unit/LoopEditModelTests.cpp                   # Loop Editor rules, audition, seam
             Tests/Unit/InstrumentReadersTests.cpp               # GIG/DLS/SF2/SFZ/Akai sample extraction
+            Tests/Unit/KontaktTests.cpp                         # Kontakt 1 and 2 import (generated files)
             Tests/Unit/SrJv80Tests.cpp                          # SR-JV80 wave ROM import (synthetic ROM)
             Tests/Unit/NoteNamesTests.cpp                       # The note in a sample file name
             Tests/Unit/BWFMetadataTests.cpp                     # Phase 4 ✅ (BWF Metadata System)

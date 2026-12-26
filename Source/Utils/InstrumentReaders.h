@@ -56,6 +56,7 @@ struct ExtractedSample
     int loopStart = -1;         // first sample of the loop, -1 = no loop
     int loopEnd = -1;           // last sample of the loop (inclusive)
     int loopType = 0;           // 0 forward, 1 alternating, 2 backward
+    int loopCrossfade = 0;      // samples before the loop's end faded into those before its start
 };
 
 /** Receives each sample; return false to stop (cancel). */
@@ -68,8 +69,8 @@ using ProgressCallback = std::function<void(double)>;
     Ableton Sampler/Simpler presets (adv, adg), Bitwig multisample, Akai
     S5000/S6000/Z4/Z8/MPC4000 programs and multis (akp, akm), E-mu
     Emulator IV (e4b), Emulator III/IIIX/ESI (e3b, e3x, esi), Emulator X
-    (exb, ebl), and disk images (iso, img, hda) of Akai S1000/S3000 or of the
-    E-mu samplers. */
+    (exb, ebl), Kontakt 1 and 2 (nki, nkm), and disk images (iso, img, hda) of
+    Akai S1000/S3000 or of the E-mu samplers. */
 juce::StringArray supportedExtensions();
 
 /** Reads every sample of `file` and passes it to `sink`. The result says
@@ -124,6 +125,10 @@ juce::Result readPolyend(const juce::File& file, const SampleSink& sink, const P
 juce::Result readSp404(const juce::File& file, const SampleSink& sink, const ProgressCallback& progress);
 juce::Result readMc707(const juce::File& file, const SampleSink& sink, const ProgressCallback& progress);
 juce::Result readZenCore(const juce::File& file, const SampleSink& sink, const ProgressCallback& progress);
+
+// Reader of InstrumentReadersKontakt.cpp (a port of ConvertWithMoss as above)
+/** Kontakt 1 and 2 instruments (.nki, monoliths too) and multis (.nkm). */
+juce::Result readKontakt(const juce::File& file, const SampleSink& sink, const ProgressCallback& progress);
 
 // Reader of InstrumentReadersRoland.cpp
 /** Roland SR-JV80 expansion board wave ROM dumps (.bin, .rom; scrambled or

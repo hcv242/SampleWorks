@@ -21,6 +21,7 @@
 
 #include "InstrumentReadersMore.h"
 #include <map>
+#include <utility>
 
 namespace sampleworks::instruments
 {
@@ -82,13 +83,15 @@ juce::Result emitRegions(std::vector<Region>& regions, const SampleSink& sink, c
     if (regions.empty())
         return juce::Result::fail("The " + formatName + " file has no zones with samples.");
 
-    // Regions by the part of the sample they play
+    // Regions by the part of the sample they play, and how
     std::vector<std::vector<Region*>> parts;
     std::map<juce::String, size_t> index;
     for (auto& r : regions)
     {
         const auto source = r.data != nullptr || r.audio != nullptr ? r.dataKey : r.file.getFullPathName();
-        const auto key = source + "|" + juce::String(r.start) + "|" + juce::String(r.end);
+        const auto key = source + "|" + juce::String(r.start) + "|" + juce::String(r.end) + "|" + juce::String(r.cutFromEnd)
+                         + "|" + juce::String(r.loopStart) + "|" + juce::String(r.loopEnd) + "|" + juce::String(r.loopType)
+                         + "|" + juce::String(r.loopCrossfade) + "|" + juce::String((int) r.loopFromFile) + juce::String((int) r.reverse);
         auto [it, isNew] = index.insert({ key, parts.size() });
         if (isNew)
             parts.push_back({});
@@ -131,7 +134,8 @@ juce::Result emitRegions(std::vector<Region>& regions, const SampleSink& sink, c
         s.rootNote = cached.rootNote;
         const auto total = (juce::int64) cached.audio.getNumSamples();
         const auto from = juce::jlimit((juce::int64) 0, juce::jmax((juce::int64) 0, total - 1), first.start);
-        const auto to = first.end > from ? juce::jmin(total, first.end) : total;   // exclusive
+        const auto to = first.end > from ? juce::jmin(total, first.end)            // exclusive
+                                         : juce::jmax(from + 1, total - first.cutFromEnd);
         if (from > 0 || to < total)
         {
             s.audio.setSize(cached.audio.getNumChannels(), (int) (to - from));
@@ -149,6 +153,7 @@ juce::Result emitRegions(std::vector<Region>& regions, const SampleSink& sink, c
             s.loopStart = (int) (first.loopStart - from);
             s.loopEnd = (int) (first.loopEnd - from);
             s.loopType = first.loopType;
+            s.loopCrossfade = first.loopCrossfade;
         }
         else if (first.loopFromFile && cached.loopStart >= 0)
         {
@@ -158,6 +163,13 @@ juce::Result emitRegions(std::vector<Region>& regions, const SampleSink& sink, c
         }
         if (s.loopStart < 0 || s.loopEnd <= s.loopStart || s.loopEnd >= s.audio.getNumSamples())
             s.loopStart = s.loopEnd = -1;
+        if (first.reverse)
+        {
+            const int length = s.audio.getNumSamples();
+            s.audio.reverse(0, length);
+            if (s.loopStart >= 0)
+                s.loopStart = length - 1 - std::exchange(s.loopEnd, length - 1 - s.loopStart);
+        }
 
         for (auto* r : parts[p])
         {

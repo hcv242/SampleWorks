@@ -93,6 +93,7 @@ target_sources(Sampler PRIVATE
     Source/Utils/InstrumentReadersMore.cpp
     Source/Utils/InstrumentReadersBinary.cpp
     Source/Utils/InstrumentReadersRoland.cpp
+    Source/Utils/InstrumentReadersKontakt.cpp
     Source/Utils/TempoInfo.cpp
     Source/Utils/Settings.cpp
     Source/Audio/LegacyAudioFormat.cpp
