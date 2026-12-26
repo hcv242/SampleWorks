@@ -44,6 +44,11 @@ void Zone::prepare()
         wavetable.reset();
     else if (wavetable == nullptr || wavetable->source != sample.get() || wavetable->frameSize != wavetableFrame)
         wavetable = Wavetable::build(sample->audio, wavetableFrame, sample.get());
+    // The formants, when they are to be kept: found once per sample
+    if (! formant || isWavetable() || sample == nullptr || numFrames() < 4)
+        formants.reset();
+    else if (formants == nullptr || formants->source != sample.get())
+        formants = FormantMap::build(sample->audio, sample->sampleRate, sample.get());
 
     crossfade.reset();
     if (sample != nullptr && loop.loopOn && loop.crossfade > 0)

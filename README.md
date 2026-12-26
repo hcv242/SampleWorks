@@ -285,10 +285,13 @@ SampleWorks also builds **Sampler**, a multisampler plugin (VST3). Everything is
   Samples added to an empty program are spread over the keyboard by the note in their file
   name (`VOX-C1`, `Piano F#3`, `Pad_Db2`; C3 = 60), else by the root note in
   their metadata (WAV smpl, inst or ACID chunk, AIFF INST or Apple Loops chunk).
-- **Time Stretch and Formants** (per zone, Signalsmith Stretch): a stretched zone plays at
-  the Speed knob (or at the host tempo, from the zone's tempo); Formants: Keep keeps the
-  formants when the note is transposed. A zone's tempo comes from the file (ACID, iXML,
+- **Time Stretch** (per zone, Signalsmith Stretch): a stretched zone plays at the Speed knob
+  (or at the host tempo, from the zone's tempo). A zone's tempo comes from the file (ACID, iXML,
   tags), else its name ("120bpm", "Loop_120_Am"), else by listening to the phrase.
+- **Formants** (per zone): Shift moves them with the pitch, as a tape would; Keep leaves them
+  where they are in the sample, so a voice keeps its character when it is transposed. The
+  sample's spectral envelope is measured when Keep is turned on, and a filter that follows it
+  corrects the note, with no latency and the attacks intact, with or without Time Stretch.
 - **Time Stretch section:** Per Zone (the zones set to Time Stretch) or All Zones; Speed
   (25 to 400 %) or Sync, which plays each zone at the host's tempo.
 - **Wavetables** (per zone): the sample played as single-cycle frames, at the note's pitch,

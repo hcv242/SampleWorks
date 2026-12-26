@@ -1156,6 +1156,7 @@ void SamplerEditor::showZoneMenu(int zoneIndex, const std::vector<int>& stacked,
                 to.tuneCents = from.tuneCents; to.volumeDb = from.volumeDb; to.pan = from.pan;
                 to.roundRobin = from.roundRobin; to.group = from.group; to.loopMode = from.loopMode;
                 to.stretch = from.stretch; to.formant = from.formant; to.bpm = from.bpm;
+                to.prepare();   // (the formants, if they are now kept)
             };
             auto shifted = [&ed, i, zoneIndex](int semis)
             {

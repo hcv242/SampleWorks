@@ -8,6 +8,7 @@
     Time stretch: the playhead starts at the sample's start and stays with
     what is heard, at any speed. Tuning and time stretch reach held notes.
     Wavetables and single cycles: the oscillator's start phase, free-running at 0.
+    Formants: kept when a vowel is transposed, and nothing else about it changed.
 
   ==============================================================================
 */
@@ -15,6 +16,7 @@
 #include <juce_core/juce_core.h>
 #include "Sampler/SamplerEngine.h"
 #include <cmath>
+#include <complex>
 
 class SamplerEngineTests : public juce::UnitTest
 {
@@ -38,6 +40,10 @@ public:
         testStretchWhileHeld();
         testStretchSwitchIsSmooth();
         testOtherProgramsLeaveNotes();
+        testFormantsKept();
+        testFormantsAtRoot();
+        testFormantsAttack();
+        testFormantsSwitchIsSmooth();
     }
 
 private:
@@ -536,6 +542,164 @@ private:
         p.zone.sample = other;
         p.publish();
         expectWithinAbsoluteError(p.frequency(), 440.0f, 3.0f);
+    }
+
+    //==============================================================================
+    // Formants
+
+    static constexpr int kVowelFrames = 96000;
+
+    /** A vowel: the harmonics of a pitch, louder around 700, 1100 and 2500 Hz. */
+    static std::shared_ptr<sampler::SampleData> vowel(double pitch)
+    {
+        auto data = std::make_shared<sampler::SampleData>();
+        data->sampleRate = kRate;
+        data->audio.setSize(1, kVowelFrames);
+        data->audio.clear();
+        auto* x = data->audio.getWritePointer(0);
+        for (int h = 1; h * pitch < 22000.0; ++h)
+        {
+            const double hz = h * pitch;
+            double level = 0.03;
+            for (double formant : { 700.0, 1100.0, 2500.0 })
+                level += 1.0 / (1.0 + juce::square((hz - formant) / 120.0));
+            level /= 1.0 + hz / 500.0;
+            for (int i = 0; i < kVowelFrames; ++i)
+                x[i] += (float) (level * std::cos(juce::MathConstants<double>::twoPi * std::fmod(hz * i / kRate, 1.0)));
+        }
+        data->audio.applyGain(0.5f / data->audio.getMagnitude(0, kVowelFrames));
+        return data;
+    }
+
+    /** Plays a sample at its root plus some semitones, for a number of output samples. */
+    static std::vector<float> play(std::shared_ptr<sampler::SampleData> data, int semitones, bool keep, bool stretch, int length)
+    {
+        sampler::Zone zone;
+        zone.sample = data;
+        zone.formant = keep;
+        zone.stretch = stretch;
+        zone.prepare();
+        auto program = std::make_shared<sampler::Program>();
+        program->zones.push_back(zone);
+        auto bank = std::make_shared<sampler::Bank>();
+        bank->programs[0] = program;
+        sampler::SamplerEngine engine;
+        engine.prepare(kRate, length);
+        engine.setBank(bank);
+        juce::AudioBuffer<float> buffer(2, length);
+        buffer.clear();
+        juce::MidiBuffer midi;
+        midi.addEvent(juce::MidiMessage::noteOn(1, 60 + semitones, 1.0f), 0);
+        engine.process(buffer, midi, {}, {});
+        return { buffer.getReadPointer(0), buffer.getReadPointer(0) + length };
+    }
+
+    /** The level (dB) of one frequency in a quarter of a second of sound. */
+    static float levelAt(const float* x, double hz)
+    {
+        std::complex<double> sum;
+        const int length = 12000;
+        for (int i = 0; i < length; ++i)
+            sum += (double) x[i] * (0.5 - 0.5 * std::cos(juce::MathConstants<double>::twoPi * i / length))
+                 * std::polar(1.0, -juce::MathConstants<double>::twoPi * hz * i / kRate);
+        return (float) (20.0 * std::log10(std::abs(sum) / length + 1.0e-9));
+    }
+
+    void testFormantsKept()
+    {
+        beginTest("Formants: Keep plays a vowel as if it were sung at the new pitch");
+        const double root = 130.0;
+        const auto sample = vowel(root);
+        for (bool stretch : { false, true })
+            for (int semitones : { -12, -3, 3, 12 })
+            {
+                const double pitch = root * std::pow(2.0, semitones / 12.0);
+                const auto sung = vowel(pitch);
+                auto error = [&](bool keep)   // of the harmonics up to 4 kHz, whatever the overall level
+                {
+                    const auto played = play(sample, semitones, keep, stretch, 36000);
+                    std::vector<float> differences;
+                    for (int h = 1; h * pitch < 4000.0; ++h)
+                        differences.push_back(levelAt(played.data() + 20000, h * pitch) - levelAt(sung->audio.getReadPointer(0) + 20000, h * pitch));
+                    float mean = 0.0f, squares = 0.0f;
+                    for (float d : differences) mean += d / (float) differences.size();
+                    for (float d : differences) squares += juce::square(d - mean) / (float) differences.size();
+                    return std::sqrt(squares);
+                };
+                const float kept = error(true), shifted = error(false);
+                logMessage(juce::String(semitones) + (stretch ? " stretched" : "") + ": kept within " + juce::String(kept, 1)
+                           + " dB, shifted " + juce::String(shifted, 1) + " dB");
+                expect(kept < (stretch ? 3.0f : 1.5f));
+                expect(kept < 0.6f * shifted);
+            }
+    }
+
+    void testFormantsAtRoot()
+    {
+        beginTest("Formants: at the root, Keep changes nothing");
+        const auto sample = vowel(130.0);
+        const auto kept = play(sample, 0, true, false, 20000), shifted = play(sample, 0, false, false, 20000);
+        float difference = 0.0f;
+        for (size_t i = 0; i < kept.size(); ++i)
+            difference = juce::jmax(difference, std::abs(kept[i] - shifted[i]));
+        expect(difference < 1.0e-5f, juce::String(difference));
+    }
+
+    void testFormantsAttack()
+    {
+        beginTest("Formants: Keep has no latency and does not smear an attack");
+        auto sample = std::make_shared<sampler::SampleData>();
+        sample->sampleRate = kRate;
+        sample->audio.setSize(1, 48000);
+        sample->audio.clear();
+        juce::Random random(1);
+        for (int i = 12000; i < 48000; ++i)
+            sample->audio.setSample(0, i, (random.nextFloat() - 0.5f) * std::exp(-(float) (i - 12000) / 3000.0f));
+        for (int semitones : { -12, 12 })
+        {
+            const auto played = play(sample, semitones, true, false, 30000);
+            const int onset = semitones > 0 ? 6000 : 24000;
+            float before = 0.0f, after = 0.0f;
+            for (int i = 0; i < 480; ++i)
+            {
+                before += juce::square(played[(size_t) (onset - 8 - i)]);
+                after += juce::square(played[(size_t) (onset + i)]);
+            }
+            expect(after > 0.0f && before < 1.0e-6f * after, juce::String(before / after));
+        }
+    }
+
+    void testFormantsSwitchIsSmooth()
+    {
+        beginTest("Formants switched while a note is held: heard at once, no click");
+        for (bool on : { true, false })
+        {
+            HeldTone p(false);
+            p.params.tune = 12.0f;
+            p.zone.formant = ! on;
+            p.zone.prepare();
+            p.publish();
+            p.renderTo(p.samples + 4800);
+            p.zone.formant = on;
+            p.zone.prepare();
+            p.publish();
+            float previous = 0.0f, step = 0.0f, peak = 0.0f;
+            for (int block = 0; block < 100; ++block)
+            {
+                juce::AudioBuffer<float> buffer(2, kBlock);
+                buffer.clear();
+                p.engine.process(buffer, {}, p.params, p.transport);
+                for (int i = 0; i < kBlock; ++i)
+                {
+                    const float x = buffer.getSample(0, i);
+                    if (block + i > 0)
+                        step = juce::jmax(step, std::abs(x - previous));
+                    previous = x;
+                    peak = juce::jmax(peak, std::abs(x));
+                }
+            }
+            expect(step < 1.5f * peak * juce::MathConstants<float>::twoPi * 880.0f / (float) kRate, juce::String(step / peak));
+        }
     }
 };
 

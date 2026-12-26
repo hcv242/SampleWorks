@@ -26,6 +26,7 @@
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <juce_data_structures/juce_data_structures.h>
 #include "../DSP/LoopEditModel.h"
+#include "SamplerFormant.h"
 #include "SamplerWavetable.h"
 #include <array>
 #include <memory>
@@ -69,7 +70,7 @@ struct Zone
     LoopEdit::State original;       // as loaded: what Reset goes back to
     LoopMode loopMode = LoopMode::Forward;
     bool stretch = false;           // time-stretch: plays at the Speed (or host tempo), pitch kept apart
-    bool formant = false;           // keep the formants when transposed (played through the stretcher)
+    bool formant = false;           // keep the formants when transposed
     float bpm = 0.0f;               // the sample's tempo (for syncing to the host), 0: unknown
     int wavetableFrame = 0;         // > 0: a wavetable of frames this long (single cycles), played by Position
 
@@ -81,6 +82,8 @@ struct Zone
     std::shared_ptr<const juce::AudioBuffer<float>> crossfade;
     // ...and the wavetable's band-limited frames (wavetableFrame > 0)
     std::shared_ptr<const Wavetable> wavetable;
+    // ...and the sample's formants (formant on)
+    std::shared_ptr<const FormantMap> formants;
     bool isWavetable() const { return wavetable != nullptr; }
     /** A wavetable of one frame: a plain oscillator. */
     bool isSingleCycle() const { return isWavetable() && wavetable->numFrames == 1; }
