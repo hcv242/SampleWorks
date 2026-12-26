@@ -90,37 +90,106 @@ float Envelope::next()
 
 namespace
 {
-    /** Frame i of a zone's sample, the forward loop wrapped and its crossfade in. */
-    inline float frameAt(const Zone& z, int ch, juce::int64 i)
+    /** Windowed sinc interpolation: flat to 20 kHz at 44.1 kHz. (Oversampled, even a note at
+        the sample's own pitch is read between its frames, where a short interpolator dulls it.) */
+    struct SincTable
     {
-        const auto& audio = z.sample->audio;
-        ch = juce::jmin(ch, audio.getNumChannels() - 1);
-        const auto& L = z.loop;
-        const bool forwardLoop = z.hasLoop() && z.loopMode == LoopMode::Forward;
-        if (forwardLoop && i >= L.loopEnd)
-            i = L.loopStart + (i - L.loopStart) % (L.loopEnd - L.loopStart);
-        const juce::int64 total = audio.getNumSamples();
-        if (i < 0) i = 0;
-        if (i >= total) i = total - 1;
-        if (forwardLoop && z.crossfade != nullptr)
+        static constexpr int kTaps = 24, kBefore = kTaps / 2 - 1;    // the frame read is the last of the first half
+        static constexpr int kPhases = 256;
+        using Weights = std::array<float, kTaps>;
+        std::array<Weights, kPhases + 1> phases;
+
+        SincTable()
         {
-            const juce::int64 n = z.crossfade->getNumSamples();
-            if (i >= L.loopEnd - n && i < L.loopEnd)
-                return z.crossfade->getSample(juce::jmin(ch, z.crossfade->getNumChannels() - 1), (int) (i - (L.loopEnd - n)));
+            constexpr double cutoff = 0.51, beta = 5.0;     // of the sample's rate; the Kaiser window's shape
+            auto bessel = [](double x)
+            {
+                double sum = 1.0, term = 1.0;
+                for (int k = 1; k < 30; ++k)
+                    sum += term *= juce::square(x / (2.0 * k));
+                return sum;
+            };
+            for (int p = 0; p <= kPhases; ++p)
+            {
+                std::array<double, kTaps> h;
+                double sum = 0.0;
+                for (int k = 0; k < kTaps; ++k)
+                {
+                    const double x = k - kBefore - (double) p / kPhases;
+                    const double w = juce::jmax(0.0, 1.0 - juce::square(x / (kTaps / 2)));
+                    const double angle = juce::MathConstants<double>::twoPi * cutoff * x;
+                    h[(size_t) k] = (std::abs(angle) < 1.0e-9 ? 1.0 : std::sin(angle) / angle) * bessel(beta * std::sqrt(w));
+                    sum += h[(size_t) k];
+                }
+                for (int k = 0; k < kTaps; ++k)
+                    phases[(size_t) p][(size_t) k] = (float) (h[(size_t) k] / sum);
+            }
         }
-        return audio.getSample(ch, (int) i);
+
+        Weights at(float t) const
+        {
+            const float x = t * (float) kPhases;
+            const int p = juce::jmin(kPhases - 1, (int) x);
+            const auto& a = phases[(size_t) p];
+            const auto& b = phases[(size_t) p + 1];
+            Weights w;
+            for (size_t k = 0; k < kTaps; ++k)
+                w[k] = a[k] + (b[k] - a[k]) * (x - (float) p);
+            return w;
+        }
+    };
+    const SincTable sincTable;
+
+    /** The frames the interpolation needs, from frame first on: the sample's own where they are
+        in one piece, else put together in buffer, with the forward loop wrapped and its
+        crossfade in. looped: before the loop's start comes its end. */
+    inline const float* framesFrom(const Zone& z, int ch, juce::int64 first, bool looped, SincTable::Weights& buffer)
+    {
+        constexpr int count = SincTable::kTaps;
+        const auto& audio = z.sample->audio;
+        const float* x = audio.getReadPointer(juce::jmin(ch, audio.getNumChannels() - 1));
+        const juce::int64 total = audio.getNumSamples();
+        const bool forwardLoop = z.hasLoop() && z.loopMode == LoopMode::Forward;
+        const juce::int64 start = forwardLoop ? z.loop.loopStart : 0, end = forwardLoop ? z.loop.loopEnd : total;
+        const juce::int64 fade = forwardLoop && z.crossfade != nullptr ? z.crossfade->getNumSamples() : 0;
+        const float* faded = fade > 0 ? z.crossfade->getReadPointer(juce::jmin(ch, z.crossfade->getNumChannels() - 1)) : nullptr;
+        if (first >= (looped ? start : 0) && first + count <= juce::jmin(total, end - fade))
+            return x + first;
+        if (fade > 0 && first >= end - fade && first + count <= end)
+            return faded + (first - (end - fade));
+
+        juce::int64 i = first;
+        if (forwardLoop && i >= end)
+            i = start + (i - start) % (end - start);
+        else if (forwardLoop && looped && i < start)
+            i = end - 1 - (start - 1 - i) % (end - start);
+        for (auto& frame : buffer)
+        {
+            frame = fade > 0 && i >= end - fade ? faded[i - (end - fade)] : x[juce::jlimit<juce::int64>(0, total - 1, i)];
+            if (++i == end && forwardLoop)
+                i = start;
+        }
+        return buffer.data();
     }
 
-    /** 4-point Hermite interpolation at a fractional frame. */
-    inline float interpolate(const Zone& z, int ch, double position)
+    /** The sound at a fractional frame (r: the left channel's when the sample is mono). */
+    inline void interpolate(const Zone& z, double position, bool looped, float& l, float& r)
     {
         const auto i = (juce::int64) std::floor(position);
-        const float t = (float) (position - (double) i);
-        const float y0 = frameAt(z, ch, i - 1), y1 = frameAt(z, ch, i), y2 = frameAt(z, ch, i + 1), y3 = frameAt(z, ch, i + 2);
-        const float c1 = 0.5f * (y2 - y0);
-        const float c2 = y0 - 2.5f * y1 + 2.0f * y2 - 0.5f * y3;
-        const float c3 = 0.5f * (y3 - y0) + 1.5f * (y1 - y2);
-        return ((c3 * t + c2) * t + c1) * t + y1;
+        const auto weights = sincTable.at((float) (position - (double) i));
+        const bool fromLoop = looped && i >= z.loop.loopStart;
+        auto channel = [&](int ch)
+        {
+            SincTable::Weights buffer;
+            const float* x = framesFrom(z, ch, i - SincTable::kBefore, fromLoop, buffer);
+            std::array<float, 4> sums {};
+            for (size_t k = 0; k < SincTable::kTaps; k += 4)
+                for (size_t lane = 0; lane < 4; ++lane)
+                    sums[lane] += weights[k + lane] * x[k + lane];
+            return sums[0] + sums[1] + sums[2] + sums[3];
+        };
+        l = channel(0);
+        r = z.sample->audio.getNumChannels() > 1 ? channel(1) : l;
     }
 
     float lfoShapeValue(LfoShape shape, double phase, float held, float from, float to)
@@ -204,6 +273,7 @@ struct SamplerEngine::Voice
 
     double position = 0.0;      // where the sample is read, in frames
     int direction = 1;
+    bool looped = false;        // the read point has been round the loop
     // Where the sample is heard: the read point, but for stretched zones, whose
     // stretcher reads ahead of its output
     double heardPosition = 0.0;
@@ -253,7 +323,12 @@ struct SamplerEngine::Voice
     juce::uint32 grainRandom = 1;      // jitter: a little of each grain's start and spacing
     float nextRandom() { grainRandom = grainRandom * 1664525u + 1013904223u; return (float) (grainRandom >> 8) / 16777216.0f; }
 
-    std::vector<float> left, right, scratchL, scratchR;
+    std::vector<float> left, right, scratchL, scratchR;   // oversampled
+    // The sample is read oversampled and brought down to the host's rate, which the stretcher
+    // and formant filter run at; then up again for the filters and drive. Always, whatever is
+    // in use, so that no setting moves the sound in time (a click)
+    HalfBand sourceDown, filtersUp;
+    std::array<float, kSubBlock> sourceL {}, sourceR {};  // at the host's rate
 
     /** Takes a zone's tuning and time stretch. */
     void setTuning(const Zone& z)
@@ -299,6 +374,7 @@ struct SamplerEngine::Voice
         bpm = other.bpm;
         position = other.heardPosition;   // (a stretcher of its own starts from what is heard)
         direction = other.heardDirection;
+        looped = other.looped;
         released = other.released;
         heldByPedal = other.heldByPedal;
         pitch = other.pitch;
@@ -322,6 +398,8 @@ struct SamplerEngine::Voice
         positionEnv = other.positionEnv;
         for (auto& f : filters)
             f.reset();
+        sourceDown.reset();
+        filtersUp.reset();
         fmPhase = other.fmPhase;
         fmLast = other.fmLast;
         wavePhase = other.wavePhase;
@@ -333,7 +411,13 @@ struct SamplerEngine::Voice
     }
 
     /** Moves the read point; false when the sample has ended. */
-    bool advance(double increment) { return advance(position, direction, increment); }
+    bool advance(double increment)
+    {
+        const double previous = position;
+        const bool playing = advance(position, direction, increment);
+        looped = looped || position < previous;
+        return playing;
+    }
 
     /** Moves a point through the sample and its loop; false when the sample has ended. */
     bool advance(double& position, int& direction, double increment) const
@@ -367,10 +451,12 @@ struct SamplerEngine::Voice
     {
         const auto& L = zone->loop;
         double p = position + offset;
+        bool wrapped = looped;
         if (zone->hasLoop())
         {
             if (zone->loopMode == LoopMode::Forward)
             {
+                wrapped = wrapped || p >= (double) L.loopEnd;
                 if (p >= (double) L.loopEnd)
                     p = (double) L.loopStart + std::fmod(p - (double) L.loopStart, (double) (L.loopEnd - L.loopStart));
             }
@@ -383,8 +469,7 @@ struct SamplerEngine::Voice
             return;
         }
         p = juce::jmax((double) L.sampleStart, p);
-        l = interpolate(*zone, 0, p);
-        r = zone->sample->audio.getNumChannels() > 1 ? interpolate(*zone, 1, p) : l;
+        interpolate(*zone, p, wrapped, l, r);
     }
 
     /** Fills count frames of the sample at its own pitch (resampled to the
@@ -445,13 +530,12 @@ SamplerEngine::SamplerEngine()
 
 SamplerEngine::~SamplerEngine() = default;
 
-void SamplerEngine::prepare(double sampleRate, int maxBlockSize)
+void SamplerEngine::prepare(double sampleRate)
 {
     m_sampleRate = sampleRate;
     clearKnobValues();
     m_voiceFadeLength = juce::jmax(32, juce::roundToInt(sampleRate * 0.02));
-    m_scratchL.assign((size_t) juce::jmax(maxBlockSize, FilterSlot::kSubBlock), 0.0f);
-    m_scratchR = m_scratchL;
+    m_mixDown.reset();
     for (auto& v : m_voices)
     {
         v->active = false;
@@ -460,7 +544,7 @@ void SamplerEngine::prepare(double sampleRate, int maxBlockSize)
         v->pitchEnv.setSampleRate(sampleRate);
         v->positionEnv.setSampleRate(sampleRate);
         for (auto& f : v->filters)
-            f.prepare(sampleRate);
+            f.prepare(sampleRate * kOversampling);
         v->left.assign(FilterSlot::kSubBlock, 0.0f);
         v->right.assign(FilterSlot::kSubBlock, 0.0f);
         v->scratchL.assign(FilterSlot::kSubBlock, 0.0f);
@@ -470,7 +554,7 @@ void SamplerEngine::prepare(double sampleRate, int maxBlockSize)
         if (v->stretch == nullptr)
             v->stretch = std::make_unique<Stretch>(1234 + (long) m_voices.size());
         v->stretch->presetDefault(2, (float) sampleRate);
-        const int maxInput = FilterSlot::kSubBlock * 5 + 4;
+        const int maxInput = kSubBlock * 5 + 4;
         v->inL.assign((size_t) maxInput, 0.0f);
         v->inR.assign((size_t) maxInput, 0.0f);
         const int seekMax = v->stretch->outputSeekLength(4.0f) + 16;
@@ -712,6 +796,7 @@ void SamplerEngine::noteOn(int note, float velocity, const EngineParams& params,
         v.setTuning(zone);
         v.position = (double) zone.loop.sampleStart;
         v.direction = 1;
+        v.looped = false;
         v.released = false;
         v.heldByPedal = false;
         v.stealSamples = 0;
@@ -760,6 +845,8 @@ void SamplerEngine::noteOn(int note, float velocity, const EngineParams& params,
         v.positionEnv.noteOn();
         for (auto& f : v.filters)
             f.reset();
+        v.sourceDown.reset();
+        v.filtersUp.reset();
 
         v.fmPhase = 0.0;
         v.fmLast = 0.0f;
@@ -998,7 +1085,7 @@ void SamplerEngine::process(juce::AudioBuffer<float>& buffer, const juce::MidiBu
             handleMidi((*events).getMessage(), params);
             ++events;
         }
-        int next = juce::jmin(total, position + FilterSlot::kSubBlock);
+        int next = juce::jmin(total, position + kSubBlock);
         if (events != midi.cend())
             next = juce::jmin(next, juce::jmax(position + 1, (*events).samplePosition));
         const int n = next - position;
@@ -1064,11 +1151,15 @@ void SamplerEngine::renderVoices(juce::AudioBuffer<float>& buffer, int start, in
         }
     }
 
+    // What the voices read, filter and drive is oversampled
+    const double rate = m_sampleRate * kOversampling;
+    const int oversampled = n * kOversampling;
+    std::fill(m_mixL.begin(), m_mixL.begin() + oversampled, 0.0f);
+    std::fill(m_mixR.begin(), m_mixR.begin() + oversampled, 0.0f);
+
     const float master = juce::Decibels::decibelsToGain(params.volumeDb, -60.0f);
     const float unisonCoef = (float) std::exp(-(double) n / (0.015 * m_sampleRate));
     const float glideCoef = params.glide > 0.0005f ? (float) std::exp(-(double) n / (params.glide * 0.25 * m_sampleRate)) : 0.0f;
-    auto* outL = buffer.getWritePointer(0, start);
-    auto* outR = buffer.getNumChannels() > 1 ? buffer.getWritePointer(1, start) : nullptr;
 
     // The voice whose modulation the knobs show: the newest note still held
     const Voice* shownVoice = nullptr;
@@ -1197,7 +1288,7 @@ void SamplerEngine::renderVoices(juce::AudioBuffer<float>& buffer, int start, in
         const float fmIndex = 8.0f * fmDepth;
         const bool fm = fmIndex > 0.0001f && ! v.stretched;
         const double noteFrequency = 440.0 * std::pow(2.0, ((double) v.root + semitones - 69.0) / 12.0);
-        const double fmIncrement = noteFrequency * params.fmRatio * std::pow(2.0, params.fmFine / 1200.0) / m_sampleRate;
+        const double fmIncrement = noteFrequency * params.fmRatio * std::pow(2.0, params.fmFine / 1200.0) / rate;
         const double rootCycle = zone.sample->sampleRate / (440.0 * std::pow(2.0, ((double) v.root - 69.0) / 12.0));
         const float fmBeta = params.fmFeedback * 1.5f;
         auto modulator = [&]   // the phase offset, in cycles of the carrier
@@ -1225,20 +1316,21 @@ void SamplerEngine::renderVoices(juce::AudioBuffer<float>& buffer, int start, in
         }
 
         bool playing = true;
-        double soundRate = 0.0;   // how fast the sound moves through the sample, in frames per output sample
+        double soundRate = 0.0;   // how fast the sound moves through the sample, in frames per sample at the host's rate
         if (zone.isWavetable())
         {
-            // The cycle at the note's frequency, from the band-limited copy for it;
+            // The cycle at the note's frequency, from the band-limited copy for it at the
+            // host's rate (oversampling is for what FM adds);
             // the position eased across the block (no steps when it moves)
             const auto& table = *zone.wavetable;
             const double frequency = 440.0 * std::pow(2.0, ((double) v.root + semitones - 69.0) / 12.0);
-            const double increment = frequency / m_sampleRate;
+            const double increment = frequency / rate;
             const int level = table.levelFor(frequency, m_sampleRate);
             const float target = juce::jlimit(0.0f, 1.0f, params.position + positionEnvValue * params.positionEnvAmount + mods.position);
             const float from = v.wavePosition < 0.0f ? target : v.wavePosition;
-            for (int i = 0; i < n; ++i)
+            for (int i = 0; i < oversampled; ++i)
             {
-                const float position = from + (target - from) * (float) (i + 1) / (float) n;
+                const float position = from + (target - from) * (float) (i + 1) / (float) oversampled;
                 double phase = v.wavePhase;
                 if (fm)
                 {
@@ -1258,21 +1350,20 @@ void SamplerEngine::renderVoices(juce::AudioBuffer<float>& buffer, int start, in
             // Scan: the read point follows the position (eased across the block); a grain
             // starts every quarter of the grain size (4 overlapping, a little jitter so
             // they don't comb), each reading at the note's pitch
-            const double increment = std::pow(2.0, semitones / 12.0) * zone.sample->sampleRate / m_sampleRate;
+            const double increment = std::pow(2.0, semitones / 12.0) * zone.sample->sampleRate / rate;
             const double first = (double) zone.loop.sampleStart, last = (double) zone.loop.sampleEnd - 1.0;
             const float target = juce::jlimit(0.0f, 1.0f, params.position + positionEnvValue * params.positionEnvAmount + mods.position);
             const float from = v.wavePosition < 0.0f ? target : v.wavePosition;
-            const float grainLength = juce::jmax(16.0f, params.grainSize * (float) m_sampleRate);
+            const float grainLength = juce::jmax(16.0f, params.grainSize * (float) rate);
             const float window = 1.0f / grainLength, spacing = grainLength * 0.25f;
-            const bool stereo = zone.sample->audio.getNumChannels() > 1;
-            for (int i = 0; i < n; ++i)
+            for (int i = 0; i < oversampled; ++i)
             {
                 if ((v.grainCountdown -= 1.0f) <= 0.0f)
                 {
                     for (auto& g : v.grains)
                         if (! g.active)
                         {
-                            const float position = from + (target - from) * (float) i / (float) n;
+                            const float position = from + (target - from) * (float) i / (float) oversampled;
                             const double jitter = (double) (v.nextRandom() - 0.5f) * 0.1 * grainLength * increment;
                             g.read = first + (double) position * (last - first) + jitter;
                             g.phase = 0.0f;
@@ -1289,9 +1380,10 @@ void SamplerEngine::renderVoices(juce::AudioBuffer<float>& buffer, int start, in
                         continue;
                     const float w = 0.5f - 0.5f * std::cos(juce::MathConstants<float>::twoPi * g.phase);
                     const double p = juce::jlimit(first, last, g.read + fmOffset);
-                    const float gl = interpolate(zone, 0, p);
+                    float gl, gr;
+                    interpolate(zone, p, false, gl, gr);
                     l += w * gl;
-                    r += w * (stereo ? interpolate(zone, 1, p) : gl);
+                    r += w * gr;
                     g.read += increment;
                     if ((g.phase += window) >= 1.0f)
                         g.active = false;
@@ -1330,14 +1422,15 @@ void SamplerEngine::renderVoices(juce::AudioBuffer<float>& buffer, int start, in
             }
             v.advanceHeard(count, speed, step);
             float* inputs[2] = { v.inL.data(), v.inR.data() };
-            float* outputs[2] = { v.left.data(), v.right.data() };
+            float* outputs[2] = { v.sourceL.data(), v.sourceR.data() };
             v.stretch->process(inputs, count, outputs, n);
             soundRate = speed * step;
         }
         else
         {
-            const double increment = std::pow(2.0, semitones / 12.0) * zone.sample->sampleRate / m_sampleRate;
-            for (int i = 0; i < n; ++i)
+            const double increment = std::pow(2.0, semitones / 12.0) * zone.sample->sampleRate / rate;
+            constexpr double fade = 64.0 * kOversampling;
+            for (int i = 0; i < oversampled; ++i)
             {
                 if (playing)
                 {
@@ -1347,9 +1440,9 @@ void SamplerEngine::renderVoices(juce::AudioBuffer<float>& buffer, int start, in
                     if (! zone.hasLoop())
                     {
                         const double left = ((double) zone.loop.sampleEnd - v.position) / increment;
-                        if (left < 64.0)
+                        if (left < fade)
                         {
-                            const float g = (float) juce::jmax(0.0, left / 64.0);
+                            const float g = (float) juce::jmax(0.0, left / fade);
                             v.left[(size_t) i] *= g;
                             v.right[(size_t) i] *= g;
                         }
@@ -1358,8 +1451,10 @@ void SamplerEngine::renderVoices(juce::AudioBuffer<float>& buffer, int start, in
                 else
                     v.left[(size_t) i] = v.right[(size_t) i] = 0.0f;
             }
-            soundRate = increment;
+            soundRate = increment * kOversampling;
         }
+        if (! v.stretched)
+            v.sourceDown.down(v.left.data(), v.right.data(), v.sourceL.data(), v.sourceR.data(), n);
 
         // Formants kept: put back where they are in the sample
         if (v.formantFilter.isActive(v.formants.get()))
@@ -1374,10 +1469,13 @@ void SamplerEngine::renderVoices(juce::AudioBuffer<float>& buffer, int start, in
                     at += offset;
             }
             const bool stereo = zone.sample->audio.getNumChannels() > 1;
-            v.formantFilter.process(v.formants.get(), at, std::pow(2.0f, semitones / 12.0f), v.left.data(), stereo ? v.right.data() : nullptr, n);
+            v.formantFilter.process(v.formants.get(), at, std::pow(2.0f, semitones / 12.0f), v.sourceL.data(), stereo ? v.sourceR.data() : nullptr, n);
             if (! stereo)
-                std::copy(v.left.begin(), v.left.begin() + n, v.right.begin());
+                std::copy(v.sourceL.begin(), v.sourceL.begin() + n, v.sourceR.begin());
         }
+        else
+            v.formantFilter.bypass();
+        v.filtersUp.up(v.sourceL.data(), v.sourceR.data(), v.left.data(), v.right.data(), n);
 
         // Filters, set from the knobs, key tracking, filter envelope and LFOs
         const float filterEnvValue = v.filterEnv.level();
@@ -1407,17 +1505,17 @@ void SamplerEngine::renderVoices(juce::AudioBuffer<float>& buffer, int start, in
         }
         if (! params.parallel)
         {
-            v.filters[0].process(v.left.data(), v.right.data(), n);
-            v.filters[1].process(v.left.data(), v.right.data(), n);
+            v.filters[0].process(v.left.data(), v.right.data(), oversampled);
+            v.filters[1].process(v.left.data(), v.right.data(), oversampled);
         }
         else
         {
-            std::copy(v.left.begin(), v.left.begin() + n, v.scratchL.begin());
-            std::copy(v.right.begin(), v.right.begin() + n, v.scratchR.begin());
-            v.filters[0].process(v.left.data(), v.right.data(), n);
-            v.filters[1].process(v.scratchL.data(), v.scratchR.data(), n);
+            std::copy(v.left.begin(), v.left.begin() + oversampled, v.scratchL.begin());
+            std::copy(v.right.begin(), v.right.begin() + oversampled, v.scratchR.begin());
+            v.filters[0].process(v.left.data(), v.right.data(), oversampled);
+            v.filters[1].process(v.scratchL.data(), v.scratchR.data(), oversampled);
             const float a = 1.0f - params.balance, b = params.balance;
-            for (int i = 0; i < n; ++i)
+            for (int i = 0; i < oversampled; ++i)
             {
                 v.left[(size_t) i] = v.left[(size_t) i] * a + v.scratchL[(size_t) i] * b;
                 v.right[(size_t) i] = v.right[(size_t) i] * a + v.scratchR[(size_t) i] * b;
@@ -1442,13 +1540,6 @@ void SamplerEngine::renderVoices(juce::AudioBuffer<float>& buffer, int start, in
         {
             const float ramp = (float) (i + 1) / (float) n;
             float g = gain * (unisonGainFrom + (v.unisonGain - unisonGainFrom) * ramp) * v.amp.next();
-            if (driveLater)
-            {
-                // The envelope (and velocity) shape the signal before the drive
-                v.left[(size_t) i] *= g;
-                v.right[(size_t) i] *= g;
-                g = 1.0f;
-            }
             v.filterEnv.next();
             v.pitchEnv.next();
             v.positionEnv.next();
@@ -1463,29 +1554,25 @@ void SamplerEngine::renderVoices(juce::AudioBuffer<float>& buffer, int start, in
                     playing = false;
                 }
             }
-            v.left[(size_t) i] *= g;
-            v.right[(size_t) i] *= g;
+            for (int k = i * kOversampling; k < (i + 1) * kOversampling; ++k)
+            {
+                v.left[(size_t) k] *= g;
+                v.right[(size_t) k] *= g;
+            }
         }
         if (driveLater)
         {
             // After the envelope: each filter's drive in turn (with the LFO's)
             for (int f = 0; f < 2; ++f)
-                FilterSlot::drive(v.left.data(), v.right.data(), n, juce::jmax(0.0f, params.filters[(size_t) f].drive + mods.drive));
+                FilterSlot::drive(v.left.data(), v.right.data(), oversampled, juce::jmax(0.0f, params.filters[(size_t) f].drive + mods.drive));
             // Master level after the drive, so the drive acts on the envelope's level
         }
         const float post = driveLater ? master : 1.0f;
-        for (int i = 0; i < n; ++i)
+        for (int i = 0; i < oversampled; ++i)
         {
-            const float ramp = (float) (i + 1) / (float) n;
-            const float l = v.left[(size_t) i] * post * (panL0 + (panL - panL0) * ramp);
-            const float r = v.right[(size_t) i] * post * (panR0 + (panR - panR0) * ramp);
-            if (outR != nullptr)
-            {
-                outL[i] += l;
-                outR[i] += r;
-            }
-            else
-                outL[i] += 0.5f * (l + r);
+            const float ramp = (float) (i + 1) / (float) oversampled;
+            m_mixL[(size_t) i] += v.left[(size_t) i] * post * (panL0 + (panL - panL0) * ramp);
+            m_mixR[(size_t) i] += v.right[(size_t) i] * post * (panR0 + (panR - panR0) * ramp);
         }
 
         if (! v.stretched)
@@ -1499,6 +1586,19 @@ void SamplerEngine::renderVoices(juce::AudioBuffer<float>& buffer, int start, in
             v.program.reset();
             v.zone = nullptr;
         }
+    }
+
+    // The mix, down to the host's rate
+    m_mixDown.down(m_mixL.data(), m_mixR.data(), m_mixL.data(), m_mixR.data(), n);
+    if (buffer.getNumChannels() > 1)
+    {
+        buffer.addFrom(0, start, m_mixL.data(), n);
+        buffer.addFrom(1, start, m_mixR.data(), n);
+    }
+    else
+    {
+        buffer.addFrom(0, start, m_mixL.data(), n, 0.5f);
+        buffer.addFrom(0, start, m_mixR.data(), n, 0.5f);
     }
 }
 

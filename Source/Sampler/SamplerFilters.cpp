@@ -14,6 +14,8 @@
 */
 
 #include "SamplerFilters.h"
+// The comb filters' delays, long enough for the lowest cutoff at the voices' rate (kOversampling times the host's)
+#define SST_FILTERS_COMB_EXTENSION_FACTOR 4
 #include <sst/filters.h>
 #include <cmath>
 

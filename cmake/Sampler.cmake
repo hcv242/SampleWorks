@@ -67,6 +67,7 @@ target_sources(Sampler PRIVATE
     Source/Sampler/SamplerSampleEdit.h
     Source/Sampler/SamplerFilters.cpp
     Source/Sampler/SamplerFilters.h
+    Source/Sampler/SamplerOversampling.h
     Source/Sampler/SamplerFormant.cpp
     Source/Sampler/SamplerFormant.h
     Source/Sampler/SamplerEngine.cpp

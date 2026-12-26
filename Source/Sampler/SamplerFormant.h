@@ -73,6 +73,9 @@ public:
     /** Starts afresh (silence before), for a new note. */
     void reset();
 
+    /** The note sounds without the filter: when process() is next called, it fades in from here (no click). */
+    void bypass();
+
     /** Whether process() has anything to do: a map, or the last of a filter fading out. */
     bool isActive(const FormantMap* map) const { return map != nullptr || m_active; }
 
@@ -92,7 +95,7 @@ private:
     double m_sampleRate = 48000.0;
     int m_taps = 512, m_size = 1024, m_interval = 256;
     int m_untilUpdate = 0;
-    bool m_active = false, m_started = false, m_identity = false;
+    bool m_active = false, m_started = false, m_identity = false, m_bypassed = false;
     std::unique_ptr<juce::dsp::FFT> m_fft;
     std::vector<std::complex<float>> m_spectrum, m_work;
     std::vector<float> m_from, m_to;        // the filter, moving from one to the other...
