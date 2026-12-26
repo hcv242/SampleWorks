@@ -14,8 +14,9 @@
     ping-pong, end), through the amp, filter and pitch envelopes, two
     filters in series or parallel (tanh drive after each), modulated by
     two global unipolar LFOs (free, or synced and locked to the song
-    position). Zones set to Stretch or Formant play through Signalsmith
-    Stretch: time and pitch apart, the formants kept.
+    position). Zones set to Stretch play through Signalsmith Stretch: time
+    and pitch apart. Zones that keep their formants are filtered to put them
+    back after the transposition (SamplerFormant).
 
   ==============================================================================
 */
@@ -197,7 +198,7 @@ private:
         out of each stack when the count changes, and every voice's detune, pan and
         level re-aimed (they glide there in renderVoices). */
     void updateUnison(const EngineParams& params);
-    /** Time stretch (or Formants) switched on or off reaches the notes already
+    /** Time stretch switched on or off reaches the notes already
         sounding: they crossfade into or out of the stretcher. */
     void updateStretch(const EngineParams& params);
     void advanceLfos(int numSamples, const EngineParams& params, const Transport& transport, double blockPpq);

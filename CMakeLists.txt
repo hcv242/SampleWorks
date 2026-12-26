@@ -1259,6 +1259,7 @@ if(SAMPLEWORKS_BUILD_TESTS)
             Source/Sampler/SamplerSampleEdit.cpp
             Source/Sampler/SamplerModel.cpp
             Source/Sampler/SamplerWavetable.cpp
+            Source/Sampler/SamplerFormant.cpp
             Tests/Unit/KeyboardShortcutConflictTests.cpp        # Keymap binding conflicts (JSON-based)
             Tests/Unit/MarkerManagerTests.cpp                   # Marker basic ops + manager + sidecar
             Tests/TestUtils/MockAudioProcessor.h                # Mock plugin processor for tests

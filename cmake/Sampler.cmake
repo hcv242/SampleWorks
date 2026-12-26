@@ -4,7 +4,7 @@
 # Third-party code, fetched at fixed commits (all header-only):
 #   sst-filters, sst-basic-blocks (Surge Synth Team, GPL-3.0) - the filters
 #   simde (MIT) - SSE on ARM for sst-filters
-#   Signalsmith Stretch, Signalsmith Linear (MIT) - time-stretch and formants
+#   Signalsmith Stretch, Signalsmith Linear (MIT) - time-stretch
 # ============================================================================
 
 option(SAMPLEWORKS_BUILD_SAMPLER "Build the Sampler plugin (VST3)" ON)
@@ -67,6 +67,8 @@ target_sources(Sampler PRIVATE
     Source/Sampler/SamplerSampleEdit.h
     Source/Sampler/SamplerFilters.cpp
     Source/Sampler/SamplerFilters.h
+    Source/Sampler/SamplerFormant.cpp
+    Source/Sampler/SamplerFormant.h
     Source/Sampler/SamplerEngine.cpp
     Source/Sampler/SamplerEngine.h
     Source/Sampler/SamplerProcessor.cpp
