@@ -69,7 +69,9 @@ Signalsmith Stretch and Signalsmith Linear (Signalsmith Audio)
 ConvertWithMoss (ported code)
 - Used for: opening GigaStudio, DLS, SoundFont 2, Ableton Sampler, Bitwig
   multisample, E-mu (Emulator III/IV/X), Akai S1000/S3000 and Akai
-  S5000/S6000/Z4/Z8 (.akp/.akm) files, and Kontakt 1 and 2 (.nki/.nkm) files;
+  S5000/S6000/Z4/Z8 (.akp/.akm) files, Kontakt (.nki/.nkm/.ncw),
+  Logic EXS24, Akai MPC, Korg KMP and Sample Builder, Kurzweil K2x00, Roland
+  S-7xx and Ensoniq EPS/ASR files;
   opening and saving DecentSampler,
   TAL-Sampler, Bliss, Synthstrom Deluge, 1010music blackbox, Renoise,
   DirectWave, Omnisphere, Reason NN-XT, Polyend Tracker, Roland ZEN-Core,
@@ -77,7 +79,9 @@ ConvertWithMoss (ported code)
   templates, Source/Instrument/MoreTemplates.h, and the MC-707 init project
   and ZEN-Core templates, Source/Instrument/RolandTemplates.h)
   (Source/Utils/InstrumentReadersMore.cpp, Source/Utils/InstrumentReadersBinary.cpp,
-  Source/Utils/InstrumentReadersKontakt.cpp,
+  Source/Utils/InstrumentReadersKontakt.cpp, Source/Utils/InstrumentReadersKontakt5.cpp,
+  Source/Utils/InstrumentReadersExs.cpp, Source/Utils/InstrumentReadersMpc.cpp,
+  Source/Utils/InstrumentReadersKorg.cpp, Source/Utils/InstrumentReadersDisks.cpp,
   Source/Instrument/InstrumentWritersMore.cpp,
   Source/Instrument/InstrumentWritersBinary.cpp)
 - License: LGPL-3.0 (full text: ThirdPartyLicenses/ConvertWithMoss-LICENSE.txt)

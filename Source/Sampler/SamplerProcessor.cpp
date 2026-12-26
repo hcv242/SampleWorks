@@ -253,14 +253,14 @@ void SamplerProcessor::changeProgramName(int index, const juce::String& newName)
     }
 }
 
-void SamplerProcessor::loadFile(const juce::File& file, int slot, std::function<void(juce::Result)> done, int romIndex)
+void SamplerProcessor::loadFile(const juce::File& file, int slot, std::function<void(juce::Result)> done, int index)
 {
     m_loading = true;
     m_loadProgress = 0.0f;
-    m_loader.addJob([this, file, slot, done, romIndex]
+    m_loader.addJob([this, file, slot, done, index]
     {
         auto program = std::make_shared<Program>();
-        auto result = loadProgram(file, *program, [this](double p) { m_loadProgress = (float) p; }, romIndex);
+        auto result = loadProgram(file, *program, [this](double p) { m_loadProgress = (float) p; }, index);
         program->sourceFile = file.getFullPathName();
         juce::MessageManager::callAsync([this, alive = m_alive, program, slot, result, done]
         {

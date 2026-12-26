@@ -70,7 +70,7 @@ int Program::roundRobinLength() const
 juce::StringArray loadableExtensions()
 {
     auto extensions = ins::supportedExtensions();
-    extensions.addArray({ "wav", "wave", "bwf", "aif", "aiff", "aifc", "flac", "ogg", "mp3", "caf", "m4a", "w64", "rf64" });
+    extensions.addArray({ "wav", "wave", "bwf", "aif", "aiff", "aifc", "flac", "ogg", "mp3", "caf", "m4a", "w64", "rf64", "ncw" });
     return extensions;
 }
 
@@ -81,14 +81,9 @@ bool canLoad(const juce::File& file)
     return loadableExtensions().contains(file.getFileExtension().substring(1), true);
 }
 
-bool isWaveRom(const juce::File& file)
-{
-    return ins::isSrJv80Rom(file);
-}
-
 bool isAudioFile(const juce::File& file)
 {
-    static const juce::StringArray audio { "wav", "wave", "bwf", "aif", "aiff", "aifc", "flac", "ogg", "mp3", "caf", "m4a", "w64", "rf64" };
+    static const juce::StringArray audio { "wav", "wave", "bwf", "aif", "aiff", "aifc", "flac", "ogg", "mp3", "caf", "m4a", "w64", "rf64", "ncw" };
     return audio.contains(file.getFileExtension().substring(1), true);
 }
 
@@ -230,7 +225,7 @@ void autoMap(std::vector<Zone*>& zones)
     }
 }
 
-juce::Result loadProgram(const juce::File& file, Program& program, const std::function<void(double)>& progress, int romIndex)
+juce::Result loadProgram(const juce::File& file, Program& program, const std::function<void(double)>& progress, int index)
 {
     program = {};
     program.name = file.getFileNameWithoutExtension();
@@ -238,6 +233,8 @@ juce::Result loadProgram(const juce::File& file, Program& program, const std::fu
         return addAudioFiles({ file }, program);
 
     std::vector<Zone> unmapped;
+    ins::ProgramChoice choice;
+    choice.wanted = index;
     auto result = ins::readInstrument(file, [&](ins::ExtractedSample& s)
     {
         if (s.audio.getNumSamples() <= 0)
@@ -269,20 +266,13 @@ juce::Result loadProgram(const juce::File& file, Program& program, const std::fu
             program.zones.push_back(std::move(z));
         }
         return true;
-    }, progress);
+    }, progress, &choice);
 
-    // A wave ROM: only its multisample number romIndex (wrapping around)
-    if (isWaveRom(file) && ! program.zones.empty())
+    if (choice.count > 0)
     {
-        juce::StringArray groups;
-        for (auto& z : program.zones)
-            groups.addIfNotAlreadyThere(z.group);
-        program.sourceCount = groups.size();
-        program.sourceIndex = ((romIndex % groups.size()) + groups.size()) % groups.size();
-        const auto group = groups[program.sourceIndex];
-        auto& zones = program.zones;
-        zones.erase(std::remove_if(zones.begin(), zones.end(), [&](const Zone& z) { return z.group != group; }), zones.end());
-        program.name << " " << group;
+        program.sourceIndex = choice.index;
+        program.sourceCount = choice.count;
+        program.name << " " << choice.name;
     }
 
     std::vector<Zone*> spread;

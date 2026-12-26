@@ -203,6 +203,7 @@ public:
     void runTest() override
     {
         dir = juce::File::getSpecialLocation(juce::File::tempDirectory).getChildFile("SampleWorksKontaktTests").getNonexistentSibling();
+        beginTest("Samples to refer to");
         writeWav(dir.getChildFile("Samples/Low.wav"), 0.5f);
         writeWav(dir.getChildFile("Samples/High.wav"), 0.25f);
 
@@ -368,13 +369,13 @@ public:
 
         beginTest("What cannot be read says why");
         {
-            Out later;
-            header2(later, false, 0x110);
-            later.zeros(100);
-            expect(failure(later.s.getMemoryBlock()).contains("later version"));
+            Out cut;
+            header2(cut, false, 0x110);
+            cut.zeros(100);
+            expect(failure(cut.s.getMemoryBlock()).contains("damaged"));
             juce::MemoryBlock five(64, true);
             five.copyFrom("hsin", 12, 4);
-            expect(failure(five).contains("later version"));
+            expect(failure(five).contains("damaged"));
             expect(failure(juce::MemoryBlock("You found kitten! Way to go, robot.", 35)).contains("not a Kontakt file"));
             const auto library = program2(group(2, 0, "G", {}), zone(2, 0, "@m007Lib.nksF-0001005000A.wav", {}), {});
             expect(failure(kontakt2(library, false)).contains("protected"));

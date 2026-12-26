@@ -649,6 +649,11 @@ target_sources(SampleWorks PRIVATE
     Source/Utils/InstrumentReadersBinary.cpp
     Source/Utils/InstrumentReadersRoland.cpp
     Source/Utils/InstrumentReadersKontakt.cpp
+    Source/Utils/InstrumentReadersKontakt5.cpp
+    Source/Utils/InstrumentReadersDisks.cpp
+    Source/Utils/InstrumentReadersExs.cpp
+    Source/Utils/InstrumentReadersKorg.cpp
+    Source/Utils/InstrumentReadersMpc.cpp
     Source/Instrument/InstrumentModel.cpp
     Source/Instrument/InstrumentModel.h
     Source/Instrument/InstrumentWriters.cpp
@@ -1149,6 +1154,11 @@ if(SAMPLEWORKS_BUILD_TESTS)
         Source/Utils/InstrumentReadersBinary.cpp
         Source/Utils/InstrumentReadersRoland.cpp
         Source/Utils/InstrumentReadersKontakt.cpp
+        Source/Utils/InstrumentReadersKontakt5.cpp
+        Source/Utils/InstrumentReadersDisks.cpp
+        Source/Utils/InstrumentReadersExs.cpp
+        Source/Utils/InstrumentReadersKorg.cpp
+        Source/Utils/InstrumentReadersMpc.cpp
         Source/Instrument/InstrumentModel.cpp
         Source/Instrument/InstrumentModel.h
         Source/Instrument/InstrumentWriters.cpp
@@ -1230,6 +1240,7 @@ if(SAMPLEWORKS_BUILD_TESTS)
             Tests/Unit/LoopEditModelTests.cpp                   # Loop Editor rules, audition, seam
             Tests/Unit/InstrumentReadersTests.cpp               # GIG/DLS/SF2/SFZ/Akai sample extraction
             Tests/Unit/KontaktTests.cpp                         # Kontakt 1 and 2 import (generated files)
+            Tests/Unit/SamplerFormatsTests.cpp                  # EXS24, Kontakt 4.2+, MPC, Korg, Kurzweil, Roland, Ensoniq import (generated files)
             Tests/Unit/SrJv80Tests.cpp                          # SR-JV80 wave ROM import (synthetic ROM)
             Tests/Unit/NoteNamesTests.cpp                       # The note in a sample file name
             Tests/Unit/BWFMetadataTests.cpp                     # Phase 4 ✅ (BWF Metadata System)

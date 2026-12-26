@@ -65,18 +65,25 @@ using SampleSink = std::function<bool(ExtractedSample&)>;
 /** Progress 0..1 while reading. */
 using ProgressCallback = std::function<void(double)>;
 
-/** File types the native readers open (no dots): gig, dls, sf2, sfz,
-    Ableton Sampler/Simpler presets (adv, adg), Bitwig multisample, Akai
-    S5000/S6000/Z4/Z8/MPC4000 programs and multis (akp, akm), E-mu
-    Emulator IV (e4b), Emulator III/IIIX/ESI (e3b, e3x, esi), Emulator X
-    (exb, ebl), Kontakt 1 and 2 (nki, nkm), and disk images (iso, img, hda) of
-    Akai S1000/S3000 or of the E-mu samplers. */
+/** Which program to read of a file that holds many (a sampler's bank or disk,
+    a wave ROM). The readers of such files find one with it; without it they
+    hand over every program, whose zones carry its name as their group. */
+struct ProgramChoice
+{
+    int wanted = 0;             // its number from 0, wrapping around
+    int index = 0;              // set by the reader: the one read,
+    int count = 0;              // how many there are (0: the file is no such bank)
+    juce::String name;          // and its name
+};
+
+/** File types the native readers open (no dots); the README lists them. */
 juce::StringArray supportedExtensions();
 
 /** Reads every sample of `file` and passes it to `sink`. The result says
     what went wrong if nothing could be read. */
 juce::Result readInstrument(const juce::File& file, const SampleSink& sink,
-                            const ProgressCallback& progress = nullptr);
+                            const ProgressCallback& progress = nullptr,
+                            ProgramChoice* choice = nullptr);
 
 // The individual readers (exposed for tests).
 juce::Result readSf2(const juce::File& file, const SampleSink& sink, const ProgressCallback& progress);
@@ -126,14 +133,43 @@ juce::Result readSp404(const juce::File& file, const SampleSink& sink, const Pro
 juce::Result readMc707(const juce::File& file, const SampleSink& sink, const ProgressCallback& progress);
 juce::Result readZenCore(const juce::File& file, const SampleSink& sink, const ProgressCallback& progress);
 
-// Reader of InstrumentReadersKontakt.cpp (a port of ConvertWithMoss as above)
-/** Kontakt 1 and 2 instruments (.nki, monoliths too) and multis (.nkm). */
+// Reader of InstrumentReadersKontakt.cpp and InstrumentReadersKontakt5.cpp (ports of ConvertWithMoss as above)
+/** Kontakt instruments (.nki, monoliths too) and multis (.nkm). */
 juce::Result readKontakt(const juce::File& file, const SampleSink& sink, const ProgressCallback& progress);
+/** Native Instruments' compressed samples (.ncw), which loadAudioFile opens too. */
+bool isNcw(const void* data, size_t size);
+bool readNcw(const void* data, size_t size, ExtractedSample& sample);
+
+// Reader of InstrumentReadersExs.cpp (a port of ConvertWithMoss as above)
+/** Logic EXS24 and Sampler instruments (.exs). */
+juce::Result readExs(const juce::File& file, const SampleSink& sink, const ProgressCallback& progress);
+
+// Reader of InstrumentReadersMpc.cpp (a port of ConvertWithMoss as above)
+/** Akai MPC programs: .xpm of the current MPCs (and the .xty tracks and .xpj
+    projects they save), .pgm of the MPC500/1000/2500 and MPC2000/XL/3000. */
+juce::Result readMpc(const juce::File& file, const SampleSink& sink, const ProgressCallback& progress, ProgramChoice* choice = nullptr);
+
+// Readers of InstrumentReadersKorg.cpp (ports of ConvertWithMoss as above)
+/** Korg multisamples (.kmp, with its .ksf samples) and lists of them (.ksc). */
+juce::Result readKorg(const juce::File& file, const SampleSink& sink, const ProgressCallback& progress, ProgramChoice* choice = nullptr);
+/** Multisamples of Korg's Sample Builder for the wavestate and modwave. */
+juce::Result readKorgMultisample(const juce::File& file, const SampleSink& sink, const ProgressCallback& progress);
+
+// Readers of InstrumentReadersDisks.cpp (ports of ConvertWithMoss as above)
+/** Kurzweil K2000/K2500/K2600 files (.krz, .k25, .k26). */
+juce::Result readKurzweil(const juce::File& file, const SampleSink& sink, const ProgressCallback& progress, ProgramChoice* choice = nullptr);
+/** Disks of the Roland S-770, S-750 and S-760: hard disks, CD-ROMs, floppies. */
+juce::Result readRolandS700(const juce::File& file, const SampleSink& sink, const ProgressCallback& progress, ProgramChoice* choice = nullptr);
+bool isRolandS700Disk(const juce::File& file);
+/** Disks of the Ensoniq EPS, EPS-16 Plus and ASR-10 (plain images, .gkh, .ede,
+    .eda) and single instruments (.efe). */
+juce::Result readEnsoniq(const juce::File& file, const SampleSink& sink, const ProgressCallback& progress, ProgramChoice* choice = nullptr);
+bool isEnsoniqDisk(const juce::File& file);
 
 // Reader of InstrumentReadersRoland.cpp
 /** Roland SR-JV80 expansion board wave ROM dumps (.bin, .rom; scrambled or
     already descrambled): every sample, each multisample as a group. */
-juce::Result readSrJv80(const juce::File& file, const SampleSink& sink, const ProgressCallback& progress);
+juce::Result readSrJv80(const juce::File& file, const SampleSink& sink, const ProgressCallback& progress, ProgramChoice* choice = nullptr);
 /** A .bin or .rom file of whole 1 MB blocks (what an SR-JV80 dump is). */
 bool isSrJv80Rom(const juce::File& file);
 /** The ROM's address and data line scrambling (exposed for tests). */

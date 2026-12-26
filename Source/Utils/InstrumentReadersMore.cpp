@@ -77,6 +77,150 @@ juce::File findSampleFile(const juce::File& folder, const juce::String& pathIn, 
     return direct;
 }
 
+SampleFinder::SampleFinder(const juce::File& instrumentFolder, std::vector<juce::File> others) : folder(instrumentFolder)
+{
+    tops.push_back({ folder, true, {} });
+    const auto above = folder.getParentDirectory();
+    if (above != folder)
+        tops.push_back({ above, above.getParentDirectory() != above
+                                    && above != juce::File::getSpecialLocation(juce::File::userHomeDirectory), {} });
+    for (auto& f : others)
+        if (f.isDirectory())
+            tops.push_back({ f, true, {} });
+}
+
+juce::File SampleFinder::find(const juce::String& path)
+{
+    auto [it, isNew] = found.insert({ path, juce::File() });
+    if (isNew)
+        it->second = findNew(path);
+    return it->second;
+}
+
+juce::File SampleFinder::findNew(const juce::String& path)
+{
+    if (juce::File::isAbsolutePath(path))
+        for (auto* volumes : { "", "/Volumes" })
+            if (const auto f = juce::File::createFileWithoutCheckingPath(volumes + path); f.existsAsFile())
+                return f;
+
+    auto parts = juce::StringArray::fromTokens(path, "/", "");
+    parts.removeEmptyStrings();
+    if (parts.isEmpty())
+        return {};
+    if (! juce::File::isAbsolutePath(path) && ! path.containsChar(':'))
+        if (const auto f = folder.getChildFile(path); f.existsAsFile())
+            return f;
+
+    // The end of the path, below each folder
+    for (int i = 0; i < parts.size(); ++i)
+        if (parts[i] != ".." && ! parts[i].containsChar(':'))
+            for (auto& top : tops)
+                if (const auto f = top.folder.getChildFile(parts.joinIntoString("/", i)); f.existsAsFile())
+                    return f;
+
+    // Anywhere below them, by its name (the one whose folders match best)
+    for (auto& top : tops)
+        if (top.withSubfolders)
+            if (const auto f = search(top, parts); f != juce::File())
+                return f;
+    return folder.getChildFile(parts[parts.size() - 1]);
+}
+
+juce::File SampleFinder::search(Top& top, const juce::StringArray& parts)
+{
+    const auto key = [](const juce::String& name)
+    {
+       #if JUCE_MAC
+        return name.convertToPrecomposedUnicode().toLowerCase();   // (a Mac may split accents off)
+       #else
+        return name.toLowerCase();
+       #endif
+    };
+    if (! top.index)
+    {
+        top.index.emplace();
+        for (const auto& entry : juce::RangedDirectoryIterator(top.folder, true, "*", juce::File::findFiles))
+            top.index->insert({ key(entry.getFile().getFileName()), entry.getFile() });
+    }
+    juce::File best;
+    int bestMatch = 0;
+    const auto [first, last] = top.index->equal_range(key(parts[parts.size() - 1]));
+    for (auto it = first; it != last; ++it)
+    {
+        int match = 1;
+        auto parent = it->second.getParentDirectory();
+        for (int i = parts.size() - 2; i >= 0 && key(parent.getFileName()) == key(parts[i]); --i, ++match)
+            parent = parent.getParentDirectory();
+        if (match > bestMatch)
+        {
+            best = it->second;
+            bestMatch = match;
+        }
+    }
+    return best;
+}
+
+juce::Range<int> chosenPrograms(ProgramChoice* choice, const juce::StringArray& names)
+{
+    const int count = names.size();
+    if (choice == nullptr || count == 0)
+        return { 0, count };
+    choice->count = count;
+    choice->index = juce::negativeAwareModulo(choice->wanted, count);
+    choice->name = names[choice->index];
+    return { choice->index, choice->index + 1 };
+}
+
+juce::AudioBuffer<float> pcm16(const juce::uint8* data, size_t frames, int channels, bool bigEndian)
+{
+    juce::AudioBuffer<float> audio(channels, (int) frames);
+    for (int ch = 0; ch < channels; ++ch)
+    {
+        auto* out = audio.getWritePointer(ch);
+        auto* in = data + ch * 2;
+        for (size_t i = 0; i < frames; ++i, in += channels * 2)
+            out[i] = (juce::int16) (bigEndian ? (in[0] << 8) | in[1] : (in[1] << 8) | in[0]) / 32768.0f;
+    }
+    return audio;
+}
+
+void addUntracked(std::vector<Region>& regions, Region region)
+{
+    auto& z = region.zone;
+    for (int note = juce::jmax(0, z.keyLow), last = juce::jmin(127, z.keyHigh); note <= last; ++note)
+    {
+        z.root = z.keyLow = z.keyHigh = note;
+        regions.push_back(region);
+    }
+}
+
+juce::String Bytes::text(size_t n)
+{
+    const auto p = part(n);
+    size_t length = 0;
+    while (length < p.size && p.data[length] != 0)
+        ++length;
+    const auto* chars = reinterpret_cast<const char*>(p.data);
+    if (juce::CharPointer_UTF8::isValidString(chars, (int) length))
+        return juce::String::fromUTF8(chars, (int) length);
+    juce::String s;
+    for (size_t i = 0; i < length; ++i)
+        s << (juce::juce_wchar) p.data[i];
+    return s;
+}
+
+juce::String Bytes::text16(size_t n)
+{
+    if (n > left() / 2) { skip(size); return {}; }
+    auto p = part(n * 2);
+    std::vector<juce::CharPointer_UTF16::CharType> chars;
+    while (p.left() >= 2)
+        chars.push_back((juce::CharPointer_UTF16::CharType) p.u16());
+    chars.push_back(0);
+    return juce::String(juce::CharPointer_UTF16(chars.data()));
+}
+
 juce::Result emitRegions(std::vector<Region>& regions, const SampleSink& sink, const ProgressCallback& progress,
                          const juce::String& formatName)
 {
@@ -88,7 +232,7 @@ juce::Result emitRegions(std::vector<Region>& regions, const SampleSink& sink, c
     std::map<juce::String, size_t> index;
     for (auto& r : regions)
     {
-        const auto source = r.data != nullptr || r.audio != nullptr ? r.dataKey : r.file.getFullPathName();
+        const auto source = r.dataKey.isNotEmpty() ? r.dataKey : r.file.getFullPathName();
         const auto key = source + "|" + juce::String(r.start) + "|" + juce::String(r.end) + "|" + juce::String(r.cutFromEnd)
                          + "|" + juce::String(r.loopStart) + "|" + juce::String(r.loopEnd) + "|" + juce::String(r.loopType)
                          + "|" + juce::String(r.loopCrossfade) + "|" + juce::String((int) r.loopFromFile) + juce::String((int) r.reverse);
@@ -108,7 +252,7 @@ juce::Result emitRegions(std::vector<Region>& regions, const SampleSink& sink, c
         if (progress)
             progress((double) (p + 1) / (double) parts.size());
         auto& first = *parts[p].front();
-        const auto source = first.data != nullptr || first.audio != nullptr ? first.dataKey : first.file.getFullPathName();
+        const auto source = first.dataKey.isNotEmpty() ? first.dataKey : first.file.getFullPathName();
         if (source != cachedKey)
         {
             cached = {};
@@ -117,6 +261,8 @@ juce::Result emitRegions(std::vector<Region>& regions, const SampleSink& sink, c
                 cached = *first.audio;
                 cachedOk = cached.audio.getNumSamples() > 0;
             }
+            else if (first.load)
+                cachedOk = first.load(cached) && cached.audio.getNumSamples() > 0;
             else
                 cachedOk = first.data != nullptr ? loadAudioData(*first.data, cached) : loadAudioFile(first.file, cached);
             cachedKey = source;
@@ -161,7 +307,8 @@ juce::Result emitRegions(std::vector<Region>& regions, const SampleSink& sink, c
             s.loopEnd = (int) (cached.loopEnd - from);
             s.loopType = cached.loopType;
         }
-        if (s.loopStart < 0 || s.loopEnd <= s.loopStart || s.loopEnd >= s.audio.getNumSamples())
+        s.loopEnd = juce::jmin(s.loopEnd, s.audio.getNumSamples() - 1);
+        if (s.loopStart < 0 || s.loopEnd <= s.loopStart)
             s.loopStart = s.loopEnd = -1;
         if (first.reverse)
         {

@@ -1108,6 +1108,11 @@ int rootNoteFromMetadata(const juce::StringPairArray& metadata)
 
 bool loadAudioFile(const juce::File& file, ExtractedSample& sample)
 {
+    if (file.hasFileExtension("ncw"))
+    {
+        juce::MemoryBlock data;
+        return file.loadFileAsData(data) && readNcw(data.getData(), data.getSize(), sample);
+    }
     std::unique_ptr<juce::AudioFormatReader> reader(sampleFormats().createReaderFor(file));
     if (reader == nullptr)
         return false;
@@ -1125,6 +1130,8 @@ bool loadAudioData(juce::MemoryBlock data, ExtractedSample& sample)
 {
     if (data.isEmpty())
         return false;
+    if (isNcw(data.getData(), data.getSize()))
+        return readNcw(data.getData(), data.getSize(), sample);
     std::unique_ptr<juce::AudioFormatReader> reader(sampleFormats().createReaderFor(
         std::make_unique<juce::MemoryInputStream>(std::move(data))));
     if (reader == nullptr)
@@ -2577,10 +2584,12 @@ juce::StringArray supportedExtensions()
     return { "gig", "dls", "sf2", "sfz", "adv", "adg", "multisample", "akp", "akm",
              "e4b", "e3b", "e3x", "esi", "exb", "ebl", "iso", "img", "hda",
              "dspreset", "dslibrary", "talsmpl", "xml", "zbp", "zbb", "xrni", "dwp", "dwb", "zmap",
-             "sxt", "pti", "svz", "svd", "bin", "rom", "smp", "mpj", "nki", "nkm" };
+             "sxt", "pti", "svz", "svd", "bin", "rom", "smp", "mpj", "nki", "nkm", "exs",
+             "xpm", "xpj", "xty", "pgm", "kmp", "ksc", "korgmultisample", "krz", "k25", "k26",
+             "gkh", "ede", "eda", "efe" };
 }
 
-juce::Result readInstrument(const juce::File& file, const SampleSink& sink, const ProgressCallback& progress)
+juce::Result readInstrument(const juce::File& file, const SampleSink& sink, const ProgressCallback& progress, ProgramChoice* choice)
 {
     if (file.hasFileExtension("sf2"))          return readSf2(file, sink, progress);
     if (file.hasFileExtension("gig;dls"))      return readDlsOrGig(file, sink, progress);
@@ -2598,10 +2607,16 @@ juce::Result readInstrument(const juce::File& file, const SampleSink& sink, cons
     if (file.hasFileExtension("sxt"))          return readNnxt(file, sink, progress);
     if (file.hasFileExtension("pti"))          return readPolyend(file, sink, progress);
     if (file.hasFileExtension("svz;svd"))      return readZenCore(file, sink, progress);
-    if (isSrJv80Rom(file))                     return readSrJv80(file, sink, progress);
+    if (isSrJv80Rom(file))                     return readSrJv80(file, sink, progress, choice);
     if (file.hasFileExtension("bin;smp"))      return readSp404(file, sink, progress);
     if (file.hasFileExtension("mpj"))          return readMc707(file, sink, progress);
     if (file.hasFileExtension("nki;nkm"))      return readKontakt(file, sink, progress);
+    if (file.hasFileExtension("exs"))          return readExs(file, sink, progress);
+    if (file.hasFileExtension("xpm;xpj;xty;pgm")) return readMpc(file, sink, progress, choice);
+    if (file.hasFileExtension("kmp;ksc"))      return readKorg(file, sink, progress, choice);
+    if (file.hasFileExtension("korgmultisample")) return readKorgMultisample(file, sink, progress);
+    if (file.hasFileExtension("krz;k25;k26"))  return readKurzweil(file, sink, progress, choice);
+    if (file.hasFileExtension("gkh;ede;eda;efe")) return readEnsoniq(file, sink, progress, choice);
     if (file.hasFileExtension("xml"))
     {
         // A 1010music preset (<document>) or a Deluge synth or kit
@@ -2612,7 +2627,11 @@ juce::Result readInstrument(const juce::File& file, const SampleSink& sink, cons
     }
     if (file.hasFileExtension("iso;img;hda"))
     {
-        // Disk images: E-mu (EMU3 filesystem) or Akai S1000/S3000
+        // Disk images: Roland S-7xx, Ensoniq, E-mu (EMU3 filesystem) or Akai S1000/S3000
+        if (isRolandS700Disk(file))
+            return readRolandS700(file, sink, progress, choice);
+        if (isEnsoniqDisk(file))
+            return readEnsoniq(file, sink, progress, choice);
         juce::FileInputStream in(file);
         uint8 magic[4] = {};
         if (in.openedOk() && in.read(magic, 4) == 4 && std::memcmp(magic, "EMU3", 4) == 0)
