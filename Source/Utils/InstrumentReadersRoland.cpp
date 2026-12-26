@@ -40,7 +40,7 @@
   ==============================================================================
 */
 
-#include "InstrumentReaders.h"
+#include "InstrumentReadersMore.h"
 
 namespace sampleworks::instruments
 {
@@ -149,7 +149,7 @@ bool isSrJv80Rom(const juce::File& file)
     return file.hasFileExtension("bin;rom") && size >= kBlock && size <= 16 * kBlock && size % kBlock == 0;
 }
 
-juce::Result readSrJv80(const juce::File& file, const SampleSink& sink, const ProgressCallback& progress)
+juce::Result readSrJv80(const juce::File& file, const SampleSink& sink, const ProgressCallback& progress, ProgramChoice* choice)
 {
     juce::MemoryBlock content;
     if (! isSrJv80Rom(file) || ! file.loadFileAsData(content))
@@ -192,8 +192,15 @@ juce::Result readSrJv80(const juce::File& file, const SampleSink& sink, const Pr
         i = j;
     }
 
+    juce::StringArray names;
+    for (int g = 0; g < groupCount; ++g)
+        names.add(juce::String::formatted("Wave %03d", g + 1));
+    const auto wanted = more::chosenPrograms(choice, names);
+
     for (size_t i = 0; i < samples.size(); ++i)
     {
+        if (! wanted.contains(group[i]))
+            continue;
         const auto& s = samples[i];
         ExtractedSample out;
         out.name = id + juce::String::formatted(" %04d", (int) i + 1);
@@ -211,7 +218,7 @@ juce::Result readSrJv80(const juce::File& file, const SampleSink& sink, const Pr
         ZoneMapping zone;
         zone.keyLow = keyLow[i];
         zone.keyHigh = keyHigh[i];
-        zone.group = juce::String::formatted("Wave %03d", group[i] + 1);
+        zone.group = names[group[i]];
         out.zones.push_back(zone);
         if (! sink(out))
             return juce::Result::fail("Cancelled.");

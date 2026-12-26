@@ -94,6 +94,11 @@ target_sources(Sampler PRIVATE
     Source/Utils/InstrumentReadersBinary.cpp
     Source/Utils/InstrumentReadersRoland.cpp
     Source/Utils/InstrumentReadersKontakt.cpp
+    Source/Utils/InstrumentReadersKontakt5.cpp
+    Source/Utils/InstrumentReadersDisks.cpp
+    Source/Utils/InstrumentReadersExs.cpp
+    Source/Utils/InstrumentReadersKorg.cpp
+    Source/Utils/InstrumentReadersMpc.cpp
     Source/Utils/TempoInfo.cpp
     Source/Utils/Settings.cpp
     Source/Audio/LegacyAudioFormat.cpp

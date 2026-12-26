@@ -1678,7 +1678,7 @@ void SamplerEditor::stepFile(int direction)
         });
         return;
     }
-    // A multisample of a wave ROM: the next (or previous) one in the ROM
+    // A program of a file that holds many: the next (or previous) one in it
     if (m_program->sourceCount > 1)
     {
         m_selectedZone = 0;
@@ -1688,7 +1688,7 @@ void SamplerEditor::stepFile(int direction)
             if (r.failed())
                 setMessage(r.getErrorMessage());
             else if (m_program != nullptr)
-                setMessage(juce::String::formatted("WAVE %d OF %d", m_program->sourceIndex + 1, m_program->sourceCount));
+                setMessage(juce::String::formatted("PROGRAM %d OF %d", m_program->sourceIndex + 1, m_program->sourceCount));
         }, m_program->sourceIndex + direction);
         return;
     }
@@ -1755,7 +1755,7 @@ void SamplerEditor::loadFiles(const juce::StringArray& files, int key)
             {
                 refresh();
                 if (r.wasOk() && m_program != nullptr && m_program->sourceCount > 1)
-                    setMessage(juce::String::formatted("WAVE 1 OF %d", m_program->sourceCount));
+                    setMessage(juce::String::formatted("PROGRAM 1 OF %d", m_program->sourceCount));
                 else
                     setMessage(r.wasOk() ? "LOADED " + name.toUpperCase() : r.getErrorMessage());
             });

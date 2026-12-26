@@ -203,7 +203,15 @@ Files that are not saved back in their own format are saved as WAV, AIFF, FLAC, 
 | Roland SP-404MK2 projects and samples | PADCONF.BIN, .smp |
 | Roland SR-JV80 expansion board wave ROM dumps (scrambled or not; read only; in the Sampler a program holds one multisample and the file arrows step through the ROM; samples at 32 kHz) | .bin, .rom |
 | Roland MC-707 / MC-101 projects | .mpj |
-| Kontakt 1 and 2 instruments and multis (3 to 4.1 too, which kept the format), with their samples next to them or inside (monoliths) | .nki, .nkm |
+| Kontakt 1 to 7 instruments and multis, with their samples (.ncw too) next to them or inside (monoliths); not protected libraries | .nki, .nkm |
+| Logic EXS24 and Sampler | .exs |
+| Akai MPC programs, tracks and projects (MPC One, Live, X, Key, Software...) | .xpm, .xty, .xpj |
+| Akai MPC500/1000/2500 and MPC2000/2000XL/3000 programs | .pgm |
+| Korg Trinity, Triton, M3, Kronos... multisamples (.ksf samples) and lists of them | .kmp, .ksc |
+| Korg wavestate / modwave multisamples (Sample Builder) | .korgmultisample |
+| Kurzweil K2000, K2500, K2600 files | .krz, .k25, .k26 |
+| Roland S-770, S-750, S-760 disk images: hard disks, CD-ROMs, floppies (of a set, open the first) | .img, .iso, .hda |
+| Ensoniq EPS, EPS-16 Plus, ASR-10 disk images and instruments | .img, .iso, .gkh, .ede, .eda, .efe |
 
 Every sample is extracted, with its name, root note, tuning and loop, as a WAV file into a
 temporary folder, and all of them open. The folder is cleared when SampleWorks quits, so
@@ -250,7 +258,14 @@ Kontakt instruments bring their zones with keys, velocities, root, tuning, volum
 robin and loops (their crossfades in the Sampler), but not their envelopes, filters, effects or
 scripts. Groups played on key release or by the sequencer, and muted ones, are left out; of groups
 chosen with key switches, those on when the instrument loads are read. A multi opens as one
-instrument. Samples in protected libraries (.nks) or compressed (.ncw) cannot be read.
+instrument. Instruments of protected libraries cannot be opened, nor those of versions of Kontakt
+later than 7 that changed the format. The same goes for Logic, MPC, Korg, Kurzweil, Roland and
+Ensoniq instruments: the zones are read, not the sound shaping.
+
+Kurzweil files, Korg lists, MPC projects and Roland and Ensoniq disks hold many programs. In the
+Sampler a program holds one of them, and the file arrows step through the rest; SampleWorks takes
+out the samples of all, each program a group. Samples in a Kurzweil's or Korg's own ROM are not in
+the file, so what plays them is silent.
 
 GIG dimensions, E-mu presets and Akai S1000/S3000 programs are not read as mappings: their
 samples are spread by their root notes.
@@ -612,8 +627,8 @@ SampleWorks links two LGPL libraries, whose upstream licence texts are included 
 - LAME -- LGPL-2.0-or-later -- `ThirdPartyLicenses/LAME-COPYING.txt`
 - libsndfile -- LGPL-2.1-or-later -- `ThirdPartyLicenses/libsndfile-COPYING.txt`
 - ConvertWithMoss -- LGPL-3.0 -- `ThirdPartyLicenses/ConvertWithMoss-LICENSE.txt`: the
-  instrument readers in `Source/Utils/InstrumentReaders.cpp` (GigaStudio, DLS, SoundFont 2,
-  Ableton, Bitwig, E-mu, Akai S1000/S3000 and S5000/S6000) are ported from it (Jürgen Moßgraber).
+  instrument readers in `Source/Utils/InstrumentReaders*.cpp` are ported from it (Jürgen
+  Moßgraber); `NOTICE` lists the formats.
 
 Original WaveEdit: ZQ SFX, https://www.zq-sfx.com.
 

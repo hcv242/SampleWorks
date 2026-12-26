@@ -10,11 +10,11 @@
     the Free Software Foundation, either version 3 of the License, or
     (at your option) any later version.
 
-    Native Instruments Kontakt 1 and 2 instruments (.nki) and multis (.nkm).
-    Both are an XML document (NiSS_... elements in Kontakt 1, K2_... from
-    Kontakt 2 up to 4.1) compressed with zlib behind a short header; the
-    samples are files of their own or, in a Kontakt 2 monolith, inside the
-    file. Mac versions wrote big-endian files.
+    Native Instruments Kontakt instruments (.nki) and multis (.nkm). Up to
+    4.1 they are an XML document (NiSS_... elements in Kontakt 1, K2_... from
+    Kontakt 2) compressed with zlib behind a short header; the samples are
+    files of their own or, in a monolith, inside the file. Mac versions wrote
+    big-endian files. Later files: InstrumentReadersKontakt5.cpp.
 
     A C++ port of the corresponding parts of ConvertWithMoss by Jürgen
     Moßgraber (https://github.com/git-moss/ConvertWithMoss, LGPL-3.0),
@@ -23,32 +23,22 @@
   ==============================================================================
 */
 
-#include "InstrumentReadersMore.h"
-#include <map>
-#include <optional>
+#include "InstrumentReadersKontakt.h"
 #include <set>
 
 namespace sampleworks::instruments
 {
 
 using namespace more;
+using namespace kontakt;
 
 namespace
 {
     using juce::int64;
     using juce::uint32;
 
-    constexpr const char* kTooNew = "This file was saved by a later version of Kontakt. Only instruments of "
-                                    "Kontakt 1 and 2 (and of 3 to 4.1, which kept the format) can be opened.";
-
     //==============================================================================
     // The file around the XML
-
-    struct KontaktFile
-    {
-        juce::String xml;
-        std::map<juce::String, std::shared_ptr<juce::MemoryBlock>> samples;   // of a monolith, by lower-case name
-    };
 
     class Reader
     {
@@ -86,9 +76,8 @@ namespace
     }
 
     /** Reads the blocks of a Kontakt 2 monolith up to its instrument (leaving the
-        stream at the zlib data): directories of names, then the samples in the
-        same order. */
-    bool readMonolith(Reader& r, KontaktFile& file)
+        stream there): directories of names, then the samples in the same order. */
+    bool readMonolith(Reader& r, Collector& collector)
     {
         enum EntryType { end, directory, sample, instrument, wallpaper };
         struct Entry { EntryType type; juce::String name; int64 pointer; };
@@ -161,7 +150,7 @@ namespace
                     break;
                 }
 
-                case 0x4916E63C:   // the instrument: its header, then the XML
+                case 0x4916E63C:   // the instrument, a file as they are without samples
                 {
                     // Impulse responses are in a folder of their own, and were left out above
                     std::set<int64> impulseResponses;
@@ -174,8 +163,8 @@ namespace
                         if (impulseResponses.count(at) == 0)
                             for (auto& e : entries)
                                 if (e.type == sample && next < data.size())
-                                    file.samples[e.name.toLowerCase()] = data[next++];
-                    return r.seek(position + 27 + 170);
+                                    collector.monolith[e.name.toLowerCase()] = data[next++];
+                    return r.seek(position + 27);
                 }
 
                 default:
@@ -185,7 +174,9 @@ namespace
         return false;
     }
 
-    juce::Result readKontaktFile(const juce::File& source, KontaktFile& file)
+    /** Reads the file into `xml`; a file of 4.2 has none, but goes to the
+        collector. */
+    juce::Result readKontaktFile(const juce::File& source, Collector& collector, juce::String& xml)
     {
         juce::FileInputStream stream(source);
         if (! stream.openedOk())
@@ -194,7 +185,7 @@ namespace
         if (stream.read(head, 16) != 16)
             return juce::Result::fail("This is not a Kontakt file.");
         if (std::memcmp(head + 12, "hsin", 4) == 0 || std::memcmp(head, "/\\ NI FC", 8) == 0)
-            return juce::Result::fail(kTooNew);
+            return readContainerFile(source, collector);
 
         // The magic number (instrument or multi) tells the version and the byte order
         const auto magic = juce::ByteOrder::bigEndianInt(head);
@@ -205,24 +196,38 @@ namespace
 
         Reader r(stream, oneBig || twoBig);
         r.seek(4);
-        const auto second = r.u32();
-        if (one || oneBig || second == 0x24)   // (Kontakt 1.5 has the magic number of 2)
+        if (one || oneBig || r.u32() == 0x24)   // (Kontakt 1.5 has the magic number of 2)
             r.seek(0x24);
         else
         {
-            if (r.u16() == 0x110)   // 4.2: no XML any more
-                return juce::Result::fail(kTooNew);
             r.seek(0x2A);
-            const bool monolith = r.u32() == 1;
-            if (! r.seek(0xAA) || (monolith && ! readMonolith(r, file)))
-                return juce::Result::fail("The Kontakt file is damaged.");
+            if (r.u32() != 1)
+                r.seek(0);
+            else if (! r.seek(0xAA) || ! readMonolith(r, collector))
+                return juce::Result::fail(kDamaged);
+
+            const auto start = r.position();
+            r.skip(4);
+            const auto size = (int64) r.u32();
+            if (r.u16() == 0x110)   // 4.2: no XML any more
+            {
+                r.seek(start + 186);
+                const auto sizeUnpacked = r.u32();
+                if (! r.skip(32) || size > r.left())
+                    return juce::Result::fail(kDamaged);
+                juce::MemoryBlock data((size_t) size);
+                stream.read(data.getData(), data.getSize());
+                return readCompressedPreset(static_cast<const juce::uint8*>(data.getData()), data.getSize(), sizeUnpacked, collector);
+            }
+            if (! r.seek(start + 0xAA))
+                return juce::Result::fail(kDamaged);
         }
 
         juce::GZIPDecompressorInputStream unzip(&stream, false, juce::GZIPDecompressorInputStream::zlibFormat);
         juce::MemoryBlock text;
         unzip.readIntoMemoryBlock(text, 512 * 1024 * 1024);
-        file.xml = juce::String::createStringFromData(text.getData(), (int) text.getSize());
-        return file.xml.isEmpty() ? juce::Result::fail("The Kontakt file is damaged.") : juce::Result::ok();
+        xml = juce::String::createStringFromData(text.getData(), (int) text.getSize());
+        return xml.isEmpty() ? juce::Result::fail(kDamaged) : juce::Result::ok();
     }
 
     //==============================================================================
@@ -288,88 +293,6 @@ namespace
         return {};
     }
 
-    /** Finds samples beside an instrument, whose paths are often those of
-        another computer. */
-    class SampleFinder
-    {
-    public:
-        explicit SampleFinder(const juce::File& instrumentFolder) : folder(instrumentFolder) {}
-
-        juce::File find(const juce::String& path)
-        {
-            if (juce::File::isAbsolutePath(path))
-                for (auto* volumes : { "", "/Volumes" })
-                    if (const auto f = juce::File::createFileWithoutCheckingPath(volumes + path); f.existsAsFile())
-                        return f;
-
-            auto parts = juce::StringArray::fromTokens(path, "/", "");
-            parts.removeEmptyStrings();
-            if (parts.isEmpty())
-                return {};
-            if (! juce::File::isAbsolutePath(path) && ! path.containsChar(':'))
-                if (const auto f = folder.getChildFile(path); f.existsAsFile())
-                    return f;
-
-            // The end of the path, below the instrument's folder or the one above it
-            const auto above = folder.getParentDirectory();
-            for (int i = 0; i < parts.size(); ++i)
-                if (parts[i] != ".." && ! parts[i].containsChar(':'))
-                    for (auto& top : { folder, above })
-                        if (const auto f = top.getChildFile(parts.joinIntoString("/", i)); f.existsAsFile())
-                            return f;
-
-            // Anywhere below them, by its name (the one whose folders match best)
-            if (const auto f = search(below, folder, parts); f != juce::File())
-                return f;
-            if (above != folder && above.getParentDirectory() != above
-                && above != juce::File::getSpecialLocation(juce::File::userHomeDirectory))
-                if (const auto f = search(belowAbove, above, parts); f != juce::File())
-                    return f;
-            return folder.getChildFile(parts[parts.size() - 1]);   // missing: named in the message
-        }
-
-    private:
-        using Index = std::multimap<juce::String, juce::File>;
-
-        static juce::String key(const juce::String& name)
-        {
-           #if JUCE_MAC
-            return name.convertToPrecomposedUnicode().toLowerCase();   // (a Mac may split accents off)
-           #else
-            return name.toLowerCase();
-           #endif
-        }
-
-        static juce::File search(std::optional<Index>& index, const juce::File& top, const juce::StringArray& parts)
-        {
-            if (! index)
-            {
-                index.emplace();
-                for (const auto& entry : juce::RangedDirectoryIterator(top, true, "*", juce::File::findFiles))
-                    index->insert({ key(entry.getFile().getFileName()), entry.getFile() });
-            }
-            juce::File best;
-            int bestMatch = 0;
-            const auto [first, last] = index->equal_range(key(parts[parts.size() - 1]));
-            for (auto it = first; it != last; ++it)
-            {
-                int match = 1;
-                auto parent = it->second.getParentDirectory();
-                for (int i = parts.size() - 2; i >= 0 && key(parent.getFileName()) == key(parts[i]); --i, ++match)
-                    parent = parent.getParentDirectory();
-                if (match > bestMatch)
-                {
-                    best = it->second;
-                    bestMatch = match;
-                }
-            }
-            return best;
-        }
-
-        const juce::File folder;
-        std::optional<Index> below, belowAbove;   // files by name, made when first needed
-    };
-
     //==============================================================================
     // The XML
 
@@ -410,20 +333,10 @@ namespace
                 findAll(*child, tag, found);
     }
 
-    struct Group
-    {
-        juce::String name;
-        double volume = 1.0, pan = 0.0, tune = 1.0;
-        bool keyTracking = true, reverse = false;
-        int roundRobin = 0;
-        int switchLow = -1, switchHigh = -1;   // the keys that switch to it (-1: always on)
-        bool plays = true;                     // when a key is pressed
-    };
-
     class ProgramReader
     {
     public:
-        ProgramReader(const KontaktFile& f, const juce::File& folder) : file(f), finder(folder) {}
+        explicit ProgramReader(Collector& c) : collector(c) {}
 
         void read(const juce::XmlElement& program, const juce::String& groupPrefix)
         {
@@ -436,22 +349,24 @@ namespace
             // Pan is 0..1 in Kontakt 1, -1..1 in 2
             auto pan = [&](const Values& v, const char* name) { return isTwo ? v.number(name, 0.0) : v.number(name, 0.5) * 2.0 - 1.0; };
 
-            const double volume = settings.number(isTwo ? "volume" : "masterVolume", 1.0);
-            const double tune = ratio(settings.number(isTwo ? "tune" : "masterTune", neutral));
-            const double programPan = pan(settings, isTwo ? "pan" : "masterPan");
-            const int transpose = settings.integer("transpose", 0);   // moves the notes played
-            const int lowKey = settings.integer("lowKey", 0), highKey = settings.integer("highKey", 127);
+            Program p;
+            p.volume = settings.number(isTwo ? "volume" : "masterVolume", 1.0);
+            p.tune = ratio(settings.number(isTwo ? "tune" : "masterTune", neutral));
+            p.pan = pan(settings, isTwo ? "pan" : "masterPan");
+            p.transpose = settings.integer("transpose", 0);
+            p.lowKey = settings.integer("lowKey", 0);
+            p.highKey = settings.integer("highKey", 127);
+            p.switchKey = settings.integer("defaultKeyKeySwitch", -1);
 
-            std::map<int, Group> groups;
             if (auto* list = program.getChildByName("Groups"))
                 for (auto* e : list->getChildWithTagNameIterator(isTwo ? "K2_Group" : "NiSS_Group"))
                 {
                     const Values v(e->getChildByName("Parameters"));
                     Group g;
                     g.name = groupPrefix + e->getStringAttribute("name");
-                    g.volume = v.number("volume", 1.0) * volume;
-                    g.pan = pan(v, "pan") + programPan;
-                    g.tune = ratio(v.number("tune", neutral)) * tune;
+                    g.volume = v.number("volume", 1.0);
+                    g.pan = pan(v, "pan");
+                    g.tune = ratio(v.number("tune", neutral));
                     g.keyTracking = v.text("keyTracking") != "no";
                     g.reverse = v.yes("reverse");
                     g.plays = ! (v.yes("releaseTrigger") || v.yes(isTwo ? "muted" : "m_bMuted"));
@@ -470,75 +385,38 @@ namespace
                             else if (mode.startsWith("cycle") && g.roundRobin == 0)
                                 g.roundRobin = juce::jmax(0, criteria.integer("cycleClass", -1) + 1);
                         }
-                    groups[e->getIntAttribute("index", -1)] = g;
+                    p.groups[e->getIntAttribute("index", -1)] = g;
                 }
-
-            // Of groups that keys switch between, those on when the instrument is loaded
-            int switchKey = settings.integer("defaultKeyKeySwitch", -1);
-            auto isOn = [&](const Group& g) { return g.switchLow < 0 || (switchKey >= g.switchLow && switchKey <= g.switchHigh); };
-            if (std::none_of(groups.begin(), groups.end(), [&](auto& g) { return g.second.switchLow >= 0 && isOn(g.second); }))
-                for (auto& [index, g] : groups)
-                    if (g.plays && g.switchLow >= 0)
-                    {
-                        switchKey = g.switchLow;
-                        break;
-                    }
+            Collector::applyKeySwitches(p);
 
             if (auto* list = program.getChildByName("Zones"))
                 for (auto* e : list->getChildWithTagNameIterator(isTwo ? "K2_Zone" : "NiSS_Zone"))
                 {
-                    const auto g = groups.find(e->getIntAttribute("groupIdx", -1));
-                    if (g == groups.end() || ! g->second.plays || ! isOn(g->second))
-                        continue;
-                    const Values v(e->getChildByName("Parameters"));
+                    Zone z;
+                    z.group = e->getIntAttribute("groupIdx", -1);
                     Region r;
-                    if (! readSample(Values(e->getChildByName("Sample")), r))
+                    if (Collector::playing(p, z) == nullptr || ! readSample(Values(e->getChildByName("Sample")), r))
                         continue;
 
+                    const Values v(e->getChildByName("Parameters"));
                     r.start = v.integer("sampleStart", 0);
                     const int end = v.integer("sampleEnd", 0);   // 0: the sample's; below 0: before it
                     if (end > 0)
                         r.end = end;
                     else
                         r.cutFromEnd = -end;
-                    r.reverse = g->second.reverse;
                     readLoop(e->getChildByName("Loops"), r);
-
-                    auto& z = r.zone;
-                    z.group = g->second.name;
-                    z.roundRobin = g->second.roundRobin;
                     z.velLow = v.integer("lowVelocity", 1);
                     z.velHigh = v.integer("highVelocity", 127);
-                    // Kontakt's volume halves every 6 dB
-                    const double gain = v.number("zoneVolume", 1.0) * g->second.volume;
-                    z.volumeDb = gain > 0.0 ? juce::jmax(-150.0, 6.0 * std::log2(gain)) : -150.0;
-                    z.pan = pan(v, "zonePan") + g->second.pan;
-                    const double zoneTune = v.number("zoneTune", 1.0) * g->second.tune;
-                    z.tuneCents = zoneTune > 0.0 ? juce::roundToInt(1200.0 * std::log2(zoneTune)) : 0;
-
-                    z.keyLow = juce::jmax(0, lowKey, v.integer("lowKey", 0) - transpose);
-                    z.keyHigh = juce::jmin(127, highKey, v.integer("highKey", 127) - transpose);
-                    if (g->second.keyTracking)
-                    {
-                        if (z.keyLow > z.keyHigh)
-                            continue;
-                        const int root = v.integer("rootKey", 60) - transpose;
-                        z.root = juce::jlimit(0, 127, root);
-                        z.tuneCents += (z.root - root) * 100;
-                        regions.push_back(std::move(r));
-                    }
-                    else
-                        // The same pitch on every key: a zone for each
-                        for (int note = z.keyLow, last = z.keyHigh; note <= last; ++note)
-                        {
-                            z.root = z.keyLow = z.keyHigh = note;
-                            regions.push_back(r);
-                        }
+                    z.keyLow = v.integer("lowKey", 0);
+                    z.keyHigh = v.integer("highKey", 127);
+                    z.root = v.integer("rootKey", 60);
+                    z.volume = v.number("zoneVolume", 1.0);
+                    z.pan = pan(v, "zonePan");
+                    z.tune = v.number("zoneTune", 1.0);
+                    collector.add(p, z, std::move(r));
                 }
         }
-
-        std::vector<Region> regions;
-        bool inLibrary = false;   // samples in a protected library were left out
 
     private:
         bool readSample(const Values& sample, Region& r)
@@ -551,22 +429,10 @@ namespace
                     continue;
                 if (path->inLibrary)
                 {
-                    inLibrary = true;
+                    collector.inLibrary = true;
                     return false;
                 }
-                if (file.samples.empty())
-                {
-                    auto [it, isNew] = found.insert({ path->path, juce::File() });
-                    if (isNew)
-                        it->second = finder.find(path->path);
-                    r.file = it->second;
-                    return true;
-                }
-                const auto fileName = path->path.fromLastOccurrenceOf("/", false, false);
-                const auto it = file.samples.find(fileName.toLowerCase());
-                r.data = it != file.samples.end() ? it->second : std::make_shared<juce::MemoryBlock>();
-                r.dataKey = fileName;
-                r.name = fileName.upToLastOccurrenceOf(".", false, false);
+                collector.setSample(r, path->path);
                 return true;
             }
             return false;
@@ -591,32 +457,101 @@ namespace
             }
         }
 
-        const KontaktFile& file;
-        SampleFinder finder;
-        std::map<juce::String, juce::File> found;
+        Collector& collector;
     };
+}
+
+//==============================================================================
+// Shared with the later format
+
+void kontakt::Collector::applyKeySwitches(Program& program)
+{
+    auto isOn = [&](const Group& g) { return program.switchKey >= g.switchLow && program.switchKey <= g.switchHigh; };
+    auto& groups = program.groups;
+    if (std::none_of(groups.begin(), groups.end(), [&](auto& g) { return g.second.switchLow >= 0 && isOn(g.second); }))
+        for (auto& [index, g] : groups)
+            if (g.plays && g.switchLow >= 0)
+            {
+                program.switchKey = g.switchLow;
+                break;
+            }
+    for (auto& [index, g] : groups)
+        if (g.switchLow >= 0 && ! isOn(g))
+            g.plays = false;
+}
+
+const kontakt::Group* kontakt::Collector::playing(const Program& program, const Zone& zone)
+{
+    const auto it = program.groups.find(zone.group);
+    return it != program.groups.end() && it->second.plays ? &it->second : nullptr;
+}
+
+void kontakt::Collector::setSample(Region& region, const juce::String& path)
+{
+    if (monolith.empty())
+    {
+        region.file = finder.find(path);
+        return;
+    }
+    const auto name = path.fromLastOccurrenceOf("/", false, false);
+    const auto it = monolith.find(name.toLowerCase());
+    region.data = it != monolith.end() ? it->second : std::make_shared<juce::MemoryBlock>();
+    region.dataKey = name;
+    region.name = name.upToLastOccurrenceOf(".", false, false);
+}
+
+void kontakt::Collector::add(const Program& program, const Zone& zone, Region region)
+{
+    const auto* group = playing(program, zone);
+    if (group == nullptr)
+        return;
+    region.reverse = group->reverse;
+    auto& z = region.zone;
+    z.group = group->name;
+    z.roundRobin = group->roundRobin;
+    z.velLow = zone.velLow;
+    z.velHigh = zone.velHigh;
+    // Kontakt's volume halves every 6 dB
+    const double gain = zone.volume * group->volume * program.volume;
+    z.volumeDb = gain > 0.0 ? juce::jmax(-150.0, 6.0 * std::log2(gain)) : -150.0;
+    z.pan = zone.pan + group->pan + program.pan;
+    const double tune = zone.tune * group->tune * program.tune;
+    z.tuneCents = tune > 0.0 ? juce::roundToInt(1200.0 * std::log2(tune)) : 0;
+    z.keyLow = juce::jmax(0, program.lowKey, zone.keyLow - program.transpose);
+    z.keyHigh = juce::jmin(127, program.highKey, zone.keyHigh - program.transpose);
+    if (z.keyLow > z.keyHigh)
+        return;
+    if (! group->keyTracking)
+        return addUntracked(regions, region);
+    const int root = zone.root - program.transpose;
+    z.root = juce::jlimit(0, 127, root);
+    z.tuneCents += (z.root - root) * 100;
+    regions.push_back(std::move(region));
 }
 
 juce::Result readKontakt(const juce::File& file, const SampleSink& sink, const ProgressCallback& progress)
 {
-    KontaktFile content;
-    if (const auto result = readKontaktFile(file, content); result.failed())
+    Collector collector(file.getParentDirectory());
+    juce::String xml;
+    if (const auto result = readKontaktFile(file, collector, xml); result.failed())
         return result;
-    const auto top = parseXml(content.xml);
-    if (top == nullptr)
-        return juce::Result::fail("The Kontakt file is damaged.");
+    if (xml.isNotEmpty())
+    {
+        const auto top = parseXml(xml);
+        if (top == nullptr)
+            return juce::Result::fail(kDamaged);
+        std::vector<const juce::XmlElement*> programs;
+        findAll(*top, "NiSS_Program", programs);
+        findAll(*top, "K2_Program", programs);
 
-    std::vector<const juce::XmlElement*> programs;
-    findAll(*top, "NiSS_Program", programs);
-    findAll(*top, "K2_Program", programs);
-
-    // A multi's instruments one after the other, their names before the groups'
-    ProgramReader reader(content, file.getParentDirectory());
-    for (auto* program : programs)
-        reader.read(*program, programs.size() > 1 ? program->getStringAttribute("name") + " / " : juce::String());
-    if (reader.regions.empty() && reader.inLibrary)
-        return juce::Result::fail("The samples of this instrument are in a protected Kontakt library, which cannot be opened.");
-    return emitRegions(reader.regions, sink, progress, "Kontakt");
+        // A multi's instruments one after the other, their names before the groups'
+        ProgramReader reader(collector);
+        for (auto* program : programs)
+            reader.read(*program, programs.size() > 1 ? program->getStringAttribute("name") + " / " : juce::String());
+    }
+    if (collector.regions.empty() && collector.inLibrary)
+        return juce::Result::fail(kProtected);
+    return emitRegions(collector.regions, sink, progress, "Kontakt");
 }
 
 } // namespace sampleworks::instruments

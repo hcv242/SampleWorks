@@ -82,8 +82,8 @@ public:
 
     /** Loads a file into a slot on a background thread; done is called on
         the message thread with the result. */
-    /** romIndex: which multisample of a wave ROM (wrapping around). */
-    void loadFile(const juce::File& file, int slot, std::function<void(juce::Result)> done, int romIndex = 0);
+    /** index: which program of a file that holds many (wrapping around). */
+    void loadFile(const juce::File& file, int slot, std::function<void(juce::Result)> done, int index = 0);
     /** Adds audio files to a slot's program as zones. */
     void addFiles(const juce::Array<juce::File>& files, int slot, std::function<void(juce::Result)> done);
     /** Swaps one zone's sample for an audio file, keeping the zone's keys,
