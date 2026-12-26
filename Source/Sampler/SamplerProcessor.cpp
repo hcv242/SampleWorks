@@ -95,9 +95,10 @@ bool SamplerProcessor::isBusesLayoutSupported(const BusesLayout& layouts) const
     return out == juce::AudioChannelSet::stereo() || out == juce::AudioChannelSet::mono();
 }
 
-void SamplerProcessor::prepareToPlay(double sampleRate, int samplesPerBlock)
+void SamplerProcessor::prepareToPlay(double sampleRate, int)
 {
-    m_engine.prepare(sampleRate, samplesPerBlock);
+    m_engine.prepare(sampleRate);
+    setLatencySamples(SamplerEngine::kLatency);
 }
 
 void SamplerProcessor::readParameters(EngineParams& p) const

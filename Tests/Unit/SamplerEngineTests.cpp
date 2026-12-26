@@ -9,6 +9,7 @@
     what is heard, at any speed. Tuning and time stretch reach held notes.
     Wavetables and single cycles: the oscillator's start phase, free-running at 0.
     Formants: kept when a vowel is transposed, and nothing else about it changed.
+    Oversampling: what transposing, FM and drive add above the host's range does not fold back.
 
   ==============================================================================
 */
@@ -44,6 +45,9 @@ public:
         testFormantsAtRoot();
         testFormantsAttack();
         testFormantsSwitchIsSmooth();
+        testAliasing();
+        testOversamplingIsTransparent();
+        testLoopSeam();
     }
 
 private:
@@ -80,7 +84,7 @@ private:
             program->zones.push_back(zone);
             auto bank = std::make_shared<sampler::Bank>();
             bank->programs[0] = program;
-            engine.prepare(kRate, kBlock);
+            engine.prepare(kRate);
             engine.setBank(bank);
             params.speed = speed;
         }
@@ -194,7 +198,7 @@ private:
             program->zones.push_back(zone);
             auto bank = std::make_shared<sampler::Bank>();
             bank->programs[0] = program;
-            engine.prepare(kRate, kBlock);
+            engine.prepare(kRate);
             engine.setBank(bank);
             params.volumeDb = 0.0f;
             params.velocity = 0.0f;
@@ -209,13 +213,13 @@ private:
             engine.process(buffer, midi, params, {});
             out.assign(buffer.getReadPointer(0), buffer.getReadPointer(0) + samples);
         }
-        /** Plays a note at sample offset; out starts at the note. */
+        /** Plays a note at sample offset; out starts where the note is heard. */
         void play(int note, int offset = 0)
         {
             juce::MidiBuffer midi;
             midi.addEvent(juce::MidiMessage::noteOn(1, note, 1.0f), offset);
             render(offset + 256, midi);
-            out.erase(out.begin(), out.begin() + offset);
+            out.erase(out.begin(), out.begin() + offset + sampler::SamplerEngine::kLatency);
         }
         void stop(int note)
         {
@@ -226,7 +230,7 @@ private:
         /** The phase (0..1) of the sine at out's start, by correlation over whole periods. */
         double phase(double frequency) const
         {
-            const int n = (int) (std::floor(256 * frequency / kRate) * kRate / frequency);
+            const int n = (int) (std::floor((double) out.size() * frequency / kRate) * kRate / frequency);
             double s = 0, c = 0;
             for (int i = 0; i < n; ++i)
             {
@@ -305,7 +309,8 @@ private:
         o.render(100);
         o.play(76);
         expect(apart(o.phase(hz(76)), 0.25) < 0.01);
-        expectWithinAbsoluteError(o.out[0], 0.5f * 2.0f, 0.02f);   // four voices in phase, at 1/sqrt(4) each
+        const auto range = juce::FloatVectorOperations::findMinAndMax(o.out.data() + 32, (int) o.out.size() - 32);
+        expectWithinAbsoluteError(range.getEnd(), 0.5f * 2.0f, 0.02f);   // four voices in phase, at 1/sqrt(4) each
     }
 
     void testStartPhaseLegato()
@@ -572,7 +577,8 @@ private:
     }
 
     /** Plays a sample at its root plus some semitones, for a number of output samples. */
-    static std::vector<float> play(std::shared_ptr<sampler::SampleData> data, int semitones, bool keep, bool stretch, int length)
+    static std::vector<float> play(std::shared_ptr<sampler::SampleData> data, int semitones, bool keep, bool stretch, int length,
+                                   const sampler::EngineParams& params = {})
     {
         sampler::Zone zone;
         zone.sample = data;
@@ -584,13 +590,13 @@ private:
         auto bank = std::make_shared<sampler::Bank>();
         bank->programs[0] = program;
         sampler::SamplerEngine engine;
-        engine.prepare(kRate, length);
+        engine.prepare(kRate);
         engine.setBank(bank);
         juce::AudioBuffer<float> buffer(2, length);
         buffer.clear();
         juce::MidiBuffer midi;
         midi.addEvent(juce::MidiMessage::noteOn(1, 60 + semitones, 1.0f), 0);
-        engine.process(buffer, midi, {}, {});
+        engine.process(buffer, midi, params, {});
         return { buffer.getReadPointer(0), buffer.getReadPointer(0) + length };
     }
 
@@ -673,13 +679,14 @@ private:
     {
         beginTest("Formants switched while a note is held: heard at once, no click");
         for (bool on : { true, false })
+        for (int blocks : { 75, 76, 77, 78 })   // at different points of the wave
         {
             HeldTone p(false);
             p.params.tune = 12.0f;
             p.zone.formant = ! on;
             p.zone.prepare();
             p.publish();
-            p.renderTo(p.samples + 4800);
+            p.renderTo(p.samples + blocks * kBlock);
             p.zone.formant = on;
             p.zone.prepare();
             p.publish();
@@ -700,6 +707,88 @@ private:
             }
             expect(step < 1.5f * peak * juce::MathConstants<float>::twoPi * 880.0f / (float) kRate, juce::String(step / peak));
         }
+    }
+
+    static std::shared_ptr<sampler::SampleData> tone(double hz)
+    {
+        auto data = std::make_shared<sampler::SampleData>();
+        data->sampleRate = kRate;
+        data->audio.setSize(1, 48000);
+        for (int i = 0; i < 48000; ++i)
+            data->audio.setSample(0, i, (float) (0.5 * std::sin(juce::MathConstants<double>::twoPi * std::fmod(hz * i / kRate, 1.0))));
+        return data;
+    }
+
+    void testAliasing()
+    {
+        beginTest("Oversampling: transposing, FM, filters and drive do not alias");
+        // The level of an alias against the tone's own, dB
+        auto alias = [this](const juce::String& what, double played, double sample, int semitones, const sampler::EngineParams& params, double at)
+        {
+            const auto out = play(tone(sample), semitones, false, false, 20000, params);
+            const auto reference = play(tone(1000.0), 0, false, false, 20000);
+            const float level = levelAt(out.data() + 4000, at) - levelAt(reference.data() + 4000, 1000.0);
+            logMessage(what + ": " + juce::String(played) + " Hz folded to " + juce::String(at) + " Hz at " + juce::String(level, 1) + " dB");
+            return level;
+        };
+        expect(alias("an octave up", 30000.0, 15000.0, 12, {}, 18000.0) < -80.0f);
+
+        sampler::EngineParams driven;
+        driven.filters[0].kind = sampler::FilterKind::LP12;
+        driven.filters[0].cutoff = 20000.0f;
+        driven.filters[0].drive = 6.0f;
+        for (bool afterAmp : { false, true })
+        {
+            driven.driveAfterAmp = afterAmp;
+            expect(alias(afterAmp ? "drive after the amp" : "drive", 45000.0, 9000.0, 0, driven, 3000.0) < -80.0f);
+        }
+
+        sampler::EngineParams fm;      // the modulator at the root, middle C, times the ratio
+        fm.fmAmount = 1.0f;
+        fm.fmRatio = 16.0f;
+        const double modulator = hz(60) * 16.0, sideband = hz(60) + 8.0 * modulator;
+        expect(alias("FM", sideband, hz(60), 0, fm, kRate - sideband) < -60.0f);
+    }
+
+    void testOversamplingIsTransparent()
+    {
+        beginTest("Oversampling: the sound itself is as it was, up to 18 kHz");
+        const auto reference = play(tone(1000.0), 0, false, false, 20000);
+        for (double hz : { 50.0, 5000.0, 12000.0, 18000.0 })
+        {
+            const auto out = play(tone(hz), 0, false, false, 20000);
+            expectWithinAbsoluteError(levelAt(out.data() + 4000, hz) - levelAt(reference.data() + 4000, 1000.0), 0.0f, 0.1f);
+        }
+    }
+
+    void testLoopSeam()
+    {
+        beginTest("A loop's end runs into its start, whatever comes before the loop");
+        // A 480 Hz sine looped by the cycle, noise before it
+        auto data = tone(480.0);
+        juce::Random random(1);
+        for (int i = 0; i < 1000; ++i)
+            data->audio.setSample(0, i, random.nextFloat() - 0.5f);
+        sampler::Zone zone;
+        zone.sample = data;
+        zone.loop = LoopEdit::makeInitial(48000, true, 1000, 1100, false, 0, 0);
+        zone.prepare();
+        auto program = std::make_shared<sampler::Program>();
+        program->zones.push_back(zone);
+        auto bank = std::make_shared<sampler::Bank>();
+        bank->programs[0] = program;
+        sampler::SamplerEngine engine;
+        engine.prepare(kRate);
+        engine.setBank(bank);
+        juce::AudioBuffer<float> buffer(2, 20000);
+        buffer.clear();
+        juce::MidiBuffer midi;
+        midi.addEvent(juce::MidiMessage::noteOn(1, 67, 1.0f), 0);
+        engine.process(buffer, midi, {}, {});
+        const double played = 480.0 * std::pow(2.0, 7.0 / 12.0);
+        const auto* x = buffer.getReadPointer(0) + 4000;
+        for (int harmonic : { 2, 3, 5 })
+            expect(levelAt(x, played * harmonic) - levelAt(x, played) < -80.0f, juce::String(harmonic) + ": " + juce::String(levelAt(x, played * harmonic) - levelAt(x, played), 1) + " dB");
     }
 };
 

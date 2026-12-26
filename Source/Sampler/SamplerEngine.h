@@ -14,7 +14,8 @@
     ping-pong, end), through the amp, filter and pitch envelopes, two
     filters in series or parallel (tanh drive after each), modulated by
     two global unipolar LFOs (free, or synced and locked to the song
-    position). Zones set to Stretch play through Signalsmith Stretch: time
+    position). All of that runs at twice the host's rate (SamplerOversampling),
+    against aliasing. Zones set to Stretch play through Signalsmith Stretch: time
     and pitch apart. Zones that keep their formants are filtered to put them
     back after the transposition (SamplerFormant).
 
@@ -25,6 +26,7 @@
 
 #include "SamplerModel.h"
 #include "SamplerFilters.h"
+#include "SamplerOversampling.h"
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <array>
 #include <random>
@@ -131,8 +133,12 @@ public:
     ~SamplerEngine();
 
     static constexpr int kMaxVoices = 64;
+    /** The delay of the oversampling filters, in samples. */
+    static constexpr int kLatency = 5;
+    /** Modulation moves in steps of this many samples. */
+    static constexpr int kSubBlock = FilterSlot::kSubBlock / kOversampling;
 
-    void prepare(double sampleRate, int maxBlockSize);
+    void prepare(double sampleRate);
     /** The programs, swapped in by the processor (between blocks). Notes already
         sounding take the edits to their zone's tuning and time stretch. */
     void setBank(std::shared_ptr<const Bank> bank);
@@ -188,7 +194,8 @@ private:
     std::array<LfoState, kNumLfos> m_lfos;
     std::mt19937 m_random { 12345 };
 
-    std::vector<float> m_scratchL, m_scratchR;
+    std::array<float, FilterSlot::kSubBlock> m_mixL {}, m_mixR {};   // the voices of a sub-block, oversampled
+    HalfBand m_mixDown;
     std::array<float, ModKnob::Count> m_knobs;  // knobValues, as of the last sub-block
 
     void handleMidi(const juce::MidiMessage& m, const EngineParams& params);

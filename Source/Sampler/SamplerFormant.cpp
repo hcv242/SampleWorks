@@ -353,7 +353,18 @@ void FormantFilter::reset()
     std::fill(m_historyL.begin(), m_historyL.end(), 0.0f);
     std::fill(m_historyR.begin(), m_historyR.end(), 0.0f);
     m_untilUpdate = 0;
-    m_active = m_started = m_identity = false;
+    m_active = m_started = m_identity = m_bypassed = false;
+}
+
+void FormantFilter::bypass()
+{
+    if (m_bypassed)
+        return;
+    reset();
+    std::fill(m_to.begin(), m_to.end(), 0.0f);
+    m_to[0] = 1.0f;
+    m_toLength = 4;
+    m_started = m_identity = m_bypassed = true;
 }
 
 void FormantFilter::design(const FormantMap* map, double position, float ratio)
@@ -454,6 +465,7 @@ void FormantFilter::convolve(std::vector<float>& history, float* x, int n)
 
 void FormantFilter::process(const FormantMap* map, double position, float ratio, float* l, float* r, int n)
 {
+    m_bypassed = false;
     if (m_untilUpdate <= 0)
     {
         const bool wasIdentity = m_identity;

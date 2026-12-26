@@ -34,7 +34,7 @@ public:
     ~FilterSlot();
 
     /** Coefficients change smoothly over blocks of this many samples. */
-    static constexpr int kSubBlock = 32;
+    static constexpr int kSubBlock = 64;
 
     void prepare(double sampleRate);
     void reset();
