@@ -2577,7 +2577,7 @@ juce::StringArray supportedExtensions()
     return { "gig", "dls", "sf2", "sfz", "adv", "adg", "multisample", "akp", "akm",
              "e4b", "e3b", "e3x", "esi", "exb", "ebl", "iso", "img", "hda",
              "dspreset", "dslibrary", "talsmpl", "xml", "zbp", "zbb", "xrni", "dwp", "dwb", "zmap",
-             "sxt", "pti", "svz", "svd", "bin", "rom", "smp", "mpj" };
+             "sxt", "pti", "svz", "svd", "bin", "rom", "smp", "mpj", "nki", "nkm" };
 }
 
 juce::Result readInstrument(const juce::File& file, const SampleSink& sink, const ProgressCallback& progress)
@@ -2601,6 +2601,7 @@ juce::Result readInstrument(const juce::File& file, const SampleSink& sink, cons
     if (isSrJv80Rom(file))                     return readSrJv80(file, sink, progress);
     if (file.hasFileExtension("bin;smp"))      return readSp404(file, sink, progress);
     if (file.hasFileExtension("mpj"))          return readMc707(file, sink, progress);
+    if (file.hasFileExtension("nki;nkm"))      return readKontakt(file, sink, progress);
     if (file.hasFileExtension("xml"))
     {
         // A 1010music preset (<document>) or a Deluge synth or kit

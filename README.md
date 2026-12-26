@@ -203,6 +203,7 @@ Files that are not saved back in their own format are saved as WAV, AIFF, FLAC, 
 | Roland SP-404MK2 projects and samples | PADCONF.BIN, .smp |
 | Roland SR-JV80 expansion board wave ROM dumps (scrambled or not; read only; in the Sampler a program holds one multisample and the file arrows step through the ROM; samples at 32 kHz) | .bin, .rom |
 | Roland MC-707 / MC-101 projects | .mpj |
+| Kontakt 1 and 2 instruments and multis (3 to 4.1 too, which kept the format), with their samples next to them or inside (monoliths) | .nki, .nkm |
 
 Every sample is extracted, with its name, root note, tuning and loop, as a WAV file into a
 temporary folder, and all of them open. The folder is cleared when SampleWorks quits, so
@@ -244,6 +245,12 @@ window in place of the wave editor; **Wave Editor** (or **Tools > Instrument Edi
   tone plays one sample per key in up to 4 velocity layers (no tuning or pan per zone); an
   MC-707 tone one sample per key; the Roland and Polyend formats store their samples at
   44.1 or 48 kHz, 16 bits.
+
+Kontakt instruments bring their zones with keys, velocities, root, tuning, volume, pan, round
+robin and loops (their crossfades in the Sampler), but not their envelopes, filters, effects or
+scripts. Groups played on key release or by the sequencer, and muted ones, are left out; of groups
+chosen with key switches, those on when the instrument loads are read. A multi opens as one
+instrument. Samples in protected libraries (.nks) or compressed (.ncw) cannot be read.
 
 GIG dimensions, E-mu presets and Akai S1000/S3000 programs are not read as mappings: their
 samples are spread by their root notes.
